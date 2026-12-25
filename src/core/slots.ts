@@ -1,9 +1,9 @@
 // Pure helpers for the date bar's hour and minute selects: which times of a day have a file, what the
 // selects offer, where a time lands when it has no file, and stepping from slot to slot. Times are
 // "HH:MM" (UTC). An `available` list of `null` means "unknown": every grid slot stays selectable.
-import { addDays, nowTimeUtc, todayUtc } from "./dates";
+import { addDays, dayOf, instantAt, nowTimeUtc, todayUtc, toInstant } from "./dates";
 import { snapToStep, type Step } from "./steps";
-import type { IsoDate, IsoTime } from "./types";
+import type { IsoDate, IsoInstant, IsoTime } from "./types";
 
 /** No time limit (any time of day compares below this). */
 export const NO_LIMIT = "99:99";
@@ -93,27 +93,20 @@ const MAX_DAYS = 400;
  * step there. Never later than `now`. `null` when there is no slot that way.
  */
 export function stepAvailable(
-  date: IsoDate,
-  time: IsoTime,
+  from: IsoInstant,
   dir: 1 | -1,
   slotsOn: (d: IsoDate) => readonly IsoTime[] | null,
   grid: readonly IsoTime[],
   now: Date = new Date(),
-): { date: IsoDate; time: IsoTime } | null {
-  const today = todayUtc(now);
-  const clock = nowTimeUtc(now);
-  const list = (d: IsoDate) => slotsOn(d) ?? grid;
-  const first = list(date);
-  const here = dir === 1 ? first.find((t) => t > time) : [...first].reverse().find((t) => t < time);
-  const ok = (d: IsoDate, t: IsoTime) => d < today || (d === today && t <= clock);
-  if (here !== undefined) return ok(date, here) ? { date, time: here } : null;
-  let d = date;
-  for (let i = 0; i < MAX_DAYS; i++) {
-    d = addDays(d, dir);
-    if (d > today) return null;
-    const l = list(d);
-    const t = dir === 1 ? l.find((x) => ok(d, x)) : [...l].reverse().find((x) => ok(d, x));
-    if (t !== undefined) return { date: d, time: t };
+): IsoInstant | null {
+  const latest = toInstant(now);
+  const beyond = (at: IsoInstant) => (dir === 1 ? at > from : at < from) && at <= latest;
+  let day = dayOf(from);
+  for (let i = 0; i <= MAX_DAYS && day <= dayOf(latest); i++) {
+    const slots = (slotsOn(day) ?? grid).map((t) => instantAt(day, t));
+    const at = dir === 1 ? slots.find(beyond) : slots.findLast(beyond);
+    if (at !== undefined) return at;
+    day = addDays(day, dir);
   }
   return null;
 }

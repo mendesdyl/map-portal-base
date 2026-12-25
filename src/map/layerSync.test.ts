@@ -1,14 +1,16 @@
 import LayerGroup from "ol/layer/Group";
 import VectorLayer from "ol/layer/Vector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createStore } from "../core/store";
-import type { AppState, Config, LayerConfig, LayerInstance } from "../core/types";
+import { createStore, type Store } from "../core/store";
+import type { AppState, Config, LayerConfig, LayerInstance, When } from "../core/types";
+import { dayWindow, minuteWindow } from "../time/window";
 import { createActiveSources } from "../services/activeSources";
 import { syncLayers } from "./layerSync";
 import type { LayerContext, LayerFactory } from "./registry";
 
 interface Built {
   type: string;
+  when: When;
   ctx: LayerContext;
   layer: VectorLayer;
   update: ReturnType<typeof vi.fn>;
@@ -19,8 +21,8 @@ let built: Built[] = [];
 const factories = new Map<string, LayerFactory>(
   ["arcgis-image", "xyz-time"].map((type) => [
     type,
-    (_cfg, _inst, _state, ctx) => {
-      const b = { type, ctx, layer: new VectorLayer(), update: vi.fn(), dispose: vi.fn() };
+    (_cfg, _inst, when, ctx) => {
+      const b = { type, when, ctx, layer: new VectorLayer(), update: vi.fn(), dispose: vi.fn() };
       built.push(b);
       return { layer: b.layer, update: b.update, dispose: b.dispose };
     },
@@ -37,10 +39,14 @@ const layer = {
 
 const inst: LayerInstance = { uid: "u", id: "a", opacity: 0.5, visible: true };
 
-function setup() {
+function setup(
+  cfg = layer,
+  over: Partial<LayerContext> = {},
+  before: (store: Store<AppState>) => void = () => {},
+) {
   const config = {
     layers: new Map([
-      ["a", layer],
+      ["a", cfg],
       ["odd", { id: "odd", title: "Odd", source: { type: "unheard-of" } } as unknown as LayerConfig],
     ]),
     services: new Map([
@@ -49,7 +55,8 @@ function setup() {
     ]),
     app: { hosts: {} },
   } as unknown as Config;
-  const store = createStore({ date: "2026-01-01", time: null, layers: [inst] } as unknown as AppState);
+  const store = createStore({ when: dayWindow("2026-01-01"), layers: [inst] } as unknown as AppState);
+  before(store);
   const group = new LayerGroup();
   const active = createActiveSources();
   const status = vi.fn();
@@ -61,6 +68,7 @@ function setup() {
     clearStatus,
     active,
     snapshots: {},
+    ...over,
   } as unknown as LayerContext);
   const patch = (p: Partial<AppState> | Partial<LayerInstance>, onLayer = false) =>
     store.update((s) => (onLayer ? { ...s, layers: [{ ...s.layers[0]!, ...p }] } : { ...s, ...p }));
@@ -108,7 +116,7 @@ describe("syncLayers with fallbacks", () => {
     expect(built.map((b) => b.type)).toEqual(["arcgis-image", "xyz-time", "arcgis-image"]);
     expect(t.active.get("u")).toEqual({ index: 0, status: "failed" });
     expect(t.messages()).toEqual([
-      expect.objectContaining({ noData: { layerId: "a", date: "2026-01-01" }, uid: "u" }),
+      expect.objectContaining({ noData: { layerId: "a", when: dayWindow("2026-01-01") }, uid: "u" }),
     ]);
     expect(t.group.getLayers().getLength()).toBe(1);
   });
@@ -119,13 +127,146 @@ describe("syncLayers with fallbacks", () => {
     t.patch({ palette: "x" }, true);
     expect(built).toHaveLength(2);
     expect(built[1]!.update).toHaveBeenCalledOnce();
-    t.patch({ date: "2026-01-02" });
+    t.patch({ when: dayWindow("2026-01-02") });
     expect(built).toHaveLength(3);
     expect(built[2]!.type).toBe("arcgis-image");
     expect(built[2]!.update).not.toHaveBeenCalled();
-    t.patch({ date: "2026-01-03" });
+    t.patch({ when: dayWindow("2026-01-03") });
     expect(built).toHaveLength(3);
     expect(built[2]!.update).toHaveBeenCalledOnce();
+  });
+
+  describe("gives a layer what it can show of the window", () => {
+    const time = (window?: object) => ({ step: window ? "PT10M" : "P1D", ...(window ? { window } : {}) });
+    const timed = (own: object, backup: object) =>
+      ({
+        ...layer,
+        source: { ...layer.source, time: own },
+        fallbacks: [{ ...layer.fallbacks![0]!, source: { ...layer.fallbacks![0]!.source, time: backup } }],
+      }) as unknown as LayerConfig;
+    const week = time({ day: { min: 1, max: 7 } });
+
+    it("each service of its own", () => {
+      const t = setup(timed(time(), week));
+      t.patch({ when: dayWindow("2026-01-10", 31) });
+      expect(built[0]!.update.mock.lastCall![1]).toEqual(dayWindow("2026-01-10"));
+      t.fail();
+      expect(built[1]!.when).toEqual(dayWindow("2026-01-10", 7));
+      t.fail();
+      expect(t.messages().at(-1)).toMatchObject({ noData: { when: dayWindow("2026-01-10") } });
+    });
+
+    it("and leaves it alone while nothing changes that it shows", () => {
+      const t = setup(timed(time(), time()));
+      t.fail();
+      built[1]!.ctx.health!("u", "ok");
+      t.patch({ when: minuteWindow("2026-01-01T18:00Z") });
+      t.patch({ when: dayWindow("2026-01-01", 7) });
+      expect(built).toHaveLength(2);
+      expect(t.active.get("u")).toEqual({ index: 1, status: "ok" });
+      t.patch({ when: dayWindow("2026-01-02", 7) });
+      expect(built).toHaveLength(3); // another day: its own source first
+    });
+
+    it("but asks its own source again when only that one shows the change", () => {
+      const t = setup(timed(week, time()));
+      t.fail();
+      expect(built[1]!.when).toEqual(dayWindow("2026-01-01"));
+      t.patch({ when: dayWindow("2026-01-01", 7) });
+      expect(built[2]).toMatchObject({ type: "arcgis-image", when: dayWindow("2026-01-01", 7) });
+    });
+
+    it("and of its own window when it is pinned", () => {
+      const pin = dayWindow("2025-06-01", 3);
+      const t = setup(timed(week, week));
+      t.patch({ when: pin }, true);
+      expect(built[0]!.update.mock.lastCall![1]).toEqual(pin);
+      t.patch({ when: dayWindow("2026-01-05") });
+      expect(built[0]!.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("and keeps today as it was drawn when only the look changes", () => {
+      vi.setSystemTime("2026-01-05T12:03:00Z");
+      const t = setup(timed(time({ minute: { min: 10, max: 1440 } }), week));
+      t.patch({ when: dayWindow("2026-01-05") });
+      const drawn = built[0]!.update.mock.lastCall![1];
+      expect(drawn).toEqual(minuteWindow("2026-01-05T12:00Z", 1440));
+      vi.setSystemTime("2026-01-05T13:03:00Z");
+      t.patch({ opacity: 0.3 }, true);
+      expect(built[0]!.update.mock.lastCall![1]).toBe(drawn);
+    });
+  });
+
+  describe("keeps the window it drew, however far the clock moves", () => {
+    const hours = (max: number) => ({ step: "PT10M", window: { minute: { min: 10, max } } });
+    const timed = (own: object, backup: object, over: object = {}) =>
+      ({
+        ...layer,
+        source: { ...layer.source, time: own },
+        fallbacks: [
+          { ...layer.fallbacks![0]!, source: { ...layer.fallbacks![0]!.source, time: backup }, ...over },
+        ],
+      }) as unknown as LayerConfig;
+    const today = { when: dayWindow("2026-01-05") };
+    const shown = (t: ReturnType<typeof setup>) =>
+      t.active.shown(layer, t.store.get().layers[0]!, t.store.get());
+    beforeEach(() => vi.setSystemTime("2026-01-05T12:03:00Z"));
+
+    it.each([
+      ["over a step", "2026-01-05T12:13:00Z"],
+      ["over midnight UTC", "2026-01-06T00:10:00Z"],
+      ["over days", "2026-01-08T12:00:00Z"],
+    ])("for the next service and for what it says is missing: %s", (_what, later) => {
+      const cfg = timed(hours(1440), hours(720));
+      const lacks = vi.fn((_c: LayerConfig, _i: number, _w: When, _at: Date) => false);
+      const t = setup(cfg, { lacks });
+      t.patch(today);
+      expect(shown(t)).toEqual(minuteWindow("2026-01-05T12:00Z", 1440));
+      vi.setSystemTime(later);
+      t.fail();
+      expect(built[1]!.when).toEqual(minuteWindow("2026-01-05T12:00Z", 720));
+      expect(shown(t)).toBe(built[1]!.when);
+      expect(lacks.mock.lastCall!.slice(1)).toEqual([1, today.when, new Date("2026-01-05T12:03:00Z")]);
+      t.fail();
+      expect(t.messages().at(-1).noData.when).toEqual(minuteWindow("2026-01-05T12:00Z", 1440));
+      expect(shown(t)).toEqual(minuteWindow("2026-01-05T12:00Z", 1440));
+    });
+
+    it("until something else is asked: then the map draws the newest, and all hear of it", () => {
+      const t = setup(timed(hours(1440), hours(720)));
+      t.patch(today);
+      vi.setSystemTime("2026-01-05T12:13:00Z");
+      const heard = vi.fn(() => [t.active.get("u").status, shown(t)]);
+      t.active.subscribe(heard);
+      t.patch({ when: dayWindow("2026-01-05", 3) });
+      const next = minuteWindow("2026-01-05T12:10Z", 1440);
+      expect(built[0]!.update.mock.lastCall![1]).toEqual(next);
+      expect(heard).toHaveLastReturnedWith(["trying", next]);
+      expect(t.active.clock("u")).toEqual(new Date("2026-01-05T12:13:00Z"));
+    });
+
+    it("and asks the other services for what is asked now, also when its own shows no change", () => {
+      const week = { step: "P1D", window: { day: { min: 1, max: 7 } } };
+      const t = setup(timed({ step: "P1D" }, week, { end: "2026-01-03" }));
+      t.patch(today);
+      t.patch({ when: dayWindow("2026-01-05", 7) });
+      expect(built[0]!.update.mock.lastCall![1]).toEqual(dayWindow("2026-01-05"));
+      t.fail(); // for one day this backup has nothing, for the week it has four
+      expect(built[1]).toMatchObject({ type: "xyz-time", when: dayWindow("2026-01-05", 7) });
+    });
+
+    it("draws once for a change that another listener adds to", () => {
+      const t = setup(timed(hours(1440), hours(720)), {}, (store) =>
+        store.subscribe((next, prev) => {
+          if (next.layers !== prev.layers) store.update((s) => ({ ...s, ...today }));
+        }),
+      );
+      const times = built[0]!.update.mock.calls.length;
+      t.patch({ palette: "x" }, true);
+      expect(built[0]!.update.mock.calls.slice(times).map((c) => c[1])).toEqual([
+        minuteWindow("2026-01-05T12:00Z", 1440),
+      ]);
+    });
   });
 
   it("ignores a disposed handle and disposes everything when the layer goes", () => {
@@ -166,7 +307,7 @@ describe("syncLayers with fallbacks", () => {
     t.stop();
     expect(built[0]!.dispose).toHaveBeenCalledOnce();
     expect(t.group.getLayers().getLength()).toBe(0);
-    t.patch({ date: "2026-01-02" });
+    t.patch({ when: dayWindow("2026-01-02") });
     vi.advanceTimersByTime(5000);
     expect(built).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);

@@ -14,6 +14,7 @@ import { createServiceKeys } from "../../services/serviceKeys";
 import type { AppContext } from "../context";
 import { createRegistry, type PortalApi } from "../registry";
 import { MpPointPopup } from "./mp-point-popup";
+import { dayWindow } from "../../time/window";
 
 const WAIT_MS = 3000;
 const LIMIT_MS = 9000;
@@ -84,7 +85,7 @@ async function popupWith(
   const keys = createServiceKeys(null);
   const ctx = {
     config,
-    store: createStore({ date: "2026-12-10", time: null, layers: instances } as unknown as AppState),
+    store: createStore({ when: dayWindow("2026-12-10"), layers: instances } as unknown as AppState),
     registry: createRegistry([{ id: "test", setup }]),
     active: createActiveSources(),
     keys,

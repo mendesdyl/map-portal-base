@@ -66,11 +66,11 @@ test.describe("no-data notice", () => {
     expect(bar!.y - (n!.y + n!.height)).toBeLessThan(24);
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(axe.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
-    expect((await state(page)).date).toBe("2026-12-10"); // never moved by itself
+    expect((await state(page)).when.end).toBe("2026-12-10"); // never moved by itself
     const jump = notice(page).getByRole("button", { name: /^Jump to 9 Dec 2026/ });
     await expect(jump).toContainText("Jump to 9 Dec 2026");
     await jump.click();
-    expect((await state(page)).date).toBe("2026-12-09");
+    expect((await state(page)).when.end).toBe("2026-12-09");
     await expect.poll(() => page.url()).toContain("d=2026-12-09");
     await expect(notice(page).locator(".notice")).toHaveCount(0);
   });
@@ -81,7 +81,7 @@ test.describe("no-data notice", () => {
       .getByRole("button", { name: /^Dismiss/ })
       .click();
     await expect(notice(page).locator(".notice")).toHaveCount(0);
-    expect((await state(page)).date).toBe("2026-12-10");
+    expect((await state(page)).when.end).toBe("2026-12-10");
   });
 
   test("it bounces on appearance (not on re-render) and stays still with reduced motion", async ({
@@ -116,7 +116,7 @@ test.describe("no-data notice", () => {
     await notice(page)
       .getByRole("button", { name: /^Jump to 8 Dec 2026/ })
       .click();
-    expect((await state(page)).date).toBe("2026-12-08");
+    expect((await state(page)).when.end).toBe("2026-12-08");
     await expect(notice(page).locator(".notice", { hasText: LAG_TITLE })).toHaveCount(0);
   });
 

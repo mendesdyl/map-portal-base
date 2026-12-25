@@ -108,43 +108,22 @@ describe("stepAvailable", () => {
   };
   const on = (d: string) => (d in days ? days[d]! : null);
   it("steps within a day over gaps", () => {
-    expect(stepAvailable("2026-12-12", "01:00", 1, on, grid1, NOW)).toEqual({
-      date: "2026-12-12",
-      time: "02:00",
-    });
-    expect(stepAvailable("2026-12-14", "00:00", 1, on, grid1, NOW)).toEqual({
-      date: "2026-12-14",
-      time: "11:00",
-    });
+    expect(stepAvailable("2026-12-12T01:00Z", 1, on, grid1, NOW)).toBe("2026-12-12T02:00Z");
+    expect(stepAvailable("2026-12-14T00:00Z", 1, on, grid1, NOW)).toBe("2026-12-14T11:00Z");
   });
   it("crosses midnight and skips an empty day", () => {
-    expect(stepAvailable("2026-12-10", "23:00", 1, on, grid1, NOW)).toEqual({
-      date: "2026-12-12",
-      time: "01:00",
-    });
-    expect(stepAvailable("2026-12-12", "01:00", -1, on, grid1, NOW)).toEqual({
-      date: "2026-12-10",
-      time: "23:00",
-    });
+    expect(stepAvailable("2026-12-10T23:00Z", 1, on, grid1, NOW)).toBe("2026-12-12T01:00Z");
+    expect(stepAvailable("2026-12-12T01:00Z", -1, on, grid1, NOW)).toBe("2026-12-10T23:00Z");
   });
   it("falls back to the grid on an unknown day", () => {
-    expect(stepAvailable("2026-12-12", "02:00", 1, on, grid1, NOW)).toEqual({
-      date: "2026-12-13",
-      time: "00:00",
-    });
-    expect(stepAvailable("2026-12-13", "10:00", 1, on, grid1, NOW)).toEqual({
-      date: "2026-12-13",
-      time: "11:00",
-    });
-    expect(stepAvailable("2026-12-14", "00:00", -1, on, grid1, NOW)).toEqual({
-      date: "2026-12-13",
-      time: "23:00",
-    });
+    expect(stepAvailable("2026-12-12T02:00Z", 1, on, grid1, NOW)).toBe("2026-12-13T00:00Z");
+    expect(stepAvailable("2026-12-13T10:00Z", 1, on, grid1, NOW)).toBe("2026-12-13T11:00Z");
+    expect(stepAvailable("2026-12-14T00:00Z", -1, on, grid1, NOW)).toBe("2026-12-13T23:00Z");
   });
   it("never passes now", () => {
-    expect(stepAvailable("2026-12-14", "11:00", 1, on, grid1, NOW)).toBeNull();
+    expect(stepAvailable("2026-12-14T11:00Z", 1, on, grid1, NOW)).toBeNull();
   });
   it("is null when nothing lies that way", () => {
-    expect(stepAvailable("2026-12-10", "22:00", -1, () => [], grid1, NOW)).toBeNull();
+    expect(stepAvailable("2026-12-10T22:00Z", -1, () => [], grid1, NOW)).toBeNull();
   });
 });

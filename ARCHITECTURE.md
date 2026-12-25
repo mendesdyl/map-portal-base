@@ -8,7 +8,7 @@ URL, the map and the UI in step with it. About a ten minute read.
 ```
 src/
   core/      store, actions, config loading, shared types   (no DOM, no OL, no Lit)
-  time/      pure: date and time -> dated URL, UTC calendar (no DOM, no OL, no Lit)
+  time/      pure: the window of time, and its address      (no DOM, no OL, no Lit)
   url/       pure codec: state <-> query string             (no DOM, no OL, no Lit)
   services/  snapshots, coverage, service requests, URL sync, legends, downloads, user data
   map/       OpenLayers: map, one factory per source.type, layer sync
@@ -122,10 +122,12 @@ A live reader is named with `--reader <name>`; a layer that names another one in
 
 `src/core/store.ts` is a small typed pub/sub over an immutable `AppState` (types in `src/core/types.ts`,
 defaults in `src/core/initialState.ts`). State changes are pure functions in `src/core/actions.ts`
-(add or toggle a layer, set the date, update a style) applied with `store.update(...)`. Components never mutate state.
+(add or toggle a layer, set the window of time, update a style) applied with `store.update(...)`. Components never mutate state.
+A listener may update the store too: everybody hears of that change after the one it answers. An error in a listener keeps nothing from
+the others and is thrown at the end; more than 100 changes in a row, as when two listeners keep correcting each other, end in an error.
 
 The URL is the serialization of the state. `src/url/codec.ts` encodes and decodes the query string
-(`?v=lon,lat,zoom&d=date&bm=basemap&l=layer:field=value`). Per-layer fields (opacity, palette, range, pinned date)
+(`?v=lon,lat,zoom&d=window&bm=basemap&l=layer:field=value`). Per-layer fields (opacity, palette, range, pinned window)
 are listed in `src/url/layerFields.ts` and a feature can add its own, so the codec is generic: a layer added in config is addressable with no
 code change. Query strings of an older portal that used `layer*` keys are still decoded through `legacyId`. `src/services/urlSync.ts` handles history (push versus
 replace, debounce, back button).
@@ -156,16 +158,43 @@ Adding a layer is JSON. Adding a new family means a feature that brings the sour
 
 ## Time
 
-A layer's URL carries its own date tokens (`{YYYY}-{MM}-{DD}`, `{DOY}`, `{HH}{mm}`, ...); `src/time/template.ts` fills
-them. A layer's `time.step` (`P1D`, `PT1H`, `PT10M`) says how often it has data. Everything is UTC calendar arithmetic.
-The date bar steps at the finest step among the active layers, and sub-daily layers snap to their slots. See
-[src/time/CLAUDE.md](src/time/CLAUDE.md).
+The state has one window of time, `state.when`, and nothing else says a date:
+
+```ts
+type When =
+  | { unit: "day"; end: IsoDate; days: number } // 1 to 31 whole days, the last one is `end`
+  | { unit: "minute"; end: IsoInstant; minutes: number }; // 10 to 1440 minutes up to `end`
+```
+
+Everything is UTC, no window ends in the future, and one that gets another length keeps its end. In the link it is
+`d=2026-12-12,7d` or `d=2026-12-12T18:30Z,1440m`. A study copy is pinned to a window of its own (`inst.when`).
+
+What a layer shows of it (`layerWindow` in `src/time/layerWindow.ts`):
+
+- **One day or one slot**, the one at the end of the window. This is every layer whose config says nothing else, also one with a
+  step of a month or a year.
+- **The whole window**, when its config has `time.window` with the lengths it takes: days, minutes or both. For a length it cannot
+  do it shows the nearest one it can, and a message says so (`src/services/windowNotices.ts`).
+
+A layer that shows less than it is asked for names the window it shows on its card and in the legend, whether it takes a window
+or not.
+
+"The latest day" depends on the clock, so the map works the window out once, when it draws the layer. `ctx.active.shown()`
+(`src/services/activeSources.ts`) gives it to everything that speaks about the layer: a click, the legend, a study copy, a download, the dates.
+It stays the same until something else is asked of the layer, and then they all move along.
+
+A factory, a legend, a click, an availability check and `urlField` get the window as `when`. Factories, legends and clicks get
+what the layer shows, so they never have to work it out; availability checks and `urlField` get the one that is asked for.
+
+A layer's URL carries its own tokens (`{YYYY}-{MM}-{DD}`, `{HH}{mm}`, `{start}`, `{end}`, `{days}`, ...); `src/time/template.ts` fills
+them. A layer's `time.step` (`P1D`, `PT1H`, `PT10M`) says how often it has data. The date bar steps at the finest step among the active
+layers, and sub-daily layers snap to their slots. See [src/time/CLAUDE.md](src/time/CLAUDE.md).
 
 ## Services, fallbacks and coverage
 
 A layer can name `fallbacks`: other services with the same or a similar product. `src/map/fallback.ts` decides when to
 move on, `src/map/layerSync.ts` swaps the map layer, and `src/services/activeSources.ts` records which service is
-drawing, so the legend, credit, version tag and description always speak about what is on the map. `gibs-wmts` tiles are
+drawing and which window, so the legend, credit, version tag and description always speak about what is on the map. `gibs-wmts` tiles are
 read, turned back into values with the service's colour map and painted in the layer's own palette, which is what makes the
 palette editor, crop and values on click work ([src/map/CLAUDE.md](src/map/CLAUDE.md)).
 

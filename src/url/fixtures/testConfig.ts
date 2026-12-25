@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { buildConfig } from "../../core/config";
-import type { AppConfig, Config, LayerConfig } from "../../core/types";
+import type { AppConfig, Config, LayerConfig, TimeTemplate } from "../../core/types";
 
 const root = path.resolve(__dirname, "../../..");
 export const json = (f: string) => JSON.parse(readFileSync(path.join(root, "public/config", f), "utf8"));
@@ -32,10 +32,28 @@ const layer = (over: Partial<LayerConfig> & Pick<LayerConfig, "id">): LayerConfi
   ...over,
 });
 
-/** `temp` (colour range 271 to 310) and `level`; both have the id an older portal's links used. */
+const tiles = (time: TimeTemplate): LayerConfig["source"] => ({
+  type: "xyz-time",
+  url: "https://tiles.example/{YYYYMMDD}{HH}{mm}/{z}/{y}/{x}.png",
+  projection: "EPSG:3857",
+  tileSize: 256,
+  minZoom: 0,
+  maxZoom: 7,
+  time,
+});
+
+/**
+ * `temp` (colour range 271 to 310) and `level`, which both have the id an older portal's links used; `slot`, which
+ * shows ten minutes; and `span`, which takes windows of days and of minutes.
+ */
 export const TEST_LAYERS: LayerConfig[] = [
   layer({ id: "temp", legacyId: "tempOld" }),
   layer({ id: "level", legacyId: "LEVELc" }),
+  layer({ id: "slot", source: tiles({ step: "PT10M" }) }),
+  layer({
+    id: "span",
+    source: tiles({ step: "PT10M", window: { day: { min: 1, max: 31 }, minute: { min: 10, max: 1440 } } }),
+  }),
 ];
 
 export function testConfig(): Config {

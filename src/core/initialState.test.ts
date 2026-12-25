@@ -18,7 +18,11 @@ const config = {
 describe("defaultState", () => {
   it("uses config defaults and today − defaultDaysBack (UTC)", () => {
     const s = defaultState(config, new Date("2026-12-14T12:00:00Z"), () => 0);
-    expect(s).toMatchObject({ view: { center: [-68, 23], zoom: 3 }, date: "2026-12-12", basemap: "esri" });
+    expect(s).toMatchObject({
+      view: { center: [-68, 23], zoom: 3 },
+      when: { unit: "day", end: "2026-12-12", days: 1 },
+      basemap: "esri",
+    });
   });
   it("picks one featured layer that exists", () => {
     expect(defaultState(config, new Date(), () => 0.99).layers.map((l) => l.id)).toEqual(["b"]);

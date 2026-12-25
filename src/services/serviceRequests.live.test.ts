@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { GibsWmtsSource } from "../core/types";
 import { parseColormap } from "./gibsColormap";
 import * as r from "./serviceRequests";
+import { dayWindow } from "../time/window";
 
 const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
-const slot = { date: day, time: null };
+const slot = dayWindow(day);
 const time = { step: "P1D" };
 const tile = { z: 3, x: 2, y: 3 };
 const get = async (url: string) => {

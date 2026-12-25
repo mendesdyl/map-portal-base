@@ -28,8 +28,10 @@ import {
 } from "../../map/identify";
 import { pointQuery, type PointEvent, type PointQuery } from "../../map/pointQuery";
 import { userDataTools } from "../../map/userData";
-import { formatValue, valueDate } from "../../map/pointValue";
+import { formatValue } from "../../map/pointValue";
+import { whenText } from "../../time/window";
 import { serviceOf, sourceUrl } from "../../core/sourceChain";
+import { timeTemplate } from "../../core/steps";
 import { REQUEST_LIMIT_MS, whyNoAnswer } from "../../services/request";
 import { applyKey, NoKey } from "../../services/serviceKeys";
 import { fetchLive } from "../../services/featureLive";
@@ -56,7 +58,8 @@ type Row = {
   /** Position in draw order, top of the map first (shared with the feature sections). */
   order: number;
   title: string;
-  date: string;
+  /** What the value is for; empty for a layer without time. */
+  when: string;
   units: string;
   state: "loading" | "value" | "nodata" | "failed";
   /** The value, or why there is none. */
@@ -145,7 +148,7 @@ export class MpPointPopup extends MpElement {
     this.pageKey = null;
   }
 
-  // The popup reads state only when it opens; later date or layer changes are not followed.
+  // The popup reads state only when it opens; later window or layer changes are not followed.
   protected override watches(): boolean {
     return false;
   }
@@ -253,7 +256,7 @@ export class MpPointPopup extends MpElement {
       app: config.app,
       cfg,
       inst,
-      state,
+      when: active.shown(cfg, inst, state),
       lonLat: e.lonLat,
       pixel: e.pixel,
       resolution: e.resolution,
@@ -323,12 +326,12 @@ export class MpPointPopup extends MpElement {
     this.abort?.abort();
     this.abort = abort;
     if (!atOnce && !late.length) return;
-    const rows = values.map(({ request: { cfg, inst, state }, order, key }): Row => ({
+    const rows = values.map(({ request: { cfg, inst, when }, order, key }): Row => ({
       key,
       uid: inst.uid,
       order,
       title: cfg.shortTitle ?? cfg.title,
-      date: "time" in cfg.source && cfg.source.time ? valueDate(inst, state) : "",
+      when: timeTemplate(cfg.source) ? whenText(when) : "",
       units: cfg.style?.units ?? "",
       from: serviceName(config, cfg),
       state: "loading",
@@ -476,7 +479,7 @@ export class MpPointPopup extends MpElement {
   }
 
   private rowView(r: Row) {
-    const when = html`<span class="muted">${r.date}</span>`;
+    const when = html`<span class="muted">${r.when}</span>`;
     let body;
     switch (r.state) {
       case "loading":

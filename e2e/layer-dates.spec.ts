@@ -40,7 +40,7 @@ async function findRow(page: Page, id: string) {
 const setDate = (page: Page, date: string) =>
   page.evaluate((d) => {
     const mp = (window as unknown as { __mp: import("../src/ui/context").AppContext }).__mp;
-    mp.store.update((s) => ({ ...s, date: d }));
+    mp.store.update((s) => ({ ...s, when: { unit: "day", end: d, days: 1 } }));
   }, date);
 const dialog = (page: Page) => page.locator("mp-info-dialog dialog");
 const serious = async (page: Page) =>

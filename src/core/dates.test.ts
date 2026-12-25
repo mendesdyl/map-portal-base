@@ -8,8 +8,6 @@ import {
   isIsoDate,
   isIsoTime,
   todayUtc,
-  clampDate,
-  clampDateTime,
   nowTimeUtc,
   stripWindow,
 } from "./dates";
@@ -33,7 +31,8 @@ describe("dates", () => {
     expect(addMonths("2026-12-15", 1)).toBe("2027-01-15");
   });
   it("adds minutes across midnight", () => {
-    expect(addMinutes("2026-12-14", "23:50", 10)).toEqual({ date: "2026-12-15", time: "00:00" });
+    expect(addMinutes("2026-12-14T23:50Z", 10)).toBe("2026-12-15T00:00Z");
+    expect(addMinutes("2027-01-01T00:05Z", -10)).toBe("2026-12-31T23:55Z");
   });
   it("parses compact legacy dates", () => {
     expect(fromCompact("20261212")).toBe("2026-12-12");
@@ -44,24 +43,11 @@ describe("dates", () => {
   });
 });
 
-describe("clamping to today (UTC)", () => {
-  const now = new Date("2026-12-14T09:30:00Z");
+describe("today (UTC)", () => {
   it("uses the UTC calendar date even when local time differs", () => {
     expect(todayUtc(new Date("2026-12-14T23:59:00Z"))).toBe("2026-12-14");
     expect(todayUtc(new Date("2026-12-15T00:01:00Z"))).toBe("2026-12-15");
-    expect(nowTimeUtc(now)).toBe("09:30");
-  });
-  it("clamps dates later than today and keeps the rest", () => {
-    expect(clampDate("2026-12-15", now)).toBe("2026-12-14");
-    expect(clampDate("2026-12-14", now)).toBe("2026-12-14");
-    expect(clampDate("2026-01-01", now)).toBe("2026-01-01");
-  });
-  it("clamps a time later than now on today only", () => {
-    expect(clampDateTime("2026-12-14", "09:40", now)).toEqual({ date: "2026-12-14", time: "09:30" });
-    expect(clampDateTime("2026-12-14", "09:20", now)).toEqual({ date: "2026-12-14", time: "09:20" });
-    expect(clampDateTime("2026-12-13", "23:50", now)).toEqual({ date: "2026-12-13", time: "23:50" });
-    expect(clampDateTime("2027-01-01", "23:50", now)).toEqual({ date: "2026-12-14", time: "09:30" });
-    expect(clampDateTime("2027-01-01", null, now)).toEqual({ date: "2026-12-14", time: null });
+    expect(nowTimeUtc(new Date("2026-12-14T09:30:00Z"))).toBe("09:30");
   });
 });
 

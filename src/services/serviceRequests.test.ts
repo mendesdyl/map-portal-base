@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { GibsWmtsSource } from "../core/types";
 import * as r from "./serviceRequests";
+import { dayWindow } from "../time/window";
 
-const slot = { date: "2026-12-20", time: null };
+const slot = dayWindow("2026-12-20");
 const time = { step: "P1D" };
 const gibs: GibsWmtsSource = {
   type: "gibs-wmts",

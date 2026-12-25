@@ -1,5 +1,6 @@
 // UTC calendar arithmetic shared by the URL templates. Pure.
-import type { IsoDate, IsoTime } from "../core/types";
+import type { IsoDate, IsoTime, When } from "../core/types";
+import { startOf } from "./window";
 
 export interface CalendarParts {
   YYYY: string;
@@ -39,8 +40,7 @@ export function parts(date: IsoDate, time: IsoTime | null = null): CalendarParts
   };
 }
 
-/** Epoch milliseconds at 00:00 UTC (or the given hour), as ArcGIS `time=` expects. */
-export function millis(date: IsoDate, hour = 0): number {
-  const p = parts(date);
-  return Date.UTC(p.year, p.month - 1, p.day, hour);
+/** The first and last epoch millisecond of a window, for a service that wants both. */
+export function windowMillis(w: When): [start: number, end: number] {
+  return [Date.parse(startOf(w)), w.unit === "day" ? Date.parse(w.end) + 86_399_999 : Date.parse(w.end)];
 }

@@ -1,18 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "../core/store";
-import { addLayer, setDate, setView, updateLayer } from "../core/actions";
+import { addLayer, setView, setWhen, updateLayer } from "../core/actions";
 import type { AppState } from "../core/types";
 import { testConfig } from "../url/fixtures/testConfig";
 import { startUrlSync, stateFromUrl } from "./urlSync";
+import { dayWindow } from "../time/window";
 
 const config = testConfig();
 const lookup = (id: string) => config.layers.get(id);
 const defaults: AppState = {
   view: { center: [-68, 23], zoom: 3 },
-  date: "2026-12-12",
-  time: null,
-  dateEnd: null,
+  when: dayWindow("2026-12-12"),
   basemap: config.app.defaultBasemap,
   layers: [],
   selected: null,
@@ -33,7 +32,7 @@ describe("url sync", () => {
       config,
     );
     expect(s.layers.map((l) => l.id)).toEqual(["level"]);
-    expect(s.date).toBe("2026-12-01");
+    expect(s.when).toEqual(dayWindow("2026-12-01"));
   });
 
   it("normalizes a legacy URL on start without adding history", () => {
@@ -71,14 +70,14 @@ describe("url sync", () => {
     store.update((s) => addLayer(s, lookup, "level"));
     vi.advanceTimersByTime(1);
     const levelUid = store.get().layers[0]!.uid;
-    store.update((s) => setDate(addLayer(s, lookup, "temp"), "2026-12-01"));
+    store.update((s) => setWhen(addLayer(s, lookup, "temp"), dayWindow("2026-12-01")));
     vi.advanceTimersByTime(1);
     expect(store.get().layers).toHaveLength(2);
 
     window.history.back();
     await vi.waitFor(() => expect(store.get().layers).toHaveLength(1));
     expect(store.get().layers[0]!.uid).toBe(levelUid);
-    expect(store.get().date).toBe("2026-12-12");
+    expect(store.get().when).toEqual(dayWindow("2026-12-12"));
     // Restoring must not write a new entry.
     vi.advanceTimersByTime(300);
     expect(window.location.search).toBe("?v=-68,23,3&d=2026-12-12&l=level");

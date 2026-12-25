@@ -2,11 +2,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "../../../public/config/app.json";
 import reference from "../../../public/config/layers/reference.json";
-import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
+import type { AppConfig, LayerConfig, LayerInstance } from "../../core/types";
+import { dayWindow } from "../../time/window";
 import { checkAvailability } from "../../services/availability";
 import { createSnapshotClient } from "../../services/snapshots";
 import type { LayerContext } from "../registry";
 import { MISSING, snapshotVectorAvailability, snapshotVectorLayer } from "./snapshotVector";
+
+const st = dayWindow("2026-12-10");
 
 const appCfg = app as unknown as AppConfig;
 const antennas = (reference.layers as unknown as LayerConfig[]).find((l) => l.id === "antennas")!;
@@ -40,7 +43,7 @@ describe("snapshot-vector factory", () => {
       return Promise.resolve(new Response(GEOJSON));
     });
     const c = ctx();
-    const h = snapshotVectorLayer(antennas, mk(antennas.id), {} as AppState, c);
+    const h = snapshotVectorLayer(antennas, mk(antennas.id), st, c);
     await vi.waitFor(() =>
       expect(
         (h.layer as unknown as { getSource(): import("ol/source/Vector").default }).getSource().getFeatures(),
@@ -53,7 +56,7 @@ describe("snapshot-vector factory", () => {
   it("says 'unavailable' when the snapshot is a 404", async () => {
     vi.stubGlobal("fetch", () => Promise.resolve(new Response("", { status: 404 })));
     const c = ctx();
-    snapshotVectorLayer(antennas, mk(antennas.id), {} as AppState, c);
+    snapshotVectorLayer(antennas, mk(antennas.id), st, c);
     await vi.waitFor(() =>
       expect(c.status).toHaveBeenCalledWith(
         expect.objectContaining({ level: "error", text: expect.stringContaining("unavailable") }),
@@ -64,7 +67,7 @@ describe("snapshot-vector factory", () => {
   it("treats an HTML fallback page as missing", async () => {
     vi.stubGlobal("fetch", () => Promise.resolve(new Response("<!doctype html><html></html>")));
     const c = ctx();
-    snapshotVectorLayer(antennas, mk(antennas.id), {} as AppState, c);
+    snapshotVectorLayer(antennas, mk(antennas.id), st, c);
     await vi.waitFor(() =>
       expect(c.status).toHaveBeenCalledWith(expect.objectContaining({ level: "error" })),
     );
@@ -85,7 +88,11 @@ describe("snapshot-vector factory", () => {
     const listed = { "antennas.geojson": { generated: "x", ok: true } };
     const snaps1 = withIndex(listed);
     expect(
-      await checkAvailability(snapshotVectorAvailability, antennas, { app: appCfg, snapshots: snaps1 }),
+      await checkAvailability(snapshotVectorAvailability, antennas, {
+        app: appCfg,
+        snapshots: snaps1,
+        when: st,
+      }),
     ).toBeNull();
     expect(reads).toBe(1);
     // A file the index does not list is missing.
@@ -93,6 +100,7 @@ describe("snapshot-vector factory", () => {
       await checkAvailability(snapshotVectorAvailability, antennas, {
         app: appCfg,
         snapshots: withIndex({}),
+        when: st,
       }),
     ).toBe(MISSING);
     // No readable index: assume available (the loader reports a missing file when switched on).
@@ -100,6 +108,7 @@ describe("snapshot-vector factory", () => {
       await checkAvailability(snapshotVectorAvailability, antennas, {
         app: appCfg,
         snapshots: withIndex(null),
+        when: st,
       }),
     ).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -111,7 +120,7 @@ describe("snapshot-vector factory", () => {
       urls.push(u);
       return Promise.resolve(Response.json({ files: { "antennas.geojson": { ok: true } } }));
     });
-    const env = { app: appCfg, snapshots: client };
+    const env = { app: appCfg, snapshots: client, when: st };
     const results = await Promise.all(
       snaps.map((l) => checkAvailability(snapshotVectorAvailability, l, env)),
     );

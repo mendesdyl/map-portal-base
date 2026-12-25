@@ -9,14 +9,14 @@ import { repaintedLayer } from "./repaintedTiles";
 
 export const gibsLayer =
   (colormaps: Colormaps): LayerFactory =>
-  (cfg, inst, state, ctx) => {
+  (cfg, inst, when, ctx) => {
     const src = cfg.source as GibsWmtsSource;
-    return repaintedLayer(cfg, inst, state, ctx, {
+    return repaintedLayer(cfg, inst, when, ctx, {
       maxZoom: src.maxZoom,
       hostUrl: src.url,
-      async request(tile, slot, _style, keyed) {
+      async request(tile, shown, _style, keyed) {
         const map = await colormaps(keyed(src.colormap));
-        const url = gibsTileUrl(src, slot, tile);
+        const url = gibsTileUrl(src, shown, tile);
         return {
           url,
           decode: (r, g, b) => toLayerUnits(map.classOf(r, g, b)?.value ?? NaN, src.units),

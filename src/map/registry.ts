@@ -1,7 +1,7 @@
 // The contract between the map and a layer factory: one factory per config `source.type`, which a feature
 // brings through PortalApi.source (see src/map/CLAUDE.md). The map code never branches on layer ids.
 import type BaseLayer from "ol/layer/Base";
-import type { AppConfig, AppState, IsoDate, LayerConfig, LayerInstance, PaletteConfig } from "../core/types";
+import type { AppConfig, LayerConfig, LayerInstance, PaletteConfig, When } from "../core/types";
 import type { ActiveSources } from "../services/activeSources";
 import type { SnapshotClient } from "../services/snapshots";
 import type { StatusMessage } from "../services/status";
@@ -36,8 +36,8 @@ export interface LayerContext {
   withKey?: (cfg: LayerConfig, url: string, uid: string) => string | undefined;
   /** Which service draws each layer; written by layerSync, read by the UI. */
   active?: ActiveSources;
-  /** The service at `index` of a layer's chain is known to miss this day (services/coverage.ts). */
-  lacks?: (cfg: LayerConfig, index: number, date: IsoDate) => boolean;
+  /** The service at `index` of a layer's chain is known to miss this window (services/coverage.ts). */
+  lacks?: (cfg: LayerConfig, index: number, when: When, at: Date) => boolean;
   /** The data files shipped with the site (latest dates, times of day, mirrored files). */
   snapshots: SnapshotClient;
 }
@@ -45,10 +45,10 @@ export interface LayerContext {
 export interface LayerHandle {
   layer: BaseLayer;
   /**
-   * Called when the instance's style or the app date/time changes. Opacity, visibility and
+   * Called when the instance's style or the window it shows changes. Opacity, visibility and
    * z-order are applied by layerSync; update only handles what is specific to the source.
    */
-  update(inst: LayerInstance, state: AppState): void;
+  update(inst: LayerInstance, when: When): void;
   /**
    * For a layer that draws features from data it loads: whether that data is there at a place (a coordinate of the
    * map). A click asks it before it says "nothing here". Give back nothing when it is there, `failed(why)` when it
@@ -61,9 +61,13 @@ export interface LayerHandle {
   dispose?(): void;
 }
 
+/**
+ * `when` is what this layer shows, of its own window when it is pinned and else of the portal's: the day or the slot
+ * at the end, or a window of a length that its `time.window` accepts (see time/layerWindow.ts). Use it as it is.
+ */
 export type LayerFactory = (
   cfg: LayerConfig,
   inst: LayerInstance,
-  state: AppState,
+  when: When,
   ctx: LayerContext,
 ) => LayerHandle;

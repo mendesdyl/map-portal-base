@@ -7,6 +7,7 @@ import { createStatusBus } from "../services/status";
 import { encodeState } from "../url/codec";
 import { createKeyGate } from "./keyGate";
 import type { LayerContext } from "./registry";
+import { dayWindow } from "../time/window";
 
 const keyed: ServiceConfig = {
   id: "test-svc",
@@ -44,9 +45,7 @@ function setup() {
   };
   const store = createStore<AppState>({
     view: { center: [0, 0], zoom: 3 },
-    date: "2026-01-01",
-    dateEnd: null,
-    time: null,
+    when: dayWindow("2026-01-01"),
     basemap: "b",
     layers: [
       { uid: "a", id: "locked", opacity: 1, visible: true },

@@ -1,15 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LayerConfig } from "../core/types";
+import type { LayerConfig, When } from "../core/types";
+import { dayWindow, endDay, minuteWindow } from "../time/window";
 import { ChainRun, createFallbackMemory, PRIMARY_RETRY_MS, type Report } from "./fallback";
 
 const fb = (start?: string) => ({ service: "s", product: "p", source: {}, ...(start ? { start } : {}) });
 const cfg = (...fallbacks: object[]) => ({ id: "a", source: {}, fallbacks }) as unknown as LayerConfig;
+const AT = new Date("2026-06-01T12:00:00Z");
 const BUSY = { level: "busy" as const, text: "Loading", uid: "u" };
-const NO_DATA = { level: "error" as const, text: "No data", uid: "u", noData: { layerId: "a", date: "d" } };
+const NO_DATA = {
+  level: "error" as const,
+  text: "No data",
+  uid: "u",
+  noData: { layerId: "a", when: dayWindow("2026-01-01") },
+};
 
 function run(
   c = cfg(fb(), fb()),
-  opts: { visible?: boolean; throws?: number[]; lacks?: (index: number, date: string) => boolean } = {},
+  opts: {
+    visible?: boolean;
+    throws?: number[];
+    lacks?: (index: number, date: string, at: Date) => boolean;
+  } = {},
 ) {
   const memory = createFallbackMemory();
   const reports: Report[] = [];
@@ -26,10 +37,11 @@ function run(
   const chain = new ChainRun({
     cfg: c,
     memory,
-    date: "2026-01-01",
+    when: dayWindow("2026-01-01"),
+    at: AT,
     visible: opts.visible ?? true,
     policy: { failures: 3, timeoutMs: 1000 },
-    lacks: (_cfg, index, date) => opts.lacks?.(index, date) ?? false,
+    lacks: (_cfg, index, when, at) => opts.lacks?.(index, endDay(when), at) ?? false,
     hooks,
   });
   chain.start();
@@ -196,19 +208,19 @@ describe("ChainRun", () => {
     t.failThrice();
     t.chain.restyle();
     expect(t.chain.index).toBe(1);
-    expect(t.chain.changeDate("2026-01-02")).toBe(true);
+    expect(t.chain.changeWhen(dayWindow("2026-01-02"), AT)).toBe(true);
     expect(t.chain.index).toBe(0);
-    expect(t.chain.changeDate("2026-01-03")).toBe(false);
+    expect(t.chain.changeWhen(dayWindow("2026-01-03"), AT)).toBe(false);
   });
 
   it("starts at the service that worked after two bad dates, and retries its own source later", () => {
     const t = run();
     t.failThrice();
     t.now().health("ok");
-    t.chain.changeDate("2026-01-02");
+    t.chain.changeWhen(dayWindow("2026-01-02"), AT);
     t.failThrice();
     t.now().health("ok");
-    expect(t.chain.changeDate("2026-01-03")).toBe(false);
+    expect(t.chain.changeWhen(dayWindow("2026-01-03"), AT)).toBe(false);
     expect(t.chain.index).toBe(1);
     expect(t.hooks.switched).toHaveBeenCalledOnce();
     // From there, the layer's own source is still asked before giving up.
@@ -218,7 +230,7 @@ describe("ChainRun", () => {
     expect(t.chain.index).toBe(0);
     expect(t.hooks.exhausted).not.toHaveBeenCalled();
     t.now().health("ok"); // success at its own source clears the memory
-    t.chain.changeDate("2026-01-04");
+    t.chain.changeWhen(dayWindow("2026-01-04"), AT);
     expect(t.chain.index).toBe(0);
   });
 
@@ -226,40 +238,41 @@ describe("ChainRun", () => {
     const c = cfg(fb());
     const memory = (now = () => 0) => {
       const m = createFallbackMemory(now);
-      return { m, start: (date: string, added = false) => m.startIndex(c, date, added) };
+      return { m, start: (date: string, added = false) => m.startIndex(c, dayWindow(date), AT, added) };
     };
 
     it("asks the own source for an older date after newer ones were refused", () => {
       const { m, start } = memory();
-      for (const d of ["2026-01-09", "2026-01-08", "2026-01-07"]) m.primaryFailed("a", d, "refused");
+      for (const d of ["2026-01-09", "2026-01-08", "2026-01-07"])
+        m.primaryFailed(c, dayWindow(d), AT, "refused");
       m.worked("a", 1);
       expect(start("2026-01-06")).toBe(0);
     });
 
     it("skips a refused date, and dates after two refused ones", () => {
       const { m, start } = memory();
-      m.primaryFailed("a", "2026-01-05", "refused");
+      m.primaryFailed(c, dayWindow("2026-01-05"), AT, "refused");
       m.worked("a", 1);
       expect(start("2026-01-05")).toBe(1);
       expect(start("2026-01-06")).toBe(0); // one missing day says little about the next
-      m.primaryFailed("a", "2026-01-06", "refused");
+      m.primaryFailed(c, dayWindow("2026-01-06"), AT, "refused");
       expect(start("2026-01-08")).toBe(1);
     });
 
     it("skips every date after two were met with silence", () => {
       const { m, start } = memory();
-      m.primaryFailed("a", "2026-01-05", "silent");
+      m.primaryFailed(c, dayWindow("2026-01-05"), AT, "silent");
       m.worked("a", 1);
       expect(start("2026-01-01")).toBe(0);
-      m.primaryFailed("a", "2026-01-04", "silent");
+      m.primaryFailed(c, dayWindow("2026-01-04"), AT, "silent");
       expect(start("2026-01-01")).toBe(1);
     });
 
     it("asks the own source again after a while, when added again, and once it has answered", () => {
       let now = 0;
       const { m, start } = memory(() => now);
-      m.primaryFailed("a", "2026-01-01", "silent");
-      m.primaryFailed("a", "2026-01-02", "silent");
+      m.primaryFailed(c, dayWindow("2026-01-01"), AT, "silent");
+      m.primaryFailed(c, dayWindow("2026-01-02"), AT, "silent");
       m.worked("a", 1);
       expect(start("2026-01-03")).toBe(1);
       expect(start("2026-01-03", true)).toBe(0);
@@ -271,24 +284,57 @@ describe("ChainRun", () => {
     });
   });
 
+  describe("which service a longer window starts with", () => {
+    const takes = (window: object) => ({ time: { step: "PT10M", window } });
+    const c = { ...cfg(fb()), source: takes({ day: { min: 1, max: 31 } }) } as unknown as LayerConfig;
+    const start = (missed: When[], when: When, of = c) => {
+      const m = createFallbackMemory(() => 0);
+      for (const w of missed) m.primaryFailed(of, w, AT, "refused");
+      m.worked("a", 1);
+      return m.startIndex(of, when, AT, false);
+    };
+
+    it("asks the own source for a week that reaches back before the days it refused", () => {
+      const refused = [dayWindow("2026-01-08"), dayWindow("2026-01-09")];
+      expect(start(refused, dayWindow("2026-01-10"))).toBe(1);
+      expect(start(refused, dayWindow("2026-01-09", 7))).toBe(0);
+      expect(start(refused, dayWindow("2026-01-15", 7))).toBe(0); // it starts on a day that was refused
+      expect(start(refused, dayWindow("2026-01-16", 7))).toBe(1);
+    });
+
+    it("skips the same length on the same days, and a later one after two", () => {
+      const week = dayWindow("2026-01-09", 7);
+      expect(start([week], week)).toBe(1);
+      expect(start([week], dayWindow("2026-01-10", 7))).toBe(0);
+      expect(start([week, dayWindow("2026-01-10", 7)], dayWindow("2026-01-11", 7))).toBe(1);
+    });
+
+    it("compares what the own source shows, not what is asked", () => {
+      const daily = cfg(fb());
+      const noon = minuteWindow("2026-01-09T12:00Z");
+      expect(start([noon], dayWindow("2026-01-09", 7), daily)).toBe(1);
+      expect(start([noon], minuteWindow("2026-01-09T18:00Z", 1440), daily)).toBe(1);
+    });
+  });
+
   it("tells silence from refusal", () => {
     const silent = run();
     silent.now().status(BUSY);
     vi.advanceTimersByTime(1000);
     silent.now().health("ok");
-    silent.chain.changeDate("2025-12-31");
+    silent.chain.changeWhen(dayWindow("2025-12-31"), AT);
     expect(silent.chain.index).toBe(0);
     silent.now().status(BUSY);
     vi.advanceTimersByTime(1000);
     silent.now().health("ok");
-    silent.chain.changeDate("2025-12-30");
+    silent.chain.changeWhen(dayWindow("2025-12-30"), AT);
     expect(silent.chain.index).toBe(1);
 
     const refused = run();
     refused.failThrice();
     refused.now().health("ok");
     for (const d of ["2025-12-31", "2025-12-30", "2025-12-29"]) {
-      refused.chain.changeDate(d);
+      refused.chain.changeWhen(dayWindow(d), AT);
       expect(refused.chain.index).toBe(0);
       refused.failThrice();
       refused.now().health("ok");
@@ -302,7 +348,7 @@ describe("ChainRun", () => {
     failThrice();
     expect(chain.index).toBe(2);
     now().health("ok");
-    chain.changeDate("2026-01-02");
+    chain.changeWhen(dayWindow("2026-01-02"), AT);
     failThrice();
     expect(chain.index).toBe(1);
 
@@ -311,5 +357,20 @@ describe("ChainRun", () => {
     expect(only.hooks.exhausted).toHaveBeenCalled();
     expect(only.hooks.draw).toHaveBeenCalledTimes(1);
     expect(hooks.exhausted).not.toHaveBeenCalled();
+  });
+
+  it("asks the next service with the clock of the last choice", () => {
+    const asked = vi.fn((_index: number, _date: string, _at: Date) => false);
+    const { chain, failThrice } = run(cfg(fb(), fb()), { lacks: asked });
+    const [later, latest] = [new Date("2026-06-01T18:00:00Z"), new Date("2026-06-02T07:00:00Z")];
+    chain.changeWhen(dayWindow("2026-01-02"), later);
+    asked.mockClear();
+    failThrice();
+    expect(asked.mock.calls).toEqual([[1, "2026-01-02", later]]);
+    // A choice that changes nothing of what is drawn now.
+    chain.follow(dayWindow("2026-01-03"), latest);
+    asked.mockClear();
+    failThrice();
+    expect(asked.mock.calls).toEqual([[2, "2026-01-03", latest]]);
   });
 });

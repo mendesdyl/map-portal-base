@@ -1,4 +1,5 @@
 // Transient status messages ("Loading layer…", errors). Kept out of AppState: not part of the URL.
+import type { When } from "../core/types";
 
 export interface StatusMessage {
   level: "info" | "busy" | "error";
@@ -7,12 +8,15 @@ export interface StatusMessage {
   uid?: string;
   /** Optional button. A message with an action stays until it is dismissed or the action is run. */
   action?: { label: string; run: () => void };
+  /** Something that stays true, not something that happened: it has its own place and takes none of the others'. */
+  standing?: boolean;
   /**
    * Set when the message means "this layer has no data for this date". These are not shown in the status
    * bar at the top: the no-data notice above the date bar renders them (with a jump to the last day).
+   * `when` is what the layer shows of the window that is asked for.
    * `layerUid` names the layer instance when the message's own `uid` is a different key.
    */
-  noData?: { layerId: string; date: string; time?: string | null; layerUid?: string };
+  noData?: { layerId: string; when: When; layerUid?: string };
 }
 
 export interface StatusEntry extends StatusMessage {
@@ -29,7 +33,10 @@ export interface StatusBus {
   subscribe(fn: (list: StatusEntry[]) => void): () => void;
 }
 
-/** `clean` runs over every message's text, e.g. to keep the user's service keys off the screen. */
+/**
+ * The newest `maxEntries` messages, and beside them the standing ones, so neither ever pushes the other out.
+ * `clean` runs over every message's text, e.g. to keep the user's service keys off the screen.
+ */
 export function createStatusBus(maxEntries = 5, clean: (text: string) => string = (t) => t): StatusBus {
   let entries: StatusEntry[] = [];
   let next = 1;
@@ -39,7 +46,9 @@ export function createStatusBus(maxEntries = 5, clean: (text: string) => string 
     push(msg) {
       const id = next++;
       const keep = msg.uid ? entries.filter((e) => e.uid !== msg.uid) : entries;
-      entries = [...keep, { ...msg, text: clean(msg.text), id, at: Date.now() }].slice(-maxEntries);
+      const all: StatusEntry[] = [...keep, { ...msg, text: clean(msg.text), id, at: Date.now() }];
+      const newest = all.filter((e) => !e.standing).slice(-maxEntries);
+      entries = all.filter((e) => e.standing || newest.includes(e));
       emit();
       return id;
     },

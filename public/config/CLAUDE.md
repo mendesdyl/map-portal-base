@@ -33,17 +33,22 @@ Shapes are in `src/core/types.ts` and `schemas/layers.schema.json`.
   provider does not state, and keep the version out of the title when the tag carries it.
 - `status: "ended"` with a `statusNote` ("No data after 2020-04-04") for a product that stopped. `snapshots/latest.json` gives its first and last date.
 - URL tokens: `{z}` (grid level + `grid.zoomOffset`), `{x}`, `{y}` (row from the top), `{-y}` (TMS row from the bottom), and
-  time tokens `{YYYY} {MM} {DD} {YYYYMMDD} {DOY} {HH} {mm}`. For an EPSG:4326 `grid`, level z has tiles of `180/2^z`
+  time tokens `{YYYY} {MM} {DD} {YYYYMMDD} {DOY} {HH} {mm}`, the end of the window of time on the map; the window itself is
+  `{start} {end} {days} {minutes}` and `{start:YYYY}` and so on ([table](../../src/time/CLAUDE.md)). For an EPSG:4326 `grid`, level z has tiles of `180/2^z`
   degrees and resolution `180/tileSize/2^z`. `time.step` drives the date bar (`PT10M` shows the time input), `time.lagMinutes`
   sets the default slot.
+- `time.window`: the layer shows a whole window instead of the day or slot at its end. `{ "day": { "min": 1, "max": 31 } }` in days,
+  `{ "minute": { "min": 10, "max": 1440 } }` in minutes, or both; minutes go with a step shorter than a day. The date bar then offers
+  lengths. Its address needs `{start}`, `{days}` or `{minutes}`; `arcgis-image` gets the start and end in its `time` parameter.
 - `gibs-wmts`: tiles whose colours we turn back into values. `colormap` is the service's colour map, `units` (`scale`, `offset`)
   converts its values to the layer's `style.units`.
 - `style.outside` (`below`/`above`: `default`|`extend`|`transparent`): how values outside the range are drawn at first. `style.bands`: a few colour bands
   instead of a smooth palette.
 - `fallbacks`: `{ service, source, product, differs, ... }`, tried in order when the layer's own source does not answer. Say in `differs` what a
   user should know about the stand-in.
-- `downloads`: `{ id, label, help?, url, filename? }`. URL and file name take the time tokens, `{start}`, `{end}` (the To date) and `{west} {south}
-{east} {north}`; a URL with the extent tokens counts as a subset.
+- `downloads`: `{ id, label, help?, url, filename? }`. URL and file name take the time tokens and `{west} {south}
+{east} {north}`; a URL with the extent tokens counts as a subset. `{start}` is the
+  first day of the window, also for a layer that shows only the last one: use `{end}` for a file of one day.
 - `legend.url`: a picture of the scale, for a layer whose service paints it. Layers we paint get their scale from their palette.
 - `snapshot-vector` and `snapshot-points` name a file under `public/snapshots/`; if it is missing the layer list disables the layer with a reason.
   `snapshot-points` may carry `classes`, whose labels also make the legend.

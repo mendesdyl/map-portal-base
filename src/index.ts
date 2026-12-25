@@ -44,16 +44,44 @@ export { focusTiles, type FocusOptions } from "./map/tileFocus";
 /** Whether the browser lets us read an address: its host is marked `cors: true`, or it is on the site itself. */
 export { isCorsHost } from "./core/config";
 /** Puts a layer on top: `ctx.store.update((s) => addLayer(s, (id) => ctx.config.layers.get(id), id))`. */
-export { addLayer } from "./core/actions";
+export { addLayer, setWhen } from "./core/actions";
+
+// Time: the window that the layers follow, in days or in minutes. See src/time/CLAUDE.md.
+export {
+  clampWindow,
+  dayWindow,
+  daysOf,
+  endDay,
+  firstDay,
+  hasDay,
+  hasInstant,
+  lengthText,
+  minuteWindow,
+  moveEnd,
+  resizeWindow,
+  sameWhen,
+  shiftWindow,
+  startOf,
+  toDayWindow,
+  toMinuteWindow,
+  whenText,
+} from "./time/window";
+/** Fills `{YYYY}`, `{start}`, `{days}` and the like in an address. */
+export { fillTimeTokens } from "./time/template";
+/** Its first and last epoch millisecond, for a service that asks for both. */
+export { windowMillis } from "./time/calendar";
 
 // The state and the config.
 export type {
   AppState,
   Config,
   FeatureSource,
+  IsoDate,
+  IsoInstant,
   LayerConfig,
   LayerInstance,
   LayerSource,
   LonLat,
   SourceTraits,
+  When,
 } from "./core/types";

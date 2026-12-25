@@ -138,13 +138,13 @@ export const status = (page: Page, message: object) =>
 export const noData = async (page: Page) => {
   await page.evaluate(() => {
     const { status, store } = (window as unknown as Window_).__mp;
-    const { date, layers } = store.get();
+    const { when, layers } = store.get();
     const { uid } = layers.find((l) => l.id === "level")!;
     status.push({
       level: "error", // the others go away by themselves
-      text: `Sea level anomaly has no data for ${date}.`,
+      text: `Sea level anomaly has no data for 10 Dec 2026.`,
       uid: `${uid}:look`,
-      noData: { layerId: "level", date, layerUid: uid },
+      noData: { layerId: "level", when, layerUid: uid },
     });
   });
   await expect(page.locator("mp-nodata-notice .notice")).toBeVisible();

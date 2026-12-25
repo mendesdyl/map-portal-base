@@ -101,11 +101,11 @@
       "target": ["mp-app", "mp-datebar", "button.today"]
     },
     {
-      "id": "date-to",
-      "title": "To date",
-      "text": "The calendar button shows an optional To date, the end of a range that downloads use. Click it again to hide it (the date is kept); the clear button removes it and you are back to a single date.",
-      "target": ["mp-app", "mp-datebar", "button[aria-label*='To date']"],
-      "fallback": [["mp-app", "mp-datebar", "#end"]]
+      "id": "date-from-day",
+      "title": "From date",
+      "text": "The calendar button shows an optional From date, the first day of a range that ends on the date. Downloads use the range, and so do layers that show several days. Click it again to hide it (the range is kept); the clear button removes it and you are back to a single date.",
+      "target": ["mp-app", "mp-datebar", "button[aria-label*='From date']"],
+      "fallback": [["mp-app", "mp-datebar", "#from"]]
     },
     {
       "id": "legend",

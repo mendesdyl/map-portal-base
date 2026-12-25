@@ -150,8 +150,8 @@ function guardedTool(guarded: Guard, tool: ToolDef, by: string): ToolDef {
 function guardedField(guarded: Guard, field: UrlField, by: string): UrlField {
   const what = `URL field "${field.key}" of ${by}`;
   return withMethods(field, {
-    encode: guarded(what, (inst, cfg) => field.encode(inst, cfg), undefined),
-    decode: guarded(what, (value, cfg) => field.decode(value, cfg), null),
+    encode: guarded(what, (inst, cfg, when) => field.encode(inst, cfg, when), undefined),
+    decode: guarded(what, (value, cfg, when) => field.decode(value, cfg, when), null),
   });
 }
 

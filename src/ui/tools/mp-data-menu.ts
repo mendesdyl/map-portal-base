@@ -4,6 +4,7 @@
 import { html, css, nothing } from "lit";
 import { MpElement } from "../base";
 import type { LayerConfig, LayerInstance } from "../../core/types";
+import { whenText } from "../../time/window";
 import { icon } from "../icons";
 import "./mp-extent-setting";
 import { addToCart, linksFor, requestFor, triggerDownload } from "./dataAccessState";
@@ -116,9 +117,8 @@ export class MpDataMenu extends MpElement {
 
   override render() {
     const { cfg, inst } = this;
-    const req = requestFor(this.ctx, inst);
+    const when = requestFor(this.ctx, inst);
     const links = linksFor(this.ctx, inst, cfg);
-    const range = req.dateEnd ? `${req.date} to ${req.dateEnd}` : req.date;
     return html`<div
       class="menu glass"
       role="dialog"
@@ -137,7 +137,7 @@ export class MpDataMenu extends MpElement {
         </button>
       </header>
       <div class="scroll">
-        <p class="what">${cfg.title}<br /><span class="muted">${range}</span></p>
+        <p class="what">${cfg.title}<br /><span class="muted">${whenText(when)}</span></p>
         <mp-extent-setting .ctx=${this.ctx}></mp-extent-setting>
         ${
           links.length

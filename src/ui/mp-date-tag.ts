@@ -1,13 +1,13 @@
 // The date pill of a layer: "1993-01-04 to 2026-09-06". It shows only when it has something to say
-// (core/coverage.ts showsDates): the selected day has no data, or nothing new is coming in. Pointing at it,
+// (core/coverage.ts showsDates): what it shows has no data, or nothing new is coming in. Pointing at it,
 // focusing it or pressing it opens a small panel that says why, which services have which dates, and how to
 // reach the data provider.
 //
 // The panel holds a link, so it is not a plain tooltip: it stays open while the pointer or the focus is in it,
 // follows the pill in the tab order, and Esc closes it. The Popover API puts it above the drawer, which clips.
 import { css, html, nothing, type PropertyValues } from "lit";
-import { showsDates } from "../core/coverage";
-import type { AppState, IsoDate, LayerConfig } from "../core/types";
+import { showsDates, type LayerCoverage } from "../core/coverage";
+import type { AppState, LayerConfig, LayerInstance } from "../core/types";
 import { finding, serviceLines, tagText } from "../services/coverageText";
 import { MpElement } from "./base";
 import { contactLink } from "./contactLink";
@@ -24,13 +24,13 @@ export class MpDateTag extends MpElement {
   static override properties = {
     ...MpElement.properties,
     layer: { attribute: false },
-    date: { attribute: false },
+    inst: { attribute: false },
     fallbackText: { attribute: false },
     open: { state: true },
   };
   declare layer: LayerConfig;
-  /** The day of a date-pinned layer; absent = the selected day. */
-  declare date: IsoDate | undefined;
+  /** The layer on the map; absent = one that is not on it. */
+  declare inst: LayerInstance | undefined;
   /** What to show when the dates have nothing to say, e.g. "Latest: 12 Dec 2026". */
   declare fallbackText: string | undefined;
   declare open: boolean;
@@ -44,7 +44,7 @@ export class MpDateTag extends MpElement {
   }
 
   protected override watches(n: AppState, p: AppState): boolean {
-    return n.date !== p.date;
+    return n.when !== p.when;
   }
 
   override connectedCallback(): void {
@@ -126,9 +126,8 @@ export class MpDateTag extends MpElement {
   }
 
   override render() {
-    const { ctx, layer: cfg } = this;
-    const date = this.date ?? this.state.date;
-    const c = ctx.coverage.of(cfg, date);
+    const { ctx, layer: cfg, inst } = this;
+    const c = ctx.coverage.of(cfg, inst?.when ?? this.state.when, ctx.active.clock(inst?.uid));
     if (!showsDates(c))
       return this.fallbackText ? html`<span class="date-tag">${this.fallbackText}</span>` : nothing;
     const tag = tagText(cfg, c);
@@ -144,13 +143,12 @@ export class MpDateTag extends MpElement {
         @click=${this.onPress}
       >
         ${tag.text}</button
-      >${this.open ? this.renderTip(cfg, date) : nothing}`;
+      >${this.open ? this.renderTip(cfg, c) : nothing}`;
   }
 
-  private renderTip(cfg: LayerConfig, date: IsoDate) {
+  private renderTip(cfg: LayerConfig, c: LayerCoverage) {
     const { ctx } = this;
-    const c = ctx.coverage.of(cfg, date);
-    const lines = serviceLines(ctx.config, cfg, c, date).filter((l) => !l.down);
+    const lines = serviceLines(ctx.config, cfg, c).filter((l) => !l.down);
     return html`<div
       class="tip"
       popover="manual"
@@ -159,7 +157,7 @@ export class MpDateTag extends MpElement {
       @pointerenter=${this.onEnter}
       @pointerleave=${this.onLeave}
     >
-      <p id="why">${finding(ctx.config, cfg, c, date)}</p>
+      <p id="why">${finding(ctx.config, cfg, c)}</p>
       ${
         lines.length
           ? html`<ul>
@@ -181,7 +179,7 @@ export class MpDateTag extends MpElement {
           >
         </button>
       </p>
-      ${contactLink(ctx, cfg, date)}
+      ${contactLink(ctx, cfg, c)}
     </div>`;
   }
 

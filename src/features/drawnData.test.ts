@@ -22,6 +22,7 @@ import {
 } from "../fixtures/dataPortal";
 import type { LonLat } from "../index";
 import { userDataTools } from "../map/userData";
+import { dayWindow } from "../time/window";
 
 describe.each(KINDS)("a click on a layer of type $type", (kind) => {
   it("that could not load its data: says why, not that there is nothing", async () => {
@@ -210,10 +211,10 @@ describe("while a click waits", () => {
     service.data = (url) => new Promise((r) => give.set(url.slice(-12, -4), r));
     const dated = { ...kmlKind, source: { url: `${CORS}/{YYYYMMDD}.kml`, format: "kml" } };
     const { ctx, click, says } = await startKind(dated);
-    ctx.store.update((s) => ({ ...s, date: "2026-12-10" }));
+    ctx.store.update((s) => ({ ...s, when: dayWindow("2026-12-10") }));
     click();
     await says("Checking Data…");
-    ctx.store.update((s) => ({ ...s, date: "2026-12-09" }));
+    ctx.store.update((s) => ({ ...s, when: dayWindow("2026-12-09") }));
     give.get("20261210")!(kml(HERE)); // called off
     await settle();
     await says("Checking Data…");

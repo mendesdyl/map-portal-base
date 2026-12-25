@@ -89,7 +89,7 @@ test.describe("data access: download menu", () => {
     expect(north - south).toBeLessThan(60);
   });
 
-  test("a download with a To date in its address covers the date bar's range", async ({ page }) => {
+  test("a download with a start in its address covers the date bar's range", async ({ page }) => {
     await prepare(page);
     await editLayer(page, "gridded", "sst-mur", (layer) => {
       layer.downloads = [
@@ -101,7 +101,7 @@ test.describe("data access: download menu", () => {
         },
       ];
     });
-    await openApp(page, `${QUERY}&d2=2026-12-12`);
+    await openApp(page, QUERY.replace("d=2026-12-10", "d=2026-12-12,3d"));
     const active = await openActive(page);
     await active.getByRole("button", { name: `Download data: ${SST}` }).click();
     const menu = page.getByRole("dialog", { name: `Download ${SST}` });
@@ -120,8 +120,8 @@ test.describe("data access: download menu", () => {
     await expect(menu.getByLabel("World picture URL")).toContainText("TIME=2026-12-10");
     await page.evaluate(() =>
       (
-        window as unknown as { __mp: { store: { update(f: (s: { date: string }) => object): void } } }
-      ).__mp.store.update((s) => ({ ...s, date: "2026-12-09" })),
+        window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } }
+      ).__mp.store.update((s) => ({ ...s, when: { unit: "day", end: "2026-12-09", days: 1 } })),
     );
     await expect(menu.getByLabel("World picture URL")).toContainText("TIME=2026-12-09");
   });
@@ -277,8 +277,8 @@ test.describe("data access: cart", () => {
       await page.evaluate(
         (d) =>
           (
-            window as unknown as { __mp: { store: { update(f: (s: { date: string }) => object): void } } }
-          ).__mp.store.update((s) => ({ ...s, date: d })),
+            window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } }
+          ).__mp.store.update((s) => ({ ...s, when: { unit: "day", end: d, days: 1 } })),
         date,
       );
       await active.getByRole("button", { name: `Add to download cart: ${SST}` }).click();
