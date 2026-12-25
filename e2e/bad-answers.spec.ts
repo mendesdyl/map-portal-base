@@ -181,4 +181,29 @@ test.describe("a legend picture", () => {
       await expandLegend(page);
       await expect(page.locator("mp-legend")).toContainText("The colour scale could not be loaded.");
     });
+
+  test("opening the layer again asks for the picture again", async ({ page }) => {
+    const SCALE = "https://legend.test/scale.png";
+    await prepare(page);
+    await editLayer(page, "imagery", "truecolor", (layer) => {
+      layer.legend = { url: SCALE };
+    });
+    await answer(page, SCALE, "", "image/png");
+    await openApp(page, "?l=truecolor");
+    const legend = await expandLegend(page);
+    const failure = legend.getByText("The colour scale could not be loaded.");
+    await expect(failure).toBeVisible();
+    await answer(
+      page,
+      SCALE,
+      makePng(8, () => [1, 2, 3, 255]),
+      "image/png",
+    );
+    const row = legend.locator("button.name");
+    await row.click();
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    await row.click();
+    await expect(legend.getByRole("img", { name: /Colour scale for/ })).toBeVisible();
+    await expect(failure).toHaveCount(0);
+  });
 });
