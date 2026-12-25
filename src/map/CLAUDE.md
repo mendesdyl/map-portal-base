@@ -18,10 +18,10 @@
   `checkGeoJson()` and `reportedError()` in `services/errorReport.ts`. A new reader gets a row in `features/badAnswers.test.ts`,
   with the good files that it has to take as well.
 - `layerSync.ts` owns create / update / reorder / dispose. Factories only build the OL layer and
-  implement `update(inst, state)` for style and date changes. Opacity, visibility and z-index are
+  implement `update(inst, when)` for style and time changes. Opacity, visibility and z-index are
   applied by layerSync for every layer.
-- A date-pinned instance (`inst.date`) ignores app date changes; resolve the effective date as
-  `inst.date ?? state.date`.
+- `when` is what the layer shows, already fitted to the lengths its source takes and to its pin (`time/layerWindow.ts`).
+  Use it as it is. `update` is not called for a change of the window that the layer does not show.
 - `crossOrigin`: use `isCorsHost(app, url)` from `core/config`. Never hard-code `"anonymous"`: tiles from a
   host that sends no CORS header do not load with it.
 - Report loading through `ctx.status` (`busy` on start, clear or `info` when done, `error` on
@@ -74,7 +74,7 @@ Point values are `serviceValue.ts`; requests and parsers are pure in `services/s
 
 ## Fallback services
 
-A layer with `fallbacks` in config moves on by itself to the next service that covers the date
+A layer with `fallbacks` in config moves on by itself to the next service that covers the window
 (`core/sourceChain.ts`); a layer without them behaves as before.
 
 - `fallback.ts` (`ChainRun`, pure) decides; `layerSync.ts` swaps the handle, keeping uid, opacity,
@@ -92,8 +92,8 @@ A layer with `fallbacks` in config moves on by itself to the next service that c
 - A handle sees a wrapped context: reports from a replaced handle are dropped, and its `noData` message
   reaches the user only when the whole chain has failed. Then the layer is drawn from its own source
   again, so it can recover.
-- A new date or time starts at the layer's own source; a palette, range, crop or opacity change does
-  not. The layer's own source comes first: it is skipped only for a date it already failed on, for dates
-  after two it refused (files appear in date order), or altogether once it left two dates unanswered.
+- Each service gets the window that it can show itself. A new one starts at the layer's own source; a palette, range, crop or opacity change does
+  not. The layer's own source comes first: it is skipped only for a window it already failed on (the same days and
+  length), for windows that start after two it refused (files appear in date order), or altogether once it left two unanswered.
   Then the run starts at the service that last worked, until 5 minutes have passed, the layer is added
   again, or the own source answers (memory is per layer id, per session).

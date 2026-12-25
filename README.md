@@ -8,8 +8,8 @@ This is not an official product of NOAA, NASA or Esri. It is not affiliated with
 
 ## What it does
 
-- Layers in groups with search, a layer description, and a legend; order, opacity, study copies pinned to a date.
-- A date bar with a day strip, date ranges, and hours and minutes for layers that have them.
+- Layers in groups with search, a layer description, and a legend; order, opacity, study copies pinned to a date or a range.
+- A date bar with a day strip, windows of 1 to 31 days or 10 minutes to 24 hours, and hours and minutes for layers that have them.
 - A palette editor: palette, range, linear or logarithmic scale, colours outside the range, crop.
 - Values and features on click, with several features on pages.
 - Fallback services: a layer moves on to its next service when its own does not answer.
