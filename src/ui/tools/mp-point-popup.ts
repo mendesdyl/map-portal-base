@@ -186,6 +186,12 @@ export class MpPointPopup extends MpElement {
     }
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Listening starts in `updated`. A portal that was moved on the page would not get there by itself.
+    if (this.hasUpdated) this.requestUpdate();
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.off?.();

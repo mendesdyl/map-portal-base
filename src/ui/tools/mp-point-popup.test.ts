@@ -339,6 +339,29 @@ describe("a provider that does not know", () => {
   });
 });
 
+it("still opens after its portal was moved to another place on the page", async () => {
+  const down: FeatureProvider = {
+    id: "down",
+    gives: "features",
+    applies: () => true,
+    identify: () => failed("the service is down"),
+  };
+  const { popup, text, ctx } = await popupWith((api) => api.identify(down), [layer("a")]);
+  popup.close(false);
+  expect(await text()).toBe("");
+  const root = popup.parentElement!;
+  document.body.appendChild(document.createElement("main")).append(root);
+  await text();
+  const press = () =>
+    ctx.map.map.getTargetElement()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  press();
+  expect(await text()).toBe("A: the service is down");
+  popup.close(false);
+  popup.remove();
+  press();
+  expect(popup.point).toBeNull(); // and not when it is gone
+});
+
 describe("a provider that breaks", () => {
   const good: FeatureProvider = {
     id: "good",
