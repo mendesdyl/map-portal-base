@@ -32,3 +32,44 @@ export const NO_LEGEND: Readonly<Legend> = {
 export function legendOf(build: LegendBuilder | undefined, request: LegendRequest): Legend {
   return { image: request.cfg.legend?.url ?? null, ...build?.(request) };
 }
+
+/**
+ * What a builder gave, when it is a legend. Throws and names the part that is not, so that a wrong one costs its
+ * own layer the legend and not all the others, which are drawn together.
+ */
+export function checkedLegend(legend: unknown): Legend {
+  /** What may be left out; `null` stands for nothing where the type says so. */
+  const optional = (value: unknown, type: "string" | "number", where: string, orNull = false) => {
+    if (value !== undefined && !(orNull && value === null)) required(value, type, where);
+  };
+  if (legend === undefined || legend === null) return legend as unknown as Legend; // adds nothing
+  const { image, caption, classes, then } = parts(legend, "the legend");
+  // The legend is drawn at once, so a promise of one would show as no legend at all.
+  if (then) throw new Error("the legend is not there yet: a builder cannot be async");
+  optional(image, "string", "image", true);
+  optional(caption, "string", "caption", true);
+  if (classes === undefined) return legend;
+  const { title, unit, breaks, missing } = parts(classes, "classes");
+  optional(title, "string", "classes.title");
+  optional(unit, "string", "classes.unit");
+  if (!Array.isArray(breaks)) throw new Error("classes.breaks is not a list");
+  const row = (value: unknown, where: string) => {
+    const { label, color, min, max } = parts(value, where);
+    required(label, "string", `${where}.label`);
+    required(color, "string", `${where}.color`);
+    optional(min, "number", `${where}.min`);
+    optional(max, "number", `${where}.max`);
+  };
+  breaks.forEach((b, i) => row(b, `classes.breaks[${i}]`));
+  if (missing !== undefined) row(missing, "classes.missing");
+  return legend;
+}
+
+function parts(value: unknown, where: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null) throw new Error(`${where} is not an object`);
+  return value as Record<string, unknown>;
+}
+
+function required(value: unknown, type: "string" | "number", where: string): void {
+  if (typeof value !== type) throw new Error(`${where} is not a ${type}`);
+}

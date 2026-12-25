@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../core/types";
-import { legendOf, type LegendRequest } from "./legend";
+import { checkedLegend, legendOf, type LegendRequest } from "./legend";
 
 const cfg = {
   id: "a",
@@ -29,5 +29,51 @@ describe("legendOf", () => {
       image: "https://a.example/legend.png",
       caption: "file of 2026-12-10",
     });
+  });
+});
+
+describe("checkedLegend", () => {
+  const one = { label: "Low", color: "#fff" };
+  it.each<[string, unknown]>([
+    ["nothing", undefined],
+    ["null", null],
+    ["an empty one", {}],
+    ["no picture and no text", { image: null, caption: undefined }],
+    [
+      "all there is",
+      {
+        image: "a.png",
+        caption: "A",
+        classes: {
+          field: "f",
+          title: "T",
+          unit: "m",
+          breaks: [{ ...one, max: 1 }, { ...one, min: 1, max: 2 }, one],
+          missing: one,
+        },
+      },
+    ],
+  ])("takes %s", (_what, legend) => {
+    expect(checkedLegend(legend)).toBe(legend);
+  });
+
+  it.each<[string, unknown]>([
+    ["the legend", "a.png"],
+    ["the legend", Promise.resolve({ caption: "late" })],
+    ["image", { image: 5 }],
+    ["caption", { caption: ["a"] }],
+    ["classes", { classes: "red" }],
+    ["classes.title", { classes: { title: {}, breaks: [] } }],
+    ["classes.unit", { classes: { unit: 1, breaks: [] } }],
+    ["classes.breaks", { classes: {} }],
+    ["classes.breaks", { classes: { breaks: { 0: one } } }],
+    ["classes.breaks[1]", { classes: { breaks: [one, null] } }],
+    ["classes.breaks[0].label", { classes: { breaks: [{ color: "#fff" }] } }],
+    ["classes.breaks[0].color", { classes: { breaks: [{ label: "Low", color: 0xffffff }] } }],
+    ["classes.breaks[0].min", { classes: { breaks: [{ ...one, min: "1" }] } }],
+    ["classes.breaks[0].max", { classes: { breaks: [{ ...one, max: null }] } }],
+    ["classes.missing.label", { classes: { breaks: [one], missing: { color: "#fff" } } }],
+  ])("names what is wrong: %s", (where, legend) => {
+    expect(() => checkedLegend(legend)).toThrow(`${where} is not`);
   });
 });

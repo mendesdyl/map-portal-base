@@ -18,6 +18,7 @@ import {
   startPortal,
   type Feature,
   type LayerConfig,
+  type LegendBuilder,
   type PanelDef,
   type Portal,
   type PortalApi,
@@ -439,8 +440,13 @@ describe("a feature whose parts break takes nothing else with it", () => {
   };
   const statusOf = ({ status }: Portal["ctx"]) => status.list().map((e) => [e.level, e.text]);
 
-  it("a legend: its own layer says so, the others keep theirs", async () => {
-    const { mount, ctx, heard } = await startFrail((api) => api.legend("frail", boom));
+  it.each<[string, () => unknown]>([
+    ["that throws", boom],
+    ["with a list that is none", () => ({ classes: { breaks: "red" } })],
+    ["with a class that is none", () => ({ classes: { breaks: [null] } })],
+    ["with a text that is none", () => ({ caption: Symbol("s") })],
+  ])("a legend %s: its own layer says so, the others keep theirs", async (_what, build) => {
+    const { mount, ctx, heard } = await startFrail((api) => api.legend("frail", build as LegendBuilder));
     const legend = shellRoot(mount).querySelector("mp-legend")!;
     (await rendered(legend)).querySelector<HTMLElement>('.toggle[aria-expanded="false"]')?.click();
     const text = async (uid: string) => {

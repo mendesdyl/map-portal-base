@@ -7,7 +7,7 @@ import type { IdentifyProvider } from "../map/identify";
 import type { LayerFactory } from "../map/registry";
 import type { AvailabilityProvider } from "../services/availability";
 import type { LiveReader } from "../services/featureLive";
-import { NO_LEGEND, type LegendBuilder } from "../services/legend";
+import { checkedLegend, NO_LEGEND, type LegendBuilder } from "../services/legend";
 import { createReporter, type Reporter } from "../services/report";
 import { LAYER_FIELDS, type UrlField } from "../url/layerFields";
 import type { AppContext } from "./context";
@@ -187,7 +187,15 @@ export function createRegistry(features: readonly Feature[], report = createRepo
     feature.setup({
       source: adding((type, factory, traits = NO_TRAITS) => sources.add(type, { factory, traits }, by)),
       legend: adding((type, build) =>
-        legends.add(type, guarded(`legend for source type "${type}" of ${by}`, build, NO_LEGEND), by),
+        legends.add(
+          type,
+          guarded(
+            `legend for source type "${type}" of ${by}`,
+            (request) => checkedLegend(build(request)),
+            NO_LEGEND,
+          ),
+          by,
+        ),
       ),
       identify: adding((provider) => providers.add(provider.id, provider, by)),
       availability: adding((provider) => availability.add(provider.type, provider, by)),
