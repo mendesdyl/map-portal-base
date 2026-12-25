@@ -1,9 +1,14 @@
 # src/map: OpenLayers
 
 - The view is EPSG:3857. `createMap` wires view ⇄ store (`moveend` → `setView`; store → `view.animate`).
-- **Layer families are factories registered by `source.type`** in `registry.ts`. Add a family by writing
-  `sources/<family>.ts` that calls `registerLayerFactory(type, factory)` and importing it from
-  `sources/index.ts`. Never branch on a layer id.
+- **Layer families are factories by `source.type`** (types in `registry.ts`). A built-in family is a
+  `sources/<family>.ts` that exports its factory, listed in `src/features/standardSources.ts` with its
+  traits, legend, availability check and identify provider. A portal's own family is a feature of that
+  portal, through the same `PortalApi.source`. Never branch on a layer id.
+- What belongs to one map (point query, my data) is kept on the map with `perMap.ts`, never in a module.
+- **Clicks**: `identify.ts` has the provider types and `ask()`. Return `none` only when the source really
+  answered that nothing is here; throw, or return `failed`, for everything else. An HTTP 200 with an error
+  in it is a failure too (`arcgisQuery.ts`).
 - `layerSync.ts` owns create / update / reorder / dispose. Factories only build the OL layer and
   implement `update(inst, state)` for style and date changes. Opacity, visibility and z-index are
   applied by layerSync for every layer.
@@ -16,7 +21,7 @@
 - OL's `Map` defaults interactions to `onFocusOnly`; we pass `defaultInteractions({ onFocusOnly: false })`
   so the first drag works. Keep it that way.
 - Heavy parsers stay out of the entry bundle: `sources/vectorParse.ts` (KML/KMZ via fflate, GeoJSON) is loaded with `await import()` inside the loaders. `snapshot-vector` and `snapshot-points` availability reads `snapshots/index.json` once (cached by the client); it never sends HEAD requests.
-- **Crop** (`inst.crop`, URL `c=lo,hi`) and "outside the range" exist only where `supportsOutsideRange` (`core/layerStyle.ts`) is true: for sources we repaint. Values outside the window are painted transparent, and the colours stay those of the full range. `e2e/palette-crop.spec.ts` has the pixel check.
+- **Crop** (`inst.crop`, URL `c=lo,hi`) and "outside the range" exist only for sources we repaint (trait `repainted`, read with `isRepainted` in `ui/registry.ts`). Values outside the window are painted transparent, and the colours stay those of the full range. `e2e/palette-crop.spec.ts` has the pixel check.
 - `featureHits.ts` finds vector features under a click for the point popup (via the `uid` layerSync puts on each layer). `symbolStyle` gives outline-only polygons a transparent fill so a click inside them hits. `PointEvent` carries the click `pixel` and view `resolution`.
 
 ## Tile priority
@@ -56,7 +61,7 @@ Point values are `serviceValue.ts`; requests and parsers are pure in `services/s
 - Take a tile's `z/x/y` from its URL, never from `tile.getTileCoord()`: only the URL has the column wrapped at the
   date line, and asking for column -1 fails fast enough to trigger a fallback.
 - A second service of this kind is a new source file that gives `repaintedTiles()` its request and a decoder from
-  pixel to value; `isRepainted` in `core/sourceChain.ts` lists the types.
+  pixel to value, brought with the trait `repainted: true`.
 
 ## Fallback services
 

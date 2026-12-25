@@ -17,3 +17,5 @@
   `coastlines`). A test that needs a layer to look different changes the config on its way to the app with
   `editLayer()` / `editConfig()`; the files under `public/config` stay as they are.
 - `playwright.config.ts` seeds localStorage `mp.tour.v1` so the first-visit tour prompt never shows; a test that wants it uses `test.use({ storageState: { cookies: [], origins: [] } })`. Notices are tested by routing `**/config/notices.json` to a fixture with dates relative to today.
+- `pages/two-portals.html` starts two portals on one page (`window.__portals`), the second with a source type, tool and panel of its own from
+  `src/fixtures/pinsFeature.ts`. It is built only when `E2E_PAGES` is set, as `playwright.config.ts` does, so it is never published.

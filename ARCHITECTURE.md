@@ -13,14 +13,21 @@ src/
   services/  snapshots, coverage, service requests, URL sync, legends, downloads, user data
   map/       OpenLayers: map, one factory per source.type, layer sync
   ui/        Lit web components: shell, drawer, date bar, legend, panels
-  main.ts    bootstrap
+  features/  the built-in source types, panels and layer buttons, as features
+  startPortal.ts  puts one portal together in one element
+  index.ts   the public entry: startPortal, the built-in features, the types
+  main.ts    the demo
+demo/        a feature of the demo's own
 ```
 
 Dependencies point one way. `core`, `time` and `url` must never import `ol`, `lit` or the DOM, so they unit-test in Node.
-`scripts/boundary.test.mjs` fails when they do, and when a data provider's name appears in `src/`.
+`scripts/boundary.test.mjs` fails when they do, when a folder imports from one above it (types count too), and when a data
+provider's name appears in `src/`.
 
 ```mermaid
 flowchart LR
+  features --> ui
+  features --> map
   ui --> map
   ui --> services
   map --> services
@@ -33,7 +40,51 @@ flowchart LR
   url --> core
 ```
 
-`src/main.ts` is the only place that wires everything together.
+`src/startPortal.ts` is the only place that wires everything together.
+
+## One portal, its features and its state
+
+```ts
+import { layerTools, standardPanels, standardSources, startPortal } from "./index";
+
+const portal = await startPortal({
+  mount: document.getElementById("portal"), // the portal fills it, so give it a size
+  configUrl: "/config/",
+  features: [standardSources(), standardPanels(), layerTools(), myFeature()],
+});
+portal.dispose(); // takes everything off the page again
+```
+
+A **feature** is `{ id, setup(api) }`. `setup` runs once, before the config loads, and the `PortalApi` it gets is the only way to
+extend a portal. The built-in features in `src/features/` use nothing else; each takes `{ omit: [...] }`, so a portal can leave a
+part out or bring its own under the same name.
+
+| `PortalApi`                      | Adds                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------ |
+| `source(type, factory, traits?)` | how layers with this `source.type` are drawn; traits say what the UI may offer for them    |
+| `legend(type, build)`            | an image, caption or colour classes in the legend                                          |
+| `identify(provider)`             | an answer to a click on the map: a value or features                                       |
+| `availability(provider)`         | a reason why a layer of a type cannot be shown                                             |
+| `liveReader(name, read)`         | how to read a service's latest reading, for layers that name it in `popup.live.parser`     |
+| `tool(tool)`                     | a button over the map, or with `scope: "layer"` a button on every layer that it applies to |
+| `panel(panel)`                   | a drawer panel with its rail button                                                        |
+| `urlField(field)`                | one more value per layer in the link                                                       |
+
+A name or shortcut that is taken is an error that names both features. A layer whose source type nobody brought gets a message,
+and the others go on.
+
+**Several portals on a page.** Each `startPortal` call makes its own registry (`src/ui/registry.ts`) and its own context
+(`src/ui/context.ts`); there is nothing to register with outside it. So:
+
+- The second portal needs an `id`. It prefixes the names of what is kept in the browser (`mp.cart` becomes `<id>:mp.cart`).
+- One portal keeps its state in the page's address; the others start with `urlSync: false`.
+- A component never looks for elements in `document` and never sends window events: it asks `ctx.shell`, `ctx.tour` or
+  `ctx.scope`. `Scope.hears(event)` says whether a key pressed on the page is for this portal; `Scope.signal` ends its listeners.
+- Module-level state is allowed only for caches of what an address returned and for counters. `scripts/boundary.test.mjs` has the list.
+
+**Checking the config of a feature's source type.** The feature ships a JSON Schema for its `source`, and
+`pnpm validate:config --source <schema file>` adds it to `schemas/layers.schema.json`. `src/fixtures/pinsFeature.ts` with
+`pins.source.schema.json` is a complete small example: a source type with its legend, click, link value, button and panel.
 
 ## State and the URL
 
@@ -43,7 +94,7 @@ defaults in `src/core/initialState.ts`). State changes are pure functions in `sr
 
 The URL is the serialization of the state. `src/url/codec.ts` encodes and decodes the query string
 (`?v=lon,lat,zoom&d=date&bm=basemap&l=layer:field=value`). Per-layer fields (opacity, palette, range, pinned date)
-are registered in `src/url/layerFields.ts`, so the codec is generic: a layer added in config is addressable with no
+are listed in `src/url/layerFields.ts` and a feature can add its own, so the codec is generic: a layer added in config is addressable with no
 code change. Query strings of an older portal that used `layer*` keys are still decoded through `legacyId`. `src/services/urlSync.ts` handles history (push versus
 replace, debounce, back button).
 
@@ -63,13 +114,13 @@ flowchart LR
 1. `src/core/config.ts` loads `public/config/app.json` and the files it names, then `layers/*.json`.
 2. A layer entry has a `source` with a `type` (`gibs-wmts`, `xyz-time`, `arcgis-image`, `arcgis-mapserver`,
    `arcgis-featureserver`, `kml`, `snapshot-vector`, `snapshot-points`).
-3. `src/map/registry.ts` maps each `source.type` to a factory (`registerLayerFactory`). The factories are in
-   `src/map/sources/` and are imported for their side effect by `src/map/sources/index.ts`.
+3. The portal's registry gives the factory for a `source.type` (type `LayerFactory` in `src/map/registry.ts`). The built-in ones are
+   in `src/map/sources/` and are brought by `src/features/standardSources.ts`.
 4. `src/map/layerSync.ts` watches `state.layers` and creates, updates, reorders and disposes OL layers. A factory only
    builds the layer and handles style and date updates; layerSync applies opacity, visibility and z-order for all.
 5. `crossOrigin` is decided by `isCorsHost` in `src/core/config.ts`, which reads the host table in `app.json`.
 
-Adding a layer is JSON. Adding a new family means a new factory file. Never branch on a layer id.
+Adding a layer is JSON. Adding a new family means a feature that brings the source type. Never branch on a layer id.
 
 ## Time
 
@@ -97,14 +148,14 @@ by hand; a site that needs fresh ones adds a job that writes them ([formats](pub
 
 ## UI and extension points
 
-Components extend `MpElement` (`src/ui/base.ts`), receive the shared context (`src/ui/context.ts`: config, store,
-map, status) and re-render when `watches(next, prev)` says their state slice changed. Extension points keep each feature in its own file:
+Components extend `MpElement` (`src/ui/base.ts`), receive their portal's context (`src/ui/context.ts`: config, store,
+map, status, registry, shell and the rest) and re-render when `watches(next, prev)` says their state slice changed. What a feature can add is in
+the table above. Where the built-in parts are:
 
-- **Panels**: `registerPanel()` in `src/ui/panels.ts` adds a rail button and drawer panel; panels live in `src/ui/panels/` and are imported by `src/ui/panels/index.ts`.
-- **Layer tools**: `registerLayerButton()` in `src/ui/layerTools.ts` adds a per-layer button (description, download, study copy) to the layer's row and card. Their code is in `src/ui/tools/`.
-- **Legends**: layers we paint ourselves get their scale from their palette; others show `legend.url`. `registerLegendBuilder()` and `registerLegendCaption()` in `src/services/legend.ts` let a source type make its own.
-- **Availability**: `registerAvailability()` in `src/services/availability.ts` tells the layer list that a source type's layer cannot be shown, and why.
-- **URL fields**: `registerLayerField()` in `src/url/layerFields.ts` adds a per-layer value to the link.
+- **Panels**: `src/ui/panels/`, listed in `src/features/standardPanels.ts`. All but Layers and Basemaps load on first use.
+- **Layer tools** (description, palette, download, cart, study copy): `src/ui/tools/`, listed in `src/features/layerTools.ts`. They show on the layer's row and card.
+- **Legends**: layers we paint ourselves get their scale from their palette; others show `legend.url`, or what their type's legend builder gives.
+- **Clicks**: `src/map/identify.ts` asks every provider that applies. Each keeps its own `Answer` (`src/core/answer.ts`: ok, none or failed), so a service that did not answer is named and never reads as "nothing here".
 - **Movable windows**: `src/ui/mp-float-window.ts` is a generic non-modal dialog (drag, keyboard move and resize, Esc, bottom sheet on phones). Geometry is in `src/ui/floatMath.ts`; sizes come from `app.json` `ui.windows.<id>`, never from components.
 
 Colours come from the tokens in `src/theme.css`. Details and accessibility rules: [src/ui/CLAUDE.md](src/ui/CLAUDE.md).
@@ -134,6 +185,7 @@ The deploy starts by hand only (`workflow_dispatch`), so nothing is published un
 ## Testing
 
 - **Unit** (Vitest, `pnpm test`): next to the code as `foo.test.ts`, and `scripts/**/*.test.mjs`. The pure layers (`core`, `time`, `url`) are tested in Node.
-- **Boundaries** (`scripts/boundary.test.mjs`): no provider names in the code; `core`, `time` and `url` stay pure.
+- **Boundaries** (`scripts/boundary.test.mjs`): no provider names in the code; `core`, `time` and `url` stay pure; folders import in one direction; the demo uses only `src/index.ts`; no `register*` exports, no lookups in `document`, and no module-level state outside a short list.
+- **Two portals** (`src/startPortal.test.ts`, `e2e/two-portals.spec.ts`): two portals with different features and config on one page, and one going on after the other is disposed of.
 - **End to end** (Playwright, `pnpm test:e2e`): runs against the production build in `desktop` and `phone` (Pixel 7) projects. Map services are answered from fixtures and everything else is refused, so no network is needed. Tests drive the UI by role and label, check map pixels after `rendercomplete`, and run an axe scan on new panels. See [e2e/CLAUDE.md](e2e/CLAUDE.md).
 - **Live** (opt-in, `LIVE=1 pnpm test`): `src/services/serviceRequests.live.test.ts` asks the real NASA GIBS. Not part of CI.

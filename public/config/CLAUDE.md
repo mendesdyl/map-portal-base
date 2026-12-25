@@ -5,8 +5,8 @@ small neutral demo that uses every source type once; a site replaces them.
 
 - Every file names its schema in `"$schema"`. `pnpm validate:config` checks the schemas plus the cross-file rules (unique ids and
   legacyIds, tree ids exist, palettes, units and services exist, default basemap exists).
-- Adding a layer = adding JSON: an entry in `layers/*.json` and its id in `layertree.json`. A new `source.type` is a code change
-  in `src/map/sources/`.
+- Adding a layer = adding JSON: an entry in `layers/*.json` and its id in `layertree.json`. A new `source.type` comes with
+  a feature (`PortalApi.source`), and with a schema for it that `pnpm validate:config --source <schema file>` adds to the check.
 
 ## app.json
 
@@ -45,7 +45,7 @@ Shapes are in `src/core/types.ts` and `schemas/layers.schema.json`.
 - `snapshot-vector` and `snapshot-points` name a file under `public/snapshots/`; if it is missing the layer list disables the layer with a reason.
   `snapshot-points` may carry `classes`, whose labels also make the legend.
 - `attribution`: shown in the map's "Source:" line, in draw order after the basemap's, de-duplicated. Keep it short; no trailing full stop.
-- `popup` (and `app.json` `ui.featurePopup`): `kml`, `snapshot-vector` and `snapshot-points` layers show `{name}`/`{@id}` and their sanitised description with no config; other families show nothing until `popup` is set; `popup: false` turns a layer off. Keys: `title` (templates, first non-blank wins), `fields` (`format`, `units`, `split`), `description` (`html`|`fields`|`text`|false), `hide`, `links` (a template that is a single `{field}` is used unencoded), `linksField`, `skip`, `query` (arcgis-mapserver: `layer`, `tolerancePx`, `maxRecords`), `live` (`usgs-iv`|`coops-latest`). Services read by `query`/`live` need their host in `hosts` with `cors: true`.
+- `popup` (and `app.json` `ui.featurePopup`): `kml`, `snapshot-vector` and `snapshot-points` layers show `{name}`/`{@id}` and their sanitised description with no config; other families show nothing until `popup` is set; `popup: false` turns a layer off. Keys: `title` (templates, first non-blank wins), `fields` (`format`, `units`, `split`), `description` (`html`|`fields`|`text`|false), `hide`, `links` (a template that is a single `{field}` is used unencoded), `linksField`, `skip`, `query` (arcgis-mapserver: `layer`, `tolerancePx`, `maxRecords`), `live` (`url`, and `parser`: the name of a live reader that a feature brings; the demo has `usgs-iv` and `coops-latest` in `demo/liveReaders.ts`; an unknown name shows no reading). Services read by `query`/`live` need their host in `hosts` with `cors: true`.
 
 ## Other files
 
