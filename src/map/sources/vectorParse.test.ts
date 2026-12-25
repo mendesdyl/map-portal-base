@@ -18,6 +18,21 @@ describe("parseKml", () => {
       .replace("xmlns=", "xmlns:k=");
     expect(names(prefixed)).toEqual(["A"]);
   });
+  it("reads a file that starts with a document, a folder or a placemark", () => {
+    const names = (text: string) => parseKml(text).map((f) => f.get("name") as string);
+    const ns = `xmlns="http://www.opengis.net/kml/2.2"`;
+    expect(names(`<Document ${ns}>${place("A")}<Folder>${place("B")}</Folder></Document>`)).toEqual([
+      "A",
+      "B",
+    ]);
+    expect(names(`<Folder>${place("A")}</Folder>`)).toEqual(["A"]);
+    expect(names(place("A"))).toEqual(["A"]);
+    const whole = `<Document>${place("A")}${place("B")}</Document>`;
+    expect(() => parseKml(whole.slice(0, whole.indexOf("<name>B")))).toThrow("not complete");
+    // Without a placemark it can be anything.
+    for (const text of ["<Document></Document>", "<Folder><name>A</name></Folder>"])
+      expect(() => parseKml(text), text).toThrow("not a KML file");
+  });
   it("a file without placemarks has nothing", () => {
     expect(parseKml(kml(""))).toEqual([]);
     expect(parseKml(kml("<name>Closed areas</name><Folder></Folder>"))).toEqual([]);

@@ -21,28 +21,50 @@ export function kmlText(bytes: Uint8Array): string {
 
 const PROJ = { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" } as const;
 
-const placemarks = (doc: Document) =>
-  [...doc.getElementsByTagName("*")].filter((el) => el.localName === "Placemark").length;
+const KML_NAMESPACE = "http://www.opengis.net/kml/2.2";
 
 /**
- * The parser stopped before the end. It keeps what came before, so a file that was cut off looks like a shorter
- * one. A prefix that was never declared (common in KML) is reported the same way, but some browsers read on.
+ * The same text with the prefixes declared that it uses without saying what they stand for. They then count as KML,
+ * which is how OpenLayers takes them.
  */
-function cutShort(doc: Document, text: string): boolean {
-  const report = doc.getElementsByTagName("parsererror")[0]?.textContent;
-  if (report === undefined) return false;
-  const errors = report?.match(/error on line[^\n]*/g) ?? [""];
-  const sent = text.match(/<(?:[\w.-]+:)?Placemark\b/g)?.length ?? 0;
-  return !errors.every((e) => e.includes("Namespace prefix")) || placemarks(doc) !== sent;
+function declarePrefixes(text: string): string {
+  // The first tag, after the comments and instructions that may come before it.
+  let start = 0;
+  for (const { 0: found, index } of text.matchAll(/<!--[\s\S]*?(?:-->|$)|<\?[\s\S]*?(?:\?>|$)|<[\w.:-]+/g)) {
+    start = index + found.length;
+    if (/^<\w/.test(found)) break;
+  }
+  const firstTag = text.slice(start, text.indexOf(">", start));
+  const uses = text.matchAll(/<([a-z_][\w.-]*):|\s([a-z_][\w.-]*):[\w.-]+\s*=/gi);
+  const missing = [...new Set([...uses].map((m) => m[1] ?? m[2] ?? ""))].filter(
+    (prefix) => !/^xml/i.test(prefix) && !firstTag.includes(`xmlns:${prefix}=`),
+  );
+  const declared = missing.map((prefix) => ` xmlns:${prefix}="${KML_NAMESPACE}"`).join("");
+  return text.slice(0, start) + declared + text.slice(start);
+}
+
+/**
+ * Reads KML text. The parser keeps what comes before an error, so a file that was cut off looks like a shorter one:
+ * the caller has to look for a `parsererror`. A prefix that was never declared is common in KML and an error too,
+ * and browsers may report it alone and not the end that is missing. So it is put right before the errors count.
+ */
+function parseXml(text: string): Document {
+  const parse = (xml: string) => new DOMParser().parseFromString(xml, "application/xml");
+  const doc = parse(text);
+  return doc.getElementsByTagName("parsererror").length ? parse(declarePrefixes(text)) : doc;
 }
 
 /** The features of a KML file; none when it has no placemarks. Throws for any other text and for half a file. */
 export function parseKml(text: string): Feature[] {
-  const doc = new DOMParser().parseFromString(text, "application/xml");
-  if (doc.documentElement?.localName !== "kml") throw new Error(reportedError(text) ?? "not a KML file");
-  if (cutShort(doc, text)) throw new Error("the KML file is damaged or not complete");
+  const doc = parseXml(text);
+  const tags = [...doc.getElementsByTagName("*")].map((el) => el.localName);
+  const [first = ""] = tags;
+  // The standard asks for <kml>, but OpenLayers reads these too.
+  const isPart = ["Document", "Folder", "Placemark"].includes(first) && tags.includes("Placemark");
+  if (first !== "kml" && !isPart) throw new Error(reportedError(text) ?? "not a KML file");
+  if (tags.includes("parsererror")) throw new Error("the KML file is damaged or not complete");
   const features = new KML({ extractStyles: true, showPointNames: false }).readFeatures(doc, PROJ);
-  if (!features.some((f) => f.getGeometry()) && placemarks(doc))
+  if (!features.some((f) => f.getGeometry()) && tags.includes("Placemark"))
     throw new Error("none of the placemarks can be read");
   return features;
 }
