@@ -1,5 +1,5 @@
 // UTC calendar helpers shared by the store, URL codec and date bar. All dates are UTC.
-import type { IsoDate, IsoTime } from "./types";
+import type { IsoDate, IsoInstant, IsoTime } from "./types";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -14,9 +14,23 @@ export function isIsoTime(s: string): s is IsoTime {
   return ISO_TIME.test(s);
 }
 
+export function isIsoInstant(s: string): s is IsoInstant {
+  return s.length === 17 && s[10] === "T" && s[16] === "Z" && isIsoDate(dayOf(s)) && isIsoTime(timeOf(s));
+}
+
 export function toIsoDate(d: Date): IsoDate {
   return d.toISOString().slice(0, 10);
 }
+
+/** The minute that `d` falls in. */
+export function toInstant(d: Date): IsoInstant {
+  return `${d.toISOString().slice(0, 16)}Z`;
+}
+
+export const instantAt = (day: IsoDate, time: IsoTime): IsoInstant => `${day}T${time}Z`;
+/** The day of a moment; a day gives itself. */
+export const dayOf = (at: IsoInstant | IsoDate): IsoDate => at.slice(0, 10);
+export const timeOf = (at: IsoInstant): IsoTime => at.slice(11, 16);
 
 export function parseIsoDate(s: IsoDate, time: IsoTime | null = null): Date {
   return new Date(`${s}T${time ?? "00:00"}:00Z`);

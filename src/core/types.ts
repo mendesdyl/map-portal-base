@@ -8,6 +8,16 @@ import type { NoticesConfig } from "./notices";
 export type IsoDate = string;
 /** UTC time of day: "HH:mm". */
 export type IsoTime = string;
+/** A moment in UTC, to the minute: "YYYY-MM-DDTHH:mmZ". */
+export type IsoInstant = string;
+
+/**
+ * The window of time the portal looks at, always seen from its end: whole days (1 to 31), or the minutes (10 to
+ * 1440) up to a moment. Make and change one with src/time/window.ts, which keeps it in range and out of the future.
+ */
+export type When =
+  | { readonly unit: "day"; readonly end: IsoDate; readonly days: number }
+  | { readonly unit: "minute"; readonly end: IsoInstant; readonly minutes: number };
 export type LonLat = [lon: number, lat: number];
 export type Extent4326 = [west: number, south: number, east: number, north: number];
 
