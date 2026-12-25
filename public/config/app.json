@@ -29,34 +29,11 @@
     "dateBar": {
       "collapseBelowHeight": 420
     },
-    "pointFrame": {
-      "maxFrames": 3,
-      "height": 86,
-      "cropTop": 121,
-      "cropLeft": 8,
-      "popupWidth": 480,
-      "slowAfterMs": 8000
-    },
-    "coverageFrame": {
-      "width": 300,
-      "height": 72,
-      "cropTop": 129,
-      "cropLeft": 8,
-      "slowAfterMs": 8000
-    },
     "featurePopup": {
       "width": 420,
       "queryWaitMs": 3000
     },
     "windows": {
-      "timeseries": {
-        "width": 560,
-        "height": 560,
-        "minWidth": 340,
-        "minHeight": 300,
-        "phoneHeight": "70vh",
-        "anchor": "right"
-      },
       "toolkitchart": {
         "width": 640,
         "height": 480,
@@ -115,9 +92,6 @@
     }
   ],
   "featuredLayers": ["sla", "ghrsst-blended-ospo", "nceiblendnrtwind"],
-  "relay": {
-    "url": null
-  },
   "contact": {
     "name": "NOAA CoastWatch",
     "email": "coastwatch.info@noaa.gov",
@@ -134,7 +108,6 @@
       "cors": false,
       "service": "coastwatch-thredds",
       "outsideRange": true,
-      "frame": true,
       "maxConnections": 6,
       "wmsStyles": {
         "prefixes": {

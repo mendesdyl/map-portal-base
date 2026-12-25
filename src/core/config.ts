@@ -136,15 +136,6 @@ export function isCorsHost(app: AppConfig, url: string): boolean {
   }
 }
 
-/** True when the host of `url` may be shown in an iframe (`hosts.<host>.frame`, default false). */
-export function isFrameHost(app: AppConfig, url: string): boolean {
-  try {
-    return app.hosts[new URL(url).host]?.frame === true;
-  } catch {
-    return false;
-  }
-}
-
 /** Every layer id referenced by the tree, depth-first, in display order. */
 export function treeLayerIds(nodes: LayerTreeNode[]): string[] {
   return nodes.flatMap((n) => [...(n.layers ?? []), ...treeLayerIds(n.children ?? [])]);

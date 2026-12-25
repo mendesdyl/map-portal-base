@@ -44,11 +44,6 @@ export interface HostPolicy {
    * reports/palette-params-live.md). Missing = not verified: the "outside the range" control is hidden.
    */
   outsideRange?: boolean;
-  /**
-   * True when the host may be shown in an `<iframe>` (it sends no X-Frame-Options or CSP frame-ancestors;
-   * verified live, see RESEARCH.md). Missing = false: the point popup shows a link instead of ERDDAP's table.
-   */
-  frame?: boolean;
   /** Missing = the host takes our style and palette names unchanged. */
   wmsStyles?: WmsStyleDialect;
   /**
@@ -155,23 +150,6 @@ export interface AppConfig {
     maxPanelHeight?: number;
     /** Legend: `startCollapsed` (default true) loads it showing only its toggle and close buttons. */
     legend?: { startCollapsed?: boolean };
-    /** ERDDAP value table framed in the point popup (no relay); see resolvePointFrame(). */
-    pointFrame?: {
-      maxFrames?: number;
-      height?: number;
-      popupWidth?: number;
-      slowAfterMs?: number;
-      cropTop?: number;
-      cropLeft?: number;
-    };
-    /** ERDDAP's coverage table framed in the layer description; see resolveCoverageFrame(). */
-    coverageFrame?: {
-      width?: number;
-      height?: number;
-      cropTop?: number;
-      cropLeft?: number;
-      slowAfterMs?: number;
-    };
     /** Feature sections of the point popup (KML placemarks, ArcGIS features); see resolveFeaturePopup(). */
     featurePopup?: { width?: number; queryWaitMs?: number };
     /** Movable windows by id (see resolveWindow()). */
@@ -180,8 +158,6 @@ export interface AppConfig {
   basemaps: BasemapConfig[];
   /** Layers shown when the URL names none. One is picked at random, as the original portal does. */
   featuredLayers: string[];
-  /** Optional CORS relay. When url is null every relay feature uses its fallback. */
-  relay: { url: string | null };
   /** Help desk of the data provider, offered where a layer's data is missing. Absent = no link. */
   contact?: ContactConfig;
   /** Google Tag Manager container id (GTM-XXXX), injected at build time on the release site only. null disables. */
@@ -778,7 +754,7 @@ export interface AppState {
   date: IsoDate;
   /** Optional time of day for sub-daily layers (GOES 10-minute steps). */
   time: IsoTime | null;
-  /** End of a date range (time series, downloads). null = single date. */
+  /** End of a date range (downloads). null = single date. */
   dateEnd: IsoDate | null;
   basemap: string;
   /** Bottom → top draw order. */

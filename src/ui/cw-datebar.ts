@@ -405,7 +405,7 @@ export class CwDatebar extends CwElement {
           <input
             id="end"
             type="date"
-            title="Range end (UTC), optional: used by time series and downloads. Empty = a single date."
+            title="Range end (UTC), optional: used by downloads. Empty = a single date."
             .value=${s.dateEnd ?? ""}
             min=${s.date}
             max=${today}

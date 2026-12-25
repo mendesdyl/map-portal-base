@@ -1,6 +1,6 @@
 // The latest reading for a gauge or station, shown as "Latest: 1,230 ft³/s · Dec 15, 14:30 UTC".
 // USGS Instantaneous Values and CO-OPS data getter both send Access-Control-Allow-Origin: *, so this is a
-// plain fetch (no relay). Parsers are pure; the UI calls `fetchLive` and silently drops a failed one.
+// plain fetch. Parsers are pure; the UI calls `fetchLive` and silently drops a failed one.
 import type { LiveRequest } from "./featurePopup";
 import { formatUtc } from "./featurePopup";
 

@@ -1,12 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  lightMarkdown,
-  loadDescription,
-  parseErddapInfo,
-  parseStac,
-  parseWorldviewHtml,
-} from "./serviceDescription";
+import { lightMarkdown, loadDescription, parseStac, parseWorldviewHtml } from "./serviceDescription";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 const WV = "https://worldview.example/config/metadata/layers/a/b.html";
@@ -49,18 +43,6 @@ describe("STAC product", () => {
         '<li><a href="https://b.test/y">https://b.test/y</a>.</li></ul>',
     );
     expect(() => parseStac({})).toThrow();
-  });
-});
-
-describe("ERDDAP info", () => {
-  it("reads the global attributes", () => {
-    const d = parseErddapInfo(JSON.parse(fixture("description-erddap-info.json")));
-    expect(d.title).toContain("Chlorophyll-a, Aqua MODIS");
-    expect(d.facts.map((f) => f.label)).toEqual(["Institution", "Licence terms"]);
-    expect(d.facts[1]!.value.length).toBeLessThanOrEqual(241);
-    expect(d.coverage.start).toBe("2003-01-16");
-    expect(d.coverage.extent).toHaveLength(4);
-    expect(() => parseErddapInfo({ table: { rows: [] } })).toThrow();
   });
 });
 

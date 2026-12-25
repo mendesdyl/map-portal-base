@@ -1,7 +1,7 @@
 // "On the map" section pinned to the bottom of the Layers panel: the active layer instances (study
 // copies included) in draw order, top of the map first. Collapsed it is one header line; expanded it
 // lists a card per instance with drag / Alt+Arrow reorder, hide, remove, opacity, the palette bar and
-// the shared tool row (Edit palette, study layer, info, ERDDAP, download, time series, cart).
+// the shared tool row (Edit palette, study layer, info, download, cart).
 // The open state is a browser preference (localStorage), never the URL; the config sets the default.
 import { html, css, nothing, type PropertyValues } from "lit";
 import { CwElement } from "../base";

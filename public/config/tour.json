@@ -103,7 +103,7 @@
     {
       "id": "date-to",
       "title": "To date",
-      "text": "The calendar button shows an optional To date, the end of a range that time series and downloads use. Click it again to hide it (the date is kept); the clear button removes it and you are back to a single date.",
+      "text": "The calendar button shows an optional To date, the end of a range that downloads use. Click it again to hide it (the date is kept); the clear button removes it and you are back to a single date.",
       "target": ["cw-app", "cw-datebar", "button[aria-label*='To date']"],
       "fallback": [["cw-app", "cw-datebar", "#end"]]
     },

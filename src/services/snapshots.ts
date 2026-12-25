@@ -42,23 +42,6 @@ export interface SlotsSnapshot {
   layers: Record<string, { step: string; days: Record<IsoDate, string> }>;
 }
 
-/** One ERDDAP dataset's time coverage, as ERDDAP's `allDatasets` table gives it. */
-export interface ErddapCoverage {
-  /** Newest time on the axis, "YYYY-MM-DDTHH:MM:SSZ". */
-  maxTime: string;
-  /** Average step between times, in whole seconds; absent when ERDDAP gives none. */
-  timeSpacing?: number;
-}
-
-/**
- * public/snapshots/erddap.json: the newest time of every ERDDAP dataset a layer links to (scripts/snapshot/sources/erddap.mjs).
- * NOAA's ERDDAP copy of a product can lag the files the map draws; a link for a later date is a 404.
- */
-export interface ErddapSnapshot {
-  generated: string;
-  datasets: Record<string, ErddapCoverage>; // ERDDAP dataset id
-}
-
 /** public/snapshots/index.json: what the last run produced (file → generated time). */
 export interface SnapshotIndex {
   generated: string;
@@ -66,23 +49,6 @@ export interface SnapshotIndex {
 }
 
 export type SnapshotFetcher = (url: string) => Promise<Response>;
-
-/** `p`, or `fallback` once `ms` have passed first: a stalled snapshot request must not hold up the UI. */
-export function within<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return new Promise<T>((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), ms);
-    void p.then(
-      (v) => {
-        clearTimeout(timer);
-        resolve(v);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(fallback);
-      },
-    );
-  });
-}
 
 /** Loads snapshot files relative to the app base, caching each file for the session. */
 export function createSnapshotClient(
@@ -110,8 +76,6 @@ export function createSnapshotClient(
     slots: () => json<SlotsSnapshot>("slots.json"),
     sectors: (layerId: string) => json<SectorSnapshot>(`sectors/${layerId}.json`),
     index: () => json<SnapshotIndex>("index.json"),
-    /** ERDDAP's newest times. Fetched on the first call (the point popup, the time-series tool), never at load. */
-    erddap: () => json<ErddapSnapshot>("erddap.json"),
     json,
   };
 }

@@ -32,7 +32,6 @@ import { classifyArcgisUrl, featureQueryUrl } from "../services/userDataArcgis";
 import { csvToFeatures } from "../services/userDataCsv";
 import { exportFileName, toGeoJson, toKml, type ExportLayer } from "../services/userDataExport";
 import { iconDataUrl } from "../services/userDataIcon";
-import { relayFetch } from "../services/relay";
 import { createUserData, type UserData, type UserLayer } from "../services/userDataStore";
 import type { MapApi } from "./createMap";
 import { fitToVisible } from "./fitView";
@@ -200,16 +199,14 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
 
   const crossOrigin = (url: string) => (isCorsHost(app, url) ? ("anonymous" as const) : undefined);
 
-  /** Direct read first; when the browser refuses (no CORS) the optional relay is tried; else say why. */
+  /** Read a remote file; when the browser refuses (no CORS), say why. */
   async function fetchResponse(url: string, signal?: AbortSignal): Promise<Response> {
     let res: Response;
     try {
       res = await fetch(url, { signal: signal ?? null });
     } catch (e) {
       if (signal?.aborted) throw e;
-      const viaRelay = await relayFetch(app, url, signal ? { signal } : {});
-      if (!viaRelay) throw new UserDataError(explainFetchError(e, url));
-      res = viaRelay;
+      throw new UserDataError(explainFetchError(e, url));
     }
     if (!res.ok) throw new UserDataError(`The server answered HTTP ${res.status} for ${url}.`);
     return res;

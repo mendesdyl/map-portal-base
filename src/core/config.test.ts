@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildConfig,
-  isCorsHost,
-  isFrameHost,
-  legacyIndex,
-  loadConfig,
-  resolveTree,
-  treeLayerIds,
-} from "./config";
+import { buildConfig, isCorsHost, legacyIndex, loadConfig, resolveTree, treeLayerIds } from "./config";
 import type { AppConfig, LayerConfig } from "./types";
 
 const app = {
@@ -119,13 +111,6 @@ describe("config", () => {
     expect(isCorsHost(app, "https://coastwatch.noaa.gov/thredds/wms")).toBe(false);
     expect(isCorsHost(app, "https://unknown.example/x")).toBe(false);
     expect(isCorsHost(app, "not a url")).toBe(false);
-  });
-  it("only frames hosts marked frame: true", () => {
-    const framed = { ...app, hosts: { "coastwatch.noaa.gov": { cors: false, frame: true } } };
-    expect(isFrameHost(framed, "https://coastwatch.noaa.gov/erddap/x.htmlTable")).toBe(true);
-    expect(isFrameHost(app, "https://coastwatch.noaa.gov/erddap/x.htmlTable")).toBe(false);
-    expect(isFrameHost(framed, "https://cwcgom.aoml.noaa.gov/erddap/x.htmlTable")).toBe(false);
-    expect(isFrameHost(framed, "not a url")).toBe(false);
   });
   it("flattens tree layer ids in order", () => {
     expect(

@@ -1,6 +1,6 @@
-// A replacement service's own words about its product, for the layer description. Three published forms:
-// NASA Worldview's layer text (an HTML fragment), a Copernicus Marine STAC product (JSON) and ERDDAP's
-// /info/<datasetID>/index.json. The parsers are pure; `loadDescription` fetches, sanitises every piece of
+// A replacement service's own words about its product, for the layer description. Two published forms:
+// Worldview's layer text (an HTML fragment) and a STAC collection or product (JSON). The parsers are pure;
+// `loadDescription` fetches, sanitises every piece of
 // markup with services/sanitizeHtml and keeps successful answers for the session.
 import type { ServiceDescription } from "../core/types";
 import { plainTextHtml, sanitizeHtml } from "./sanitizeHtml";
@@ -101,42 +101,10 @@ export function parseStac(json: unknown): ParsedDescription {
   return out;
 }
 
-const shorten = (s: string, max: number) =>
-  s.length <= max ? s : `${s.slice(0, max).replace(/\s+\S*$/, "")}…`;
-
-export function parseErddapInfo(json: unknown): ParsedDescription {
-  const rows = obj(obj(json).table).rows;
-  const global = new Map<string, string>();
-  for (const r of Array.isArray(rows) ? rows : [])
-    if (Array.isArray(r) && r[0] === "attribute" && r[1] === "NC_GLOBAL") global.set(String(r[2]), str(r[4]));
-  const summary = global.get("summary");
-  if (!summary) throw new Error("no summary");
-  const out: ParsedDescription = { html: lightMarkdown(summary), facts: [], links: [], coverage: {} };
-  const title = global.get("title");
-  if (title) out.title = title;
-  const institution = global.get("institution");
-  if (institution) out.facts.push({ label: "Institution", value: institution });
-  const licence = global.get("license");
-  if (licence) out.facts.push({ label: "Licence terms", value: shorten(licence.replace(/\s+/g, " "), 240) });
-  const info = global.get("infoUrl") ?? "";
-  if (isWeb(info)) out.links.push({ label: "More about this dataset", url: info });
-  const start = day(global.get("time_coverage_start"));
-  const end = day(global.get("time_coverage_end"));
-  if (start) out.coverage.start = start;
-  if (end) out.coverage.end = end;
-  const box = extentOf(
-    ["geospatial_lon_min", "geospatial_lat_min", "geospatial_lon_max", "geospatial_lat_max"].map((k) =>
-      global.get(k),
-    ),
-  );
-  if (box) out.coverage.extent = box;
-  return out;
-}
-
 export function parseDescription(desc: ServiceDescription, body: string): ParsedDescription {
   if (desc.format === "worldview-html") return parseWorldviewHtml(body, desc.url);
   const json: unknown = JSON.parse(body);
-  return desc.format === "stac" ? parseStac(json) : parseErddapInfo(json);
+  return parseStac(json);
 }
 
 const cache = new Map<string, ParsedDescription>();

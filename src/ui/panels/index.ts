@@ -6,7 +6,6 @@ import { cart } from "../tools/dataAccessState";
 import "./cw-layers-panel";
 import "./cw-basemap-panel";
 import "../tools/dataButtons";
-import "../tools/timeseriesButton";
 
 // No panel of its own: the rail button (count in a circle, shortcut A) opens the Layers panel with its
 // "On the map" section expanded and focused.

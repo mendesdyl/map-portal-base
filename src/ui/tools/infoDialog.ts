@@ -1,13 +1,12 @@
 // Layer description (ⓘ): a modal <dialog> with, when no service has the layer, why; the service that draws the
 // layer now, every service with its dates, a replacement's own words, coverage, facts and links. Rows come from infoFields.ts; everything is
-// from config, except the description and ERDDAP's framed table.
+// from config, except the description.
 // The native dialog gives the focus trap (everything else is inert), Esc to close and focus return.
 // The sample image is shown without `crossOrigin`: it is only displayed, never read back.
 import { LitElement, css, html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { fallbackAt } from "../../core/sourceChain";
 import type { IsoDate, LayerConfig, LayerFallback, LayerInstance } from "../../core/types";
-import { resolveCoverageFrame } from "../../core/ui";
 import type { LayerCoverage } from "../../core/coverage";
 import { serviceLines, whyNoData } from "../../services/coverageText";
 import { formatDay, formatLatest } from "../../services/latestDates";
@@ -18,10 +17,8 @@ import { icon } from "../icons";
 import { registerLayerButton } from "../layerTools";
 import { sharedStyles } from "../styles";
 import { renderUnits, unitStyles } from "../tooltip";
-import "./cw-erddap-frame";
 import {
   coverageFacts,
-  coverageFrames,
   doiPieces,
   infoContent,
   serviceRows,
@@ -321,30 +318,11 @@ export class CwInfoDialog extends LitElement {
     </dl>`;
   }
 
-  /** What the rows above don't say about coverage: ERDDAP's own table, else a pointer to the document. */
+  /** What the rows above don't say about coverage: a pointer to the document. */
   private renderCoverage(c: InfoContent, rows: InfoContent["facts"], onFallback: boolean) {
     const hasArea = rows.some((r) => r.label === "Area covered");
     // The layer's own dataset says nothing about a replacement's coverage.
     if (onFallback || hasArea) return nothing;
-    const frames = coverageFrames(this.ctx.config.app, this.cfg);
-    if (frames) {
-      const spec = resolveCoverageFrame(this.ctx.config.app);
-      return html`<h3>Coverage in ERDDAP</h3>
-        ${frames.frames.map(
-          (f) =>
-            html`<p class="caption">${f.label}</p>
-              <div class="scroll">
-                <cw-erddap-frame
-                  style=${`min-inline-size:${spec.width}px`}
-                  .ctx=${this.ctx}
-                  .spec=${spec}
-                  .href=${f.url}
-                  .frameTitle=${`ERDDAP coverage, ${f.label}: ${c.title}`}
-                ></cw-erddap-frame>
-              </div>`,
-        )}
-        <p class="note">${external(frames.page, "Open the coverage table in ERDDAP")}</p>`;
-    }
     if (!c.coverageDoc) return nothing;
     const what = rows.length ? "The area covered is" : "Temporal and geographic coverage are";
     return html`<p class="muted note">${what} listed in the coverage document linked below.</p>`;
@@ -501,13 +479,6 @@ export class CwInfoDialog extends LitElement {
       }
       [role="status"]:empty {
         margin: 0;
-      }
-      .caption {
-        margin: 6px 0 2px;
-        color: var(--cw-fg-muted);
-      }
-      .scroll {
-        overflow-x: auto;
       }
       .about {
         overflow-wrap: anywhere;

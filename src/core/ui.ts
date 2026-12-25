@@ -53,8 +53,6 @@ export const DEFAULT_WINDOW: WindowSpec = {
 
 const posNum = (v: unknown, fallback: number): number =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : fallback;
-const nonNegNum = (v: unknown, fallback: number): number =>
-  typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : fallback;
 const coord = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null;
 
@@ -140,79 +138,9 @@ function activeLayersConfig(ui: object): { startExpanded?: unknown; maxHeight?: 
   return a && typeof a === "object" ? (a as { startExpanded?: unknown; maxHeight?: unknown }) : {};
 }
 
-/** The ERDDAP value table framed in the point popup (app.json `ui.pointFrame`). Sizes are CSS px. */
-export interface PointFrameSpec {
-  /** Frames shown at once; the other rows keep the text link. */
-  maxFrames: number;
-  /** Visible height of the cropped data table (the frame's own height is `cropTop + height` plus slack). */
-  height: number;
-  /** Offset of ERDDAP's data table (`table.erd`) from the top of the `.htmlTable` page: banner and margins. */
-  cropTop: number;
-  /** Offset of the data table from the left of the page (the body margin). */
-  cropLeft: number;
-  /** Popup width while at least one frame is shown. */
-  popupWidth: number;
-  /** After this long without the frame loading, the row says NOAA is slow. */
-  slowAfterMs: number;
-}
-
-export const DEFAULT_POINT_FRAME: PointFrameSpec = {
-  maxFrames: 3,
-  height: 86,
-  cropTop: 121,
-  cropLeft: 8,
-  popupWidth: 480,
-  slowAfterMs: 8000,
-};
-
-/** `ui.pointFrame` with defaults for anything missing or invalid (maxFrames may be 0 to turn frames off). */
-export function resolvePointFrame(app: Pick<AppConfig, "ui">): PointFrameSpec {
-  const c = app.ui?.pointFrame;
-  const d = DEFAULT_POINT_FRAME;
-  const max = c?.maxFrames;
-  return {
-    maxFrames: typeof max === "number" && Number.isFinite(max) && max >= 0 ? Math.floor(max) : d.maxFrames,
-    height: posNum(c?.height, d.height),
-    cropTop: nonNegNum(c?.cropTop, d.cropTop),
-    cropLeft: nonNegNum(c?.cropLeft, d.cropLeft),
-    popupWidth: posNum(c?.popupWidth, d.popupWidth),
-    slowAfterMs: posNum(c?.slowAfterMs, d.slowAfterMs),
-  };
-}
-
-/** How a framed ERDDAP table is cropped. Sizes are CSS px. */
-export type FrameCrop = Pick<PointFrameSpec, "height" | "cropTop" | "cropLeft" | "slowAfterMs">;
-
-/** ERDDAP's coverage table framed in the layer description (app.json `ui.coverageFrame`). */
-export interface CoverageFrameSpec extends FrameCrop {
-  /** Narrowest the frame may be before it scrolls sideways; at least the table's width. */
-  width: number;
-}
-
-export const DEFAULT_COVERAGE_FRAME: CoverageFrameSpec = {
-  width: 300,
-  height: 72,
-  cropTop: 129,
-  cropLeft: 8,
-  slowAfterMs: 8000,
-};
-
-/** `ui.coverageFrame` with defaults for anything missing or invalid. */
-export function resolveCoverageFrame(app: Pick<AppConfig, "ui">): CoverageFrameSpec {
-  const c = app.ui?.coverageFrame;
-  const d = DEFAULT_COVERAGE_FRAME;
-  return {
-    width: posNum(c?.width, d.width),
-    height: posNum(c?.height, d.height),
-    cropTop: nonNegNum(c?.cropTop, d.cropTop),
-    cropLeft: nonNegNum(c?.cropLeft, d.cropLeft),
-    slowAfterMs: posNum(c?.slowAfterMs, d.slowAfterMs),
-  };
-}
-
 /** Feature sections of the point popup (app.json `ui.featurePopup`). Sizes are CSS px. */
 export interface FeaturePopupSpec {
-  /** Popup width while a feature section shows (never narrower than the ERDDAP frame width). */
+  /** Popup width while a feature section shows. */
   width: number;
   /** With nothing else to show, how long a click waits for a service query before it opens nothing. */
   queryWaitMs: number;
@@ -225,7 +153,7 @@ export function resolveFeaturePopup(app: Pick<AppConfig, "ui">): FeaturePopupSpe
   const c = app.ui?.featurePopup;
   const d = DEFAULT_FEATURE_POPUP;
   return {
-    width: posNum(c?.width, resolvePointFrame(app).popupWidth),
+    width: posNum(c?.width, d.width),
     queryWaitMs: posNum(c?.queryWaitMs, d.queryWaitMs),
   };
 }

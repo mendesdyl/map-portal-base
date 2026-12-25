@@ -28,7 +28,7 @@ import {
 import { fetchPixels, HttpError } from "./sources/readPixels";
 
 type ServiceSource = GibsWmtsSource | CmemsWmtsSource | ErddapImageSource;
-type ServiceCfg = LayerConfig & { source: ServiceSource };
+export type ServiceCfg = LayerConfig & { source: ServiceSource };
 
 export function isServiceDrawn(cfg: LayerConfig): cfg is ServiceCfg {
   const t = cfg.source.type;

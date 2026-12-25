@@ -1,4 +1,4 @@
-// A generic movable, resizable, non-modal window (role="dialog"). Used by the time-series tool and the
+// A generic movable, resizable, non-modal window (role="dialog"). Used by the
 // palette editor. Size and first position come from app.json `ui.windows.<id>` (the `spec` property).
 //   - Drag by the title bar (pointer events: mouse, touch, pen). Arrow keys on the title move it
 //     (Shift = bigger steps); Alt + arrows resize it. Esc closes. It stays inside the viewport.

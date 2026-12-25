@@ -1,8 +1,7 @@
 // Info dialog content, derived only from a layer's config (and the latest-date snapshot).
 // Pure: no DOM, so the field mapping is unit-testable.
-import { isFrameHost } from "../../core/config";
 import { fallbackAt, isRepainted, sourceUrl } from "../../core/sourceChain";
-import type { AppConfig, Config, LayerConfig, LayerFallback, ServiceConfig } from "../../core/types";
+import type { Config, LayerConfig, LayerFallback, ServiceConfig } from "../../core/types";
 import { dataTypeName } from "../../core/versionTag";
 import { formatDay } from "../../services/latestDates";
 
@@ -51,13 +50,6 @@ export function doiUrl(doi: string): string {
   return d;
 }
 
-/** The ERDDAP dataset page, derived from the subset or time-series template (same host and path). */
-export function erddapPage(cfg: LayerConfig): string | undefined {
-  const t = cfg.data?.erddapSubset ?? cfg.data?.timeseries;
-  const m = /^(https?:\/\/[^?]*?\/griddap\/[^/.?]+)\./.exec(t ?? "");
-  return m ? `${m[1]}.html` : undefined;
-}
-
 /** `fallback`: the replacement drawing the layer now; its step replaces the layer's own. */
 export function infoContent(
   cfg: LayerConfig,
@@ -70,7 +62,6 @@ export function infoContent(
   };
   add("Product page", cfg.info?.url);
   if (cfg.info?.doi) add("DOI", doiUrl(cfg.info.doi));
-  add("ERDDAP dataset", erddapPage(cfg));
   add("ISO metadata", cfg.info?.metadataUrl ?? cfg.data?.iso);
   add("Coverage (THREDDS WCS GetCapabilities)", cfg.info?.coverageUrl ?? cfg.data?.wcs);
 
@@ -210,32 +201,4 @@ export function coverageFacts(...sources: (Coverage | undefined)[]): InfoContent
   }
   if (extent) facts.push({ label: "Area covered", value: formatArea(extent) });
   return facts;
-}
-
-export interface CoverageFrames {
-  /** ERDDAP's table with every coverage column: the plain link. */
-  page: string;
-  /** Narrow cuts of the same table, each small enough to frame on a phone. */
-  frames: { label: string; url: string }[];
-}
-
-const COLUMNS: [string, string][] = [
-  ["Time range (UTC)", "minTime,maxTime"],
-  ["Longitude range", "minLongitude,maxLongitude"],
-  ["Latitude range", "minLatitude,maxLatitude"],
-];
-
-/** ERDDAP's own coverage table for the layer's dataset, when its host allows framing. */
-export function coverageFrames(app: AppConfig, cfg: LayerConfig): CoverageFrames | null {
-  const page = erddapPage(cfg);
-  const fromPage = page ? /^(.*)\/griddap\/([^/]+)\.html$/.exec(page) : null;
-  const id = fromPage?.[2] ?? cfg.data?.erddapId;
-  const root = fromPage?.[1] ?? app.erddapBase?.replace(/\/griddap\/?$/, "");
-  if (!id || !root || !isFrameHost(app, `${root}/`)) return null;
-  const url = (columns: string) =>
-    `${root}/tabledap/allDatasets.htmlTable?${columns}&datasetID=%22${encodeURIComponent(id)}%22`;
-  return {
-    page: url(["datasetID", ...COLUMNS.map((c) => c[1])].join(",")),
-    frames: COLUMNS.map(([label, columns]) => ({ label, url: url(columns) })),
-  };
 }
