@@ -21,7 +21,9 @@ A window (`when.ts`), for the portal and for a pinned layer:
 - The end comes first because it is what stays when the length changes, and because an older link with one date or one slot is
   already such a window. In a layer's fields `:` separates, so there the time is written `T1830Z`; both are read everywhere.
 - A length out of range becomes the nearest one in range, and one in the wrong unit is left out. A window in the future ends today, or now.
-- `d2=YYYY-MM-DD` of older links is still read: the days from `d=` to `d2=`, at most the last 31. It is never written.
+- `d2=YYYY-MM-DD` of older links is still read: the days from `d=` to `d2=`, at most the last 31. It is never written, and left out when
+  `d=` has a time. Such a window ends on `d2=`, so a layer that shows one day now shows the **last** day of an older link with a range; it used to
+  show the first.
 - An older pinned layer with slots that says a day only takes its time from `d=`. A new link writes such a day as `,1d`.
 
 - **Extensible by design.** Any layer id in config is valid in `l=`, so new layers need no code.

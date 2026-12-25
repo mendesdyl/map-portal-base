@@ -22,6 +22,9 @@
   applied by layerSync for every layer.
 - `when` is what the layer shows, already fitted to the lengths its source takes and to its pin (`time/layerWindow.ts`).
   Use it as it is. `update` is not called for a change of the window that the layer does not show.
+- `layerSync.ts` is the only one that works that window out. It keeps it with the clock of that moment (`Entry.at`), uses the same clock for the
+  other services in the chain, and records both in `ctx.active` (`drew`) after the status, so that nobody takes an old "ok" for
+  the new window. The clock moves on only when something else is asked of the layer.
 - `crossOrigin`: use `isCorsHost(app, url)` from `core/config`. Never hard-code `"anonymous"`: tiles from a
   host that sends no CORS header do not load with it.
 - Report loading through `ctx.status` (`busy` on start, clear or `info` when done, `error` on

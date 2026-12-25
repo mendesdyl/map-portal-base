@@ -3,8 +3,11 @@
 - `window.ts`: everything one can do with a `When` (type in `core/types.ts`): make (`dayWindow`, `minuteWindow`), keep in range
   (`clampWindow`), move (`shiftWindow`, `moveEnd`), give another length (`resizeWindow`, the end stays), ask (`startOf`, `endDay`,
   `daysOf`, `hasDay`, `hasInstant`, `sameWhen`), turn days into minutes and back, and say it (`whenText`, `lengthText`).
-- `layerWindow.ts`: what one layer shows of a window. Use `shownWindow(source, inst, state)`, which knows about pinned layers; never read
-  `state.when` to decide what a layer shows.
+- `layerWindow.ts`: what one layer shows of a window. Only the map works that out, once, when it draws the layer; "the latest day" depends
+  on the clock, so later it can be another window. Everything else asks `ctx.active.shown(cfg, inst, state)`, and never reads `state.when` to
+  decide what a layer shows. A function that needs the clock for something else about the layer (the dates of its services, its
+  downloads) gets `ctx.active.clock(uid)`, the clock of the drawing; none has a default for it. A lint rule keeps `layerWindow` out of `src/ui`
+  and `src/features`.
 - `template.ts`: `fillTimeTokens()` and `fillTileTokens()` (`{z} {x} {y} {-y}`); `gridResolutions()` helps with grids.
 - `datedUrl.ts`: the addresses of dated files (KML): one per window, `todayUrl` for today, cache-busted on load.
 - `calendar.ts`: `parts(date, time)` gives the zero-padded parts of a UTC date and time, `windowMillis(when)` the epoch milliseconds for
@@ -12,7 +15,8 @@
 - All maths is UTC calendar arithmetic; never use local-time `Date` getters here. `latestDate()` in `core/dates.ts` is the one
   exception: the latest day on offer is not after the user's own day.
 - The rules are property tests (fast-check) in `*.test.ts` and `url/roundTrip.test.ts`. `fc.assert` returns a promise: without
-  `await` the test passes whatever happens. A lint rule checks that.
+  `await` the test itself passes whatever happens, and a property that fails only shows as an unhandled rejection of the run. A lint
+  rule finds the plain statement `fc.assert(...)`, not `void fc.assert(...)`, another name for `fc`, or a promise that is kept and forgotten.
 
 ## A window
 
@@ -43,8 +47,9 @@ needs a new token here, or its own source type.
 
 - Without `window` the layer shows the day at the end, or with a step shorter than a day the slot at the end.
 - `window: { day?: { min, max }, minute?: { min, max } }`: the lengths it takes. `minute` goes with a step shorter than a day.
-- `layerWindow()` gives the nearest length when the one asked for is not among them, with `exact: false`. `services/windowNotices.ts` then
-  tells the user, for all layers in one message.
+- `layerWindow()` gives the nearest length when the one asked for is not among them. `showsAll()` says whether something is left out then, also
+  for a layer without `window`. `services/windowNotices.ts` tells the user: the layer's card and the legend name the window it shows, and
+  for layers with a `window` one message offers the length that fits.
 
 ## Sub-daily layers
 

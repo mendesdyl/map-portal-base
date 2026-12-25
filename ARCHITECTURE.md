@@ -174,6 +174,13 @@ What a layer shows of it (`layerWindow` in `src/time/layerWindow.ts`):
 - **The whole window**, when its config has `time.window` with the lengths it takes: days, minutes or both. For a length it cannot
   do it shows the nearest one it can, and a message says so (`src/services/windowNotices.ts`).
 
+A layer that shows less than it is asked for names the window it shows on its card and in the legend, whether it takes a window
+or not.
+
+"The latest day" depends on the clock, so the map works the window out once, when it draws the layer. `ctx.active.shown()`
+(`src/services/activeSources.ts`) gives it to everything that speaks about the layer: a click, the legend, a study copy, a download, the dates.
+It stays the same until something else is asked of the layer, and then they all move along.
+
 A factory, a legend, a click, an availability check and `urlField` get the window as `when`. Factories, legends and clicks get
 what the layer shows, so they never have to work it out; availability checks and `urlField` get the one that is asked for.
 
@@ -185,7 +192,7 @@ layers, and sub-daily layers snap to their slots. See [src/time/CLAUDE.md](src/t
 
 A layer can name `fallbacks`: other services with the same or a similar product. `src/map/fallback.ts` decides when to
 move on, `src/map/layerSync.ts` swaps the map layer, and `src/services/activeSources.ts` records which service is
-drawing, so the legend, credit, version tag and description always speak about what is on the map. `gibs-wmts` tiles are
+drawing and which window, so the legend, credit, version tag and description always speak about what is on the map. `gibs-wmts` tiles are
 read, turned back into values with the service's colour map and painted in the layer's own palette, which is what makes the
 palette editor, crop and values on click work ([src/map/CLAUDE.md](src/map/CLAUDE.md)).
 
