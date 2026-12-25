@@ -85,6 +85,7 @@ and the others go on.
 **Checking the config of a feature's source type.** The feature ships a JSON Schema for its `source`, and
 `pnpm validate:config --source <schema file>` adds it to `schemas/layers.schema.json`. `src/fixtures/pinsFeature.ts` with
 `pins.source.schema.json` is a complete small example: a source type with its legend, click, link value, button and panel.
+A live reader is named with `--reader <name>`; a layer that names another one in `popup.live.parser` is an error.
 
 ## State and the URL
 

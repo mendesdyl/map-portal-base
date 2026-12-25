@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseCoopsLatest, parseUsgsIv } from "./liveReaders";
+import pkg from "../package.json";
+import type { PortalApi } from "../src/index";
+import { liveReaders, parseCoopsLatest, parseUsgsIv } from "./liveReaders";
 
 // Shapes trimmed from live answers (2026-12-15).
 const usgs = {
@@ -32,6 +34,13 @@ const coops = {
   metadata: { id: "8575512", name: "Annapolis" },
   data: [{ t: "2026-12-16 01:42", v: "10.9", f: "0,0,0" }],
 };
+
+it("the config check knows the readers that the demo brings", () => {
+  const names: string[] = [];
+  liveReaders().setup({ liveReader: (name: string) => names.push(name) } as unknown as PortalApi);
+  const flags = [...pkg.scripts["validate:config"].matchAll(/--reader (\S+)/g)].map((m) => m[1]);
+  expect(flags).toEqual(names);
+});
 
 describe("parsers", () => {
   it("reads USGS series, skips the no-data value, fixes unit superscripts", () => {

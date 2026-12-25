@@ -3,9 +3,10 @@
 // "$schema"), then runs cross-file checks: unique layer ids, tree ids exist, defaults resolve.
 // Exits non-zero on any problem. Run by `pnpm build` and CI.
 //
-//   node scripts/validate-config.mjs [--config <folder>] [--source <schema file>]...
+//   node scripts/validate-config.mjs [--config <folder>] [--source <schema file>]... [--reader <name>]...
 //
-// --source takes the schema of a source type that a feature brings (see withSource).
+// --source takes the schema of a source type that a feature brings (see withSource), --reader the name of a live
+// reader that a feature brings (PortalApi.liveReader).
 import { readFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -48,8 +49,11 @@ export function withSource(layers, name, schema) {
   return out;
 }
 
-/** @param {{ configDir?: string, sources?: string[] }} [options] sources: schema files, see withSource */
-export async function validate({ configDir = demoConfig, sources = [] } = {}) {
+/**
+ * @param {{ configDir?: string, sources?: string[], readers?: string[] }} [options] what features bring:
+ *   sources are schema files, see withSource; readers are the names of live readers
+ */
+export async function validate({ configDir = demoConfig, sources = [], readers = [] } = {}) {
   const errors = [];
   const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true });
   addFormats(ajv);
@@ -95,12 +99,12 @@ export async function validate({ configDir = demoConfig, sources = [] } = {}) {
         errors.push(`${rel}${e.instancePath}: ${e.message}${e.params ? ` ${JSON.stringify(e.params)}` : ""}`);
     }
   }
-  errors.push(...crossChecks(docs, repainted));
+  errors.push(...crossChecks(docs, repainted, readers));
   return { errors, files: docs.size };
 }
 
 /** Rules a JSON Schema can't express: references between files. */
-export function crossChecks(docs, repainted = REPAINTED_TYPES) {
+export function crossChecks(docs, repainted = REPAINTED_TYPES, readers = []) {
   const errors = [];
   const app = docs.get("app.json");
   if (!app) return ["app.json: missing"];
@@ -154,6 +158,7 @@ export function crossChecks(docs, repainted = REPAINTED_TYPES) {
   errors.push(...unitsChecks(app, docs.get(app.unitsFile ?? ""), layerUnits(app, docs)));
   errors.push(...uniqueIdChecks(app.servicesFile, docs.get(app.servicesFile ?? ""), "services", "service"));
   errors.push(...serviceChecks(app, docs, repainted));
+  errors.push(...readerChecks(app, docs, readers));
   errors.push(...uniqueIdChecks(app.tourFile, docs.get(app.tourFile ?? ""), "steps", "step"));
   errors.push(...uniqueIdChecks(app.noticesFile, docs.get(app.noticesFile ?? ""), "notices", "notice"));
   return errors;
@@ -215,6 +220,7 @@ export function serviceChecks(app, docs, repainted = REPAINTED_TYPES) {
   const corsCheck = (where, source) => {
     if (!repainted.has(source?.type)) return;
     for (const url of [source.url, source.colormap].filter(Boolean)) {
+      if (/^\.{0,2}\/(?!\/)/.test(url)) continue; // a path on the site itself (see isCorsHost)
       const host = new URL(url).host;
       if (app.hosts?.[host]?.cors !== true) errors.push(`${where}: host "${host}" is not marked cors: true`);
     }
@@ -229,6 +235,21 @@ export function serviceChecks(app, docs, repainted = REPAINTED_TYPES) {
         if (fb.start && fb.end && fb.start > fb.end)
           errors.push(`${f} ${l.id} fallbacks[${i}]: start is after end`);
       });
+    }
+  return errors;
+}
+
+/** Every reader that a layer names in `popup.live.parser` is one of `readers`, which the portal's features bring. */
+export function readerChecks(app, docs, readers) {
+  const errors = [];
+  for (const f of app.layerFiles ?? [])
+    for (const l of docs.get(f)?.layers ?? []) {
+      const name = l.popup?.live?.parser;
+      if (name && !readers.includes(name))
+        errors.push(
+          `${f} ${l.id}: popup.live.parser: no reader "${name}" (known: ${readers.join(", ") || "none"}). ` +
+            "Add --reader for one that a feature brings",
+        );
     }
   return errors;
 }
@@ -295,11 +316,16 @@ export function toolkitChecks(app, toolkit, layerSources) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { values } = parseArgs({
-    options: { config: { type: "string" }, source: { type: "string", multiple: true } },
+    options: {
+      config: { type: "string" },
+      source: { type: "string", multiple: true },
+      reader: { type: "string", multiple: true },
+    },
   });
   const { errors, files } = await validate({
     ...(values.config ? { configDir: path.resolve(values.config) } : {}),
     sources: values.source ?? [],
+    readers: values.reader ?? [],
   });
   if (errors.length) {
     console.error(`Config invalid (${errors.length} problem${errors.length === 1 ? "" : "s"}):`);

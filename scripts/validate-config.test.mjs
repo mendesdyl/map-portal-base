@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   crossChecks,
+  readerChecks,
   serviceChecks,
   toolkitChecks,
   uniqueIdChecks,
@@ -174,9 +175,36 @@ describe("serviceChecks", () => {
     expect(errors).toMatch(/"plain.example" is not marked cors/);
     expect(errors).toMatch(/start is after end/);
   });
+  it("takes a path on the site itself for readable, whoever draws it", () => {
+    const own = { type: "own", url: "/tiles/{z}/{x}/{y}.png", colormap: "https://plain.example/c.xml" };
+    expect(serviceChecks(app, docs({ source: own }), new Set(["own"]))).toEqual([
+      'a.json x: host "plain.example" is not marked cors: true',
+    ]);
+  });
   it("catches a query key without a parameter name and a bad key pattern", () => {
     const errors = serviceChecks(app, docs({}, [{ id: "s", key: { in: "query", pattern: "(" } }]));
     expect(errors).toHaveLength(2);
+  });
+});
+
+describe("readerChecks", () => {
+  const app = { layerFiles: ["a.json"] };
+  const docs = (parser) =>
+    new Map([
+      ["a.json", { layers: [{ id: "x", popup: { live: { url: "https://a.b/", parser } } }, { id: "y" }] }],
+    ]);
+  it("wants a reader that a feature brings", () => {
+    expect(readerChecks(app, docs("own"), ["own"])).toEqual([]);
+    expect(readerChecks(app, docs("onw"), ["own", "other"])).toEqual([
+      'a.json x: popup.live.parser: no reader "onw" (known: own, other). Add --reader for one that a feature brings',
+    ]);
+    expect(readerChecks(app, docs("own"), []).join()).toContain("known: none");
+  });
+  it("is part of the whole check", () => {
+    const all = base();
+    all.get("layers/a.json").layers[0].popup = { live: { url: "https://a.b/", parser: "own" } };
+    expect(crossChecks(all).join()).toContain('no reader "own"');
+    expect(crossChecks(all, undefined, ["own"])).toEqual([]);
   });
 });
 
