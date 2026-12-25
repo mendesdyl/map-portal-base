@@ -15,7 +15,7 @@ const NOTICE = {
 
 // The first visit: the tour is offered.
 test.use({ ...REPORT, storageState: { cookies: [], origins: [] } });
-test.describe.configure({ retries: 0 }); // fixed pixels: a second try could only hide something
+test.describe.configure({ mode: "parallel", retries: 0 }); // fixed pixels: a second try could only hide something
 
 /** Everything that floats on the map. */
 const SURFACES = [

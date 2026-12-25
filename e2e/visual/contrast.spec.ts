@@ -23,7 +23,7 @@ test.use({
   isMobile: false,
   hasTouch: false,
 });
-test.describe.configure({ retries: 0 }); // fixed pixels: a second try could only hide something
+test.describe.configure({ mode: "parallel", retries: 0 }); // fixed pixels: a second try could only hide something
 
 const picture = async (page: Page, clip?: Box) =>
   readPng(await page.screenshot({ animations: "disabled", caret: "initial", ...(clip ? { clip } : {}) }));

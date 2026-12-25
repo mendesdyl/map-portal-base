@@ -98,7 +98,7 @@ test.describe("no-data notice", () => {
     await settled(page);
     expect(await el.evaluate((e) => e.getAnimations().length)).toBe(0);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await el.evaluate((e) => getComputedStyle(e).animationDuration)).toBe("0s");
+    await expect(el).toHaveCSS("animation-duration", "0s"); // once the browser has told the portal
   });
 
   test("turning on a layer whose newest data is older shows the same notice, once", async ({ page }) => {

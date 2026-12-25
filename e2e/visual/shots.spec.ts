@@ -7,7 +7,7 @@ test.skip(process.platform !== "linux", "the pictures are made on Linux, where C
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
 // What differs shows in the pictures that a failure comes with, and a second try may not hide it.
 test.use({ trace: "off" });
-test.describe.configure({ retries: 0 });
+test.describe.configure({ mode: "parallel", retries: 0 });
 
 for (const [name, view] of Object.entries(VIEWS))
   for (const theme of ["light", "dark"] as const)

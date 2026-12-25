@@ -7,7 +7,7 @@ import { backdrops, openView, REPORT, setBackdrop, setMode, VIEWS, type Surface 
 
 const SCALE = 2;
 test.use(REPORT);
-test.describe.configure({ retries: 0 }); // fixed pixels: a second try could only hide something
+test.describe.configure({ mode: "parallel", retries: 0 }); // fixed pixels: a second try could only hide something
 
 test.describe("focus rings", () => {
   test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SCALE });
