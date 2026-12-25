@@ -417,9 +417,9 @@ describe("a feature whose parts break takes nothing else with it", () => {
     throw new Error("boom");
   };
   /** Starts a portal with a layer of the type "frail" beside one with pins, and what `setup` adds to it. */
-  async function startFrail(setup: (api: PortalApi) => void) {
+  async function startFrail(setup: (api: PortalApi) => void, search = "?l=bad&l=good") {
     sites["one"] = site("One", [pins("bad", {}, { type: "frail" }), pins("good")]);
-    window.history.replaceState(null, "", "/?l=bad&l=good");
+    window.history.replaceState(null, "", `/${search}`);
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const frail: Feature = {
       id: "frail",
@@ -543,10 +543,12 @@ describe("a feature whose parts break takes nothing else with it", () => {
   ])(
     "an availability check that %s leaves its layer on offer, and hides no other answer",
     async (_what, check) => {
+      // With both layers off: one that is on can always be switched off, whatever the check says.
       const { mount, ctx } = await startFrail((api) => {
         api.availability({ type: "frail", check });
         api.availability({ type: "pins", check: () => "Closed for the season" });
-      });
+      }, "");
+      expect(ctx.store.get().layers).toEqual([]);
       await ctx.shell.openPanel("layers");
       const panel = shellRoot(mount).querySelector("mp-layers-panel")!;
       await rendered(panel);
@@ -554,7 +556,10 @@ describe("a feature whose parts break takes nothing else with it", () => {
       const root = await rendered(panel);
       const pick = (id: string) => root.querySelector<HTMLButtonElement>(`button.pick[data-layer="${id}"]`)!;
       expect(pick("good").title).toBe("Closed for the season");
+      expect(pick("good").disabled).toBe(true);
       expect(pick("bad").disabled).toBe(false);
+      pick("bad").click();
+      expect(ctx.store.get().layers.map((l) => l.id)).toEqual(["bad"]);
     },
   );
 
