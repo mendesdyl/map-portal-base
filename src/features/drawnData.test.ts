@@ -149,6 +149,24 @@ describe("an area at a time", () => {
   });
 });
 
+describe("the user's own layers", () => {
+  it("one that is hidden is not asked, and not named", async () => {
+    service.data = () => new Response("", { status: 500 });
+    const { ctx, popup, click, text, says } = await startKind(kindOf("user"));
+    const { data } = userDataTools(ctx.map)!;
+    const { id } = data.store.get().layers[0]!;
+    data.setVisible(id, false);
+    await settle();
+    click();
+    await says("Beside 7");
+    expect(text()).toBe("Beside 7");
+    popup.close(false);
+    data.setVisible(id, true);
+    click();
+    await says("Data: the service did not answer");
+  });
+});
+
 describe("while a click waits", () => {
   const kmlKind = kindOf("kml");
   it("a layer that is taken off the map says so", async () => {

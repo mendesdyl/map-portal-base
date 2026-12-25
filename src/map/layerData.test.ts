@@ -35,6 +35,19 @@ describe("createLayerData", () => {
     expect(await answer).toEqual(failed("second"));
   });
 
+  it("a map that asks again and again for what fails does not make the list longer", () => {
+    const data = createLayerData();
+    let looked = 0;
+    for (let times = 0; times < 100; times++) {
+      const area = [0, 0, 10, 10];
+      Object.defineProperty(area, 0, { get: () => (looked++, 0) });
+      data.load(area).failed(`try ${times}`);
+    }
+    looked = 0;
+    expect(data.dataAt([5, 5])).toEqual(failed("try 99"));
+    expect(looked).toBe(1);
+  });
+
   it("waits for an area on its way that has the place, where another one failed", async () => {
     const data = createLayerData();
     const beside = data.load([5, 5, 20, 20]);
