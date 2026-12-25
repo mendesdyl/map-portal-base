@@ -29,7 +29,8 @@ export const gibsValue = (colormaps: Colormaps): ValueProvider => ({
       if (at.i >= img.width || at.j >= img.height) throw new Error("not a map tile");
       const c = alpha < 128 ? null : map.classOf(r, g, b);
       // Some other picture, or another colour map: that says nothing about the place.
-      if (alpha >= 128 && !c && !map.noValue(r, g, b)) throw new Error("a colour without a meaning");
+      if (alpha >= 128 && !c && !map.noValue(r, g, b))
+        throw new Error("a colour that its colour map does not have");
       const value = c && layerValue(c.value);
       if (!c || value === null) return { kind: "none" };
       return { kind: "ok", items: [{ value, interval: [layerValue(c.lo), layerValue(c.hi)] }] };

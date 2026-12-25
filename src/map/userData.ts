@@ -383,7 +383,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
           throw e instanceof UserDataError
             ? e
             : new UserDataError(
-                `${name} could not be read as ${kind.toUpperCase()}: ${e instanceof Error ? e.message : "bad file"}.`,
+                `${name} could not be read as ${kind.toUpperCase()}: ${e instanceof Error ? e.message.replace(/\.$/, "") : "bad file"}.`,
               );
         }
         break;

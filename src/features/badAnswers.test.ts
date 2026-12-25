@@ -592,6 +592,13 @@ describe.each([...LAYERS, ...FILES, ...POINTS, ...LIVE, ...SITE_FILES, ...WORDS]
   });
 });
 
+it("the user reads the service's own words about a file from a link", async () => {
+  service.data = () => send({ error: { code: 400, message: "Failed to execute query.", details: [] } });
+  const { ctx } = await start([]);
+  const answer = await userDataTools(ctx.map)?.addUrl(`${CORS}/x.kml`);
+  expect(answer).toEqual({ ok: false, error: "x.kml could not be read as KML: Failed to execute query." });
+});
+
 it("covers every type of layer that draws what it loads", () => {
   const own = ["own", "own-promise"]; // of the test portal itself
   const types = KINDS.map(({ type }) => type).filter((type) => !own.includes(type));
