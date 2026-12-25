@@ -181,6 +181,24 @@ describe("serviceChecks", () => {
       'a.json x: host "plain.example" is not marked cors: true',
     ]);
   });
+  it("names the layer and the field of an address that is none, and goes on with the rest", () => {
+    const errors = serviceChecks(
+      app,
+      docs({
+        source: { type: "gibs-wmts", url: "tiles/{z}/{x}/{y}.png", colormap: "https://plain.example/c.xml" },
+        fallbacks: [
+          { service: "gone", source: { ...gibs("cors.example"), colormap: "https://" } },
+          { service: "s", source: { ...gibs("cors.example"), colormap: "//cors.example/c.xml" } },
+        ],
+      }),
+    );
+    expect(errors).toEqual([
+      'a.json x: source.url: "tiles/{z}/{x}/{y}.png" is not a full address (https://…) or a path that starts with "/" or "./"',
+      'a.json x: host "plain.example" is not marked cors: true',
+      'a.json x fallbacks[0]: unknown service "gone"',
+      'a.json x fallbacks[0]: source.colormap: "https://" is not a full address (https://…) or a path that starts with "/" or "./"',
+    ]);
+  });
   it("catches a query key without a parameter name and a bad key pattern", () => {
     const errors = serviceChecks(app, docs({}, [{ id: "s", key: { in: "query", pattern: "(" } }]));
     expect(errors).toHaveLength(2);

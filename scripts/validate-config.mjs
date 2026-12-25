@@ -219,9 +219,18 @@ export function serviceChecks(app, docs, repainted = REPAINTED_TYPES) {
   for (const [host, h] of Object.entries(app.hosts ?? {})) need(`app.json hosts.${host}`, h.service);
   const corsCheck = (where, source) => {
     if (!repainted.has(source?.type)) return;
-    for (const url of [source.url, source.colormap].filter(Boolean)) {
-      if (/^\.{0,2}\/(?!\/)/.test(url)) continue; // a path on the site itself (see isCorsHost)
-      const host = new URL(url).host;
+    for (const field of ["url", "colormap"]) {
+      const url = source[field];
+      // Reads an address as isCorsHost does: a path on the site itself is always readable.
+      if (!url || /^\.{0,2}\/(?!\/)/.test(url)) continue;
+      const full = url.replace(/^\/\//, "https://");
+      if (!URL.canParse(full)) {
+        errors.push(
+          `${where}: source.${field}: "${url}" is not a full address (https://…) or a path that starts with "/" or "./"`,
+        );
+        continue;
+      }
+      const { host } = new URL(full);
       if (app.hosts?.[host]?.cors !== true) errors.push(`${where}: host "${host}" is not marked cors: true`);
     }
   };
