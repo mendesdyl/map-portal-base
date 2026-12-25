@@ -75,8 +75,19 @@ export interface Portal {
 
 const URL_ATTRIBUTE = "data-mp-url";
 
-/** The portal's element with its map in it. Fails when another portal has the id or the address. */
-function createRoot({ mount, id = "", urlSync = true }: PortalOptions) {
+/** Fails when a portal other than `own` has the id or the address. */
+function refuseTaken({ mount, id = "", urlSync = true }: PortalOptions, own?: Element): void {
+  const others = (selector: string) =>
+    [...mount.ownerDocument.querySelectorAll(selector)].some((root) => root !== own);
+  if (others(`[${PORTAL_ATTRIBUTE}="${id}"]`))
+    throw new Error(id ? `there is a portal "${id}" on this page` : "a second portal on a page needs an id");
+  if (urlSync && others(`[${URL_ATTRIBUTE}]`))
+    throw new Error("another portal keeps its state in the address: start this one with urlSync: false");
+}
+
+/** The portal's element with its map in it. */
+function createRoot(options: PortalOptions) {
+  const { mount, id = "", urlSync = true } = options;
   // From plain JavaScript, or a `querySelector(…)!` that found nothing.
   if (!(mount as HTMLElement | null))
     throw new Error("mount is missing: give the element the portal goes in");
@@ -84,10 +95,7 @@ function createRoot({ mount, id = "", urlSync = true }: PortalOptions) {
   if (!page.contains(mount)) throw new Error("the mount element is not in the page");
   if (!/^[\w-]*$/.test(id))
     throw new Error(`the portal id "${id}" may only have letters, digits, "-" and "_"`);
-  if (page.querySelector(`[${PORTAL_ATTRIBUTE}="${id}"]`))
-    throw new Error(id ? `there is a portal "${id}" on this page` : "a second portal on a page needs an id");
-  if (urlSync && page.querySelector(`[${URL_ATTRIBUTE}]`))
-    throw new Error("another portal keeps its state in the address: start this one with urlSync: false");
+  refuseTaken(options);
   const root = page.createElement("div");
   root.className = "mp-portal";
   root.setAttribute(PORTAL_ATTRIBUTE, id);
@@ -164,6 +172,8 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     // The page may have moved on meanwhile. From here on nothing waits, so one look is enough.
     if (!root.isConnected)
       throw new Error("the portal's element left the page while the portal was starting");
+    // Or it was away for a while, and another portal started in that time.
+    refuseTaken(options, root);
 
     // Theme: "system" leaves CSS to follow prefers-color-scheme (live); dark/light force one.
     const ui = resolveUi(config.app);

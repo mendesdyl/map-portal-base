@@ -878,6 +878,29 @@ describe("starting", () => {
     portal.dispose(); // already gone
   });
 
+  it.each<[string, string, { id?: string; urlSync?: boolean }, { id?: string; urlSync?: boolean }]>([
+    ["the id", "a second portal on a page needs an id", { urlSync: false }, { urlSync: false }],
+    ["a given id", 'there is a portal "x"', { id: "x", urlSync: false }, { id: "x" }],
+    ["the address", "keeps its state in the address", { id: "x" }, { id: "y" }],
+  ])(
+    "stops when another portal took %s while its element was out of the page",
+    async (_what, says, first, second) => {
+      held.add("/one/config/app.json");
+      const mount = newMount();
+      const starting = start("one", { mount, ...first });
+      const seen = expect(starting).rejects.toThrow(says);
+      mount.remove();
+      const other = await start("two", second);
+      document.body.append(mount);
+      release("/one/config/app.json");
+      await seen;
+      expect(document.querySelectorAll(".mp-portal")).toHaveLength(1);
+      expect(other.mount.childElementCount).toBe(1);
+      expect(other.ctx.scope.signal.aborted).toBe(false);
+      expect(mount.childElementCount).toBe(0);
+    },
+  );
+
   it("stops when the page took its element away, and leaves the address to the next one", async () => {
     held.add("/one/config/app.json");
     window.history.replaceState(null, "", "/?l=a");
