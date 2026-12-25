@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type OlMap from "ol/Map";
 import Feature from "ol/Feature";
-import Point from "ol/geom/Point";
-import { featureHitsAt, MAX_HITS_PER_LAYER } from "./featureHits";
+import { LineString, Point, Polygon, type Geometry } from "ol/geom";
+import VectorLayer from "ol/layer/Vector";
+import VectorSource from "ol/source/Vector";
+import { Fill, Stroke, Style } from "ol/style";
+import { featureHitsAt, featuresNear, HIT_TOLERANCE_PX, MAX_HITS_PER_LAYER } from "./featureHits";
 
 type Props = Record<string, unknown>;
 const feature = (id: string | number | undefined, props: Props) => ({
@@ -77,5 +80,64 @@ describe("featureHitsAt", () => {
     const out = featureHitsAt(fakeMap([[f, l], [f, l], ...many]), [0, 0], all);
     expect(out[0]?.features).toHaveLength(MAX_HITS_PER_LAYER);
     expect(out[0]?.features.filter((x) => x.id === "1")).toHaveLength(2); // the id-1 duplicate from `many` is a different object
+  });
+});
+
+describe("featuresNear", () => {
+  const RESOLUTION = 100;
+  const REACH = HIT_TOLERANCE_PX * RESOLUTION;
+  const HALF_WORLD = Math.PI * 6378137;
+  const outline = new Style({ stroke: new Stroke({ color: "#000000" }) });
+  const filled = new Style({ fill: new Fill({ color: "rgba(0,0,0,0)" }) });
+  const named = (id: string, geometry: Geometry, style?: Style | (() => void)) => {
+    const f = new Feature(geometry);
+    f.setId(id);
+    if (style) f.setStyle(style);
+    return f;
+  };
+  const layerWith = (features: Feature[], style: Style | null = filled) =>
+    new VectorLayer({ source: new VectorSource({ features }), style });
+  const near = (l: VectorLayer, place = [0, 0]) => featuresNear(l, place, RESOLUTION).map((h) => h.id);
+  const square = (r: number) =>
+    new Polygon([
+      [
+        [-r, -r],
+        [r, -r],
+        [r, r],
+        [-r, r],
+        [-r, -r],
+      ],
+    ]);
+
+  it("finds what is within reach of the click, the top one first", () => {
+    const l = layerWith([
+      named("low", new Point([0, 0])),
+      named("far", new Point([REACH + 1, 0])),
+      named("top", new Point([REACH - 1, 0])),
+    ]);
+    expect(near(l)).toEqual(["top", "low"]);
+    const many = Array.from({ length: MAX_HITS_PER_LAYER + 5 }, (_, i) => named(`${i}`, new Point([0, 0])));
+    expect(near(layerWith(many))).toHaveLength(MAX_HITS_PER_LAYER);
+  });
+
+  it("goes by what the map draws: nothing without a style, and only the outline of an area without a fill", () => {
+    const area = square(100 * REACH);
+    expect(near(layerWith([named("area", area)]))).toEqual(["area"]);
+    expect(near(layerWith([named("area", area)], outline))).toEqual([]);
+    expect(near(layerWith([named("area", area, outline)]))).toEqual([]);
+    expect(near(layerWith([named("area", area)], outline), [100 * REACH, 0])).toEqual(["area"]);
+    expect(near(layerWith([named("hidden", new Point([0, 0]), () => {})]))).toEqual([]);
+    expect(near(layerWith([named("bare", new Point([0, 0]))], null))).toEqual([]);
+  });
+
+  it("finds a shape that crosses the date line from both sides of it", () => {
+    const across = new LineString([
+      [HALF_WORLD - 1e6, 0],
+      [HALF_WORLD + 1e6, 0],
+    ]);
+    const l = layerWith([named("track", across)], outline);
+    expect(near(l, [HALF_WORLD - 5e5, 0])).toEqual(["track"]);
+    expect(near(l, [-HALF_WORLD + 5e5, 0])).toEqual(["track"]);
+    expect(near(l, [-HALF_WORLD + 15e5, 0])).toEqual([]);
   });
 });

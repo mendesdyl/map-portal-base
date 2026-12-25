@@ -4,7 +4,7 @@
 // without a referrer. Needs a DOM (a browser, or happy-dom in tests).
 import type { DOMPurify } from "dompurify";
 
-const TAGS = [
+const TAGS: readonly string[] = [
   "table",
   "thead",
   "tbody",
@@ -28,7 +28,17 @@ const TAGS = [
   "ol",
   "li",
 ];
-const ATTRS = ["href", "title", "target", "src", "alt", "width", "height", "colspan", "rowspan"];
+const ATTRS: readonly string[] = [
+  "href",
+  "title",
+  "target",
+  "src",
+  "alt",
+  "width",
+  "height",
+  "colspan",
+  "rowspan",
+];
 
 /** The https URL for a link or image address, or null. A stray leading `$` (seen in one KML) is dropped; http is upgraded. */
 export function safeUrl(raw: string): string | null {
@@ -49,6 +59,7 @@ export function plainTextHtml(text: string): string {
   return esc.replace(/\r?\n/g, "<br>");
 }
 
+/** Shared by the page: the library, loaded and set up once. The rules are the same for every portal. */
 let purify: Promise<DOMPurify> | null = null;
 
 function load(): Promise<DOMPurify> {
@@ -96,8 +107,8 @@ export async function sanitizeHtml(raw: string): Promise<string> {
   // Without a usable DOM DOMPurify returns its input untouched: show the markup as text instead.
   if (!p.isSupported) return plainTextHtml(raw);
   return p.sanitize(raw, {
-    ALLOWED_TAGS: TAGS,
-    ALLOWED_ATTR: ATTRS,
+    ALLOWED_TAGS: [...TAGS],
+    ALLOWED_ATTR: [...ATTRS],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });

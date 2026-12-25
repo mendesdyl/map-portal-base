@@ -3,26 +3,16 @@
 import { html, css } from "lit";
 import { MpElement } from "../base";
 import { criticalNotices, safeLinks } from "../../core/notices";
-import { startTour } from "../../services/tourState";
 import { maskKey } from "../../services/serviceKeys";
 
 export class MpHelpExtras extends MpElement {
-  private offKeys: (() => void) | null = null;
-
   protected override watches(): boolean {
     return false;
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.offKeys = this.ctx?.keys.subscribe(() => this.requestUpdate()) ?? null;
+  protected override follow() {
     this.requestUpdate(); // a key may have changed while the panel was closed
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.offKeys?.();
-    this.offKeys = null;
+    return [this.ctx.keys.subscribe(() => this.requestUpdate())];
   }
 
   override render() {
@@ -35,7 +25,7 @@ export class MpHelpExtras extends MpElement {
           ? html`<section>
               <h3>Tour</h3>
               <p>A short walk through the buttons, layers, date bar and legend.</p>
-              <button class="btn primary" @click=${() => startTour()}>Take the tour</button>
+              <button class="btn primary" @click=${() => this.ctx.tour.start()}>Take the tour</button>
             </section>`
           : ""
       }
@@ -58,7 +48,7 @@ export class MpHelpExtras extends MpElement {
                       class="btn"
                       aria-label=${`${action} for ${name}`}
                       @click=${async () =>
-                        (await import("../tools/mp-key-dialog")).openKeyDialog(this.ctx.keys, s)}
+                        (await import("../tools/mp-key-dialog")).openKeyDialog(this.ctx, s)}
                     >
                       ${action}
                     </button>

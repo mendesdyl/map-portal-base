@@ -1,32 +1,21 @@
-// Shared state and helpers for the download UI (menu, cart, extent setting): the cart (sessionStorage), the
-// download-extent setting, and the glue to the map. One instance per page.
+// Helpers for the download UI (menu, cart, extent setting) over the portal's cart and download settings, and
+// the glue to the map.
 import type { Extent4326, LayerConfig, LayerInstance } from "../../core/types";
-import { CART_KEY, createCart, type CartItem, type CartStorage } from "../../services/cart";
+import type { CartItem } from "../../services/cart";
 import { defaultLink, downloadLinks, type DataLink, type DataRequest } from "../../services/dataAccess";
-import { createDownloadSettings, resolveExtent } from "../../services/downloadSettings";
+import { resolveExtent } from "../../services/downloadSettings";
 import { extentTools } from "../../map/extentTools";
+import { perMap } from "../../map/perMap";
 import type { AppContext } from "../context";
 
-function sessionStore(): CartStorage | null {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null; // blocked (private mode, sandboxed frame): the cart lives in memory
-  }
-}
-
-export const cart = createCart(sessionStore(), CART_KEY);
-export const downloadSettings = createDownloadSettings();
-
-const bound = new WeakSet<object>();
 /** Draw the rectangle on the map while one is set. Safe to call from every component that needs it. */
-export function bindExtentOverlay(ctx: AppContext): void {
-  if (bound.has(ctx.map)) return;
-  bound.add(ctx.map);
-  const tools = extentTools(ctx.map);
-  const sync = () => tools.show(downloadSettings.get().box);
-  downloadSettings.subscribe(sync);
-  sync();
+export function bindExtentOverlay({ map, downloads }: AppContext): void {
+  perMap(map.map, "extentOverlay", () => {
+    const sync = () => extentTools(map).show(downloads.get().box);
+    downloads.subscribe(sync);
+    sync();
+    return true;
+  });
 }
 
 /** What the date bar selects for this layer instance (a study layer pinned to a date is one date). */
@@ -41,7 +30,7 @@ export function requestFor(ctx: AppContext, inst: LayerInstance): DataRequest {
 
 /** The extent the current setting selects (global, the visible map area, or the drawn box). */
 export function currentExtent(ctx: AppContext): Extent4326 {
-  return resolveExtent(downloadSettings.get(), extentTools(ctx.map).viewExtent());
+  return resolveExtent(ctx.downloads.get(), extentTools(ctx.map).viewExtent());
 }
 
 export function itemFor(cfg: LayerConfig, link: DataLink): CartItem {
@@ -59,12 +48,12 @@ export function itemFor(cfg: LayerConfig, link: DataLink): CartItem {
 /** Add the layer's default download (whole file for global, a subset for view or box). Returns a message. */
 export function addDefaultToCart(ctx: AppContext, inst: LayerInstance, cfg: LayerConfig): string {
   const req = requestFor(ctx, inst);
-  const link = defaultLink(cfg, req, downloadSettings.get().mode, currentExtent(ctx));
+  const link = defaultLink(cfg, req, ctx.downloads.get().mode, currentExtent(ctx));
   if (!link) return `No download is available for ${cfg.title} on ${req.date}.`;
-  return addToCart(cfg, link);
+  return addToCart(ctx, cfg, link);
 }
 
-export function addToCart(cfg: LayerConfig, link: DataLink): string {
+export function addToCart({ cart }: AppContext, cfg: LayerConfig, link: DataLink): string {
   const added = cart.add(itemFor(cfg, link));
   const n = cart.list().length;
   const what = `${cfg.title}, ${link.when}`;
@@ -96,15 +85,7 @@ export function linksFor(ctx: AppContext, inst: LayerInstance, cfg: LayerConfig)
  * On phones the drawer covers the whole map, so drawing needs it closed. Returns a function that
  * reopens whichever panel was open. A no-op on larger screens.
  */
-export function hideDrawerForDrawing(): () => void {
+export function hideDrawerForDrawing(ctx: AppContext): () => void {
   if (!window.matchMedia?.("(max-width: 640px)").matches) return () => {};
-  const app = document.querySelector("mp-app");
-  const id = app?.shadowRoot?.querySelector<HTMLElement>('[data-panel][aria-expanded="true"]')?.dataset[
-    "panel"
-  ];
-  if (!id) return () => {};
-  const send = (panel: string | null) =>
-    app?.dispatchEvent(new CustomEvent("mp-open-panel", { detail: { id: panel } }));
-  send(null);
-  return () => send(id);
+  return ctx.shell.setAside();
 }

@@ -3,10 +3,12 @@
 
 /*
  * Each colour token is written once as light-dark(light, dark). Which side applies follows
- * color-scheme: "light dark" tracks the OS (prefers-color-scheme) live, with no JS; main.ts sets
- * <html data-theme="dark|light"> only when app.json ui.theme forces one.
+ * color-scheme: "light dark" tracks the OS (prefers-color-scheme) live, with no JS; startPortal sets
+ * data-theme="dark|light" on the portal's own element only when app.json ui.theme forces one. The build
+ * settles the side where a token is declared, so a portal declares them again for its own theme.
  */
-:root {
+:root,
+.mp-portal {
   color-scheme: light dark;
   --mp-font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mp-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -50,14 +52,26 @@
   --mp-attr-h: max(var(--mp-attr-line), var(--mp-attr-need, 0px));
 }
 @media (pointer: coarse) {
-  :root {
+  :root,
+  .mp-portal {
     --mp-attr-line: 44px; /* a 44px touch target for the attribution button */
   }
 }
-:root[data-theme="dark"] {
+
+/* The element startPortal puts in its mount: everything of one portal is inside. */
+.mp-portal {
+  position: relative;
+  block-size: 100%;
+  background: var(--mp-bg);
+  color: var(--mp-fg);
+  font: var(--mp-font);
+  /* Fixed positions inside count from this box, so windows and menus stay in their own portal. */
+  contain: layout;
+}
+.mp-portal[data-theme="dark"] {
   color-scheme: dark;
 }
-:root[data-theme="light"] {
+.mp-portal[data-theme="light"] {
   color-scheme: light;
 }
 
@@ -85,12 +99,12 @@ body {
   inset-block-start: 8px;
 }
 
-#map {
-  position: fixed;
+.mp-map {
+  position: absolute;
   inset: 0;
   background: var(--mp-bg);
 }
-#map:focus-visible {
+.mp-map:focus-visible {
   outline: 2px solid var(--mp-focus);
   outline-offset: -2px;
 }
@@ -142,8 +156,8 @@ body {
 .mp-scale-metric {
   bottom: calc(var(--mp-attr-h) + 36px);
 }
-body.full-map .mp-scale-metric,
-body.full-map .mp-scale-imperial {
+.mp-portal.full-map .mp-scale-metric,
+.mp-portal.full-map .mp-scale-imperial {
   left: 8px;
 }
 .mp-scale-metric-inner,
@@ -161,7 +175,7 @@ body.full-map .mp-scale-imperial {
 @media (max-width: 640px) {
   /* Phones: the icon row owns the top-left, so one scale line sits just under it. */
   .mp-scale-metric,
-  body.full-map .mp-scale-metric {
+  .mp-portal.full-map .mp-scale-metric {
     top: 56px;
     bottom: auto;
     left: 8px;
@@ -178,7 +192,7 @@ body.full-map .mp-scale-imperial {
 }
 
 /* A file or link is being dragged over the map (My data). */
-#map.mp-drop-over {
+.mp-map.mp-drop-over {
   outline: 4px dashed var(--mp-accent);
   outline-offset: -4px;
 }

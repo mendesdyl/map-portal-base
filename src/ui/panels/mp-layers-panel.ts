@@ -6,14 +6,14 @@ import { toggleLayer } from "../../core/actions";
 import { ancestorsOf } from "../../core/layerTree";
 import { groupTitles, searchLayers } from "../../core/search";
 import { layerVia } from "../../core/sourceChain";
-import { checkAvailability, hasAvailabilityCheck } from "../../services/availability";
+import { checkAvailability } from "../../services/availability";
 import { icon } from "../icons";
 import { layerToolsStyles, renderLayerTools, renderViaBadge } from "../layerCardTools";
-import { registerPanel } from "../panels";
 import { hasInfo, openInfo } from "../tools/infoDialog";
 import { renderVersionTag, versionTagStyles } from "../versionTag";
 import "../mp-date-tag";
 import "../tools/mp-palette-bar";
+import type { MpActiveSection } from "./mp-active-section";
 import "./mp-active-section";
 
 export class MpLayersPanel extends MpElement {
@@ -39,23 +39,23 @@ export class MpLayersPanel extends MpElement {
 
   /** Ask each family that can know (snapshots) whether its layers can be shown right now. */
   protected override updated(): void {
-    this.reveal();
+    this.showSelected();
     if (this.checked || !this.ctx) return;
     this.checked = true;
-    const { config, snapshots } = this.ctx;
+    const { config, registry, snapshots, report } = this.ctx;
     const env = { app: config.app, snapshots };
     const todo = [...config.layers.values()].filter(
-      (l) => l.status !== "unavailable" && hasAvailabilityCheck(l),
+      (l) => l.status !== "unavailable" && registry.availability(l.source.type),
     );
-    void Promise.all(todo.map(async (l) => [l.id, await checkAvailability(l, env)] as const)).then((rs) => {
-      const next = new Map<string, string>();
-      for (const [id, reason] of rs) if (reason) next.set(id, reason);
-      if (next.size) this.unavailable = next;
-    });
+    for (const l of todo)
+      // Each on its own: one that takes long keeps nothing from the others.
+      void checkAvailability(registry.availability(l.source.type), l, env, report).then((reason) => {
+        if (reason) this.unavailable = new Map(this.unavailable).set(l.id, reason);
+      });
   }
 
   /** Once, after the first render: scroll the selected (else newest) active layer's row into view. */
-  private reveal(): void {
+  private showSelected(): void {
     if (this.revealed || !this.ctx) return;
     this.revealed = true;
     const tree = this.renderRoot.querySelector(".tree");
@@ -90,6 +90,12 @@ export class MpLayersPanel extends MpElement {
     // the button that opened the panel there.
     if (window.matchMedia?.("(pointer: coarse)").matches) return;
     this.renderRoot.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+  }
+
+  /** The shell asks for a section of this panel (the "Active layers" button). */
+  reveal(section: string): boolean {
+    if (section !== "active") return false;
+    return this.renderRoot.querySelector<MpActiveSection>("mp-active-section")?.reveal() ?? false;
   }
 
   /** The date-less instance of each layer that is in the map, by layer id. */
@@ -440,4 +446,3 @@ function countActive(n: LayerTreeNode, active: ReadonlyMap<string, unknown>): nu
 }
 
 customElements.define("mp-layers-panel", MpLayersPanel);
-registerPanel({ id: "layers", label: "Layers", icon: "layers", tag: "mp-layers-panel", order: 10, key: "l" });

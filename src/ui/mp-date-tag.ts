@@ -116,7 +116,7 @@ export class MpDateTag extends MpElement {
     const tip = this.renderRoot.querySelector<HTMLElement>(".tip");
     const tag = this.renderRoot.querySelector<HTMLElement>("button.date-tag");
     if (!tip || !tag) return;
-    tip.showPopover?.();
+    tip.showPopover?.(); // in the top layer, so it is placed in the window and not in the portal
     const r = tag.getBoundingClientRect();
     const { clientWidth: vw, clientHeight: vh } = document.documentElement;
     const below = r.bottom + GAP + tip.offsetHeight <= vh - EDGE;

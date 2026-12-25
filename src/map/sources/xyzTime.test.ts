@@ -5,8 +5,8 @@ import app from "../../../public/config/app.json";
 import imagery from "../../../public/config/layers/imagery.json";
 import { addLayer } from "../../core/actions";
 import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
-import { getLayerFactory, type LayerContext } from "../registry";
-import "./index";
+import type { LayerContext } from "../registry";
+import { xyzTimeLayer } from "./xyzTime";
 import { TILE_LAYERS } from "./fixtures/tileLayers";
 
 const cfgs = [...(imagery.layers as unknown as LayerConfig[]), ...TILE_LAYERS];
@@ -16,7 +16,7 @@ const ctx = (): LayerContext =>
 const st = (date: string, time: string | null = null) => ({ date, time }) as unknown as AppState;
 const mk = (id: string): LayerInstance => ({ uid: `u-${id}`, id, opacity: 1, visible: true });
 const build = (id: string, state: AppState, c = ctx()) => {
-  const h = getLayerFactory("xyz-time")!(byId(id), mk(id), state, c);
+  const h = xyzTimeLayer(byId(id), mk(id), state, c);
   const source = (h.layer as TileLayer<XYZ>).getSource()!;
   return { h, source, c };
 };
@@ -25,10 +25,6 @@ const urlAt = (source: XYZ, z: number, x: number, y: number) =>
   source.getTileUrlFunction()([z, x, y], 1, source.getProjection()!);
 
 describe("xyz-time factory", () => {
-  it("is registered for every imagery layer's source type", () => {
-    for (const c of cfgs) expect(getLayerFactory(c.source.type), c.id).toBeTypeOf("function");
-  });
-
   it("reads EPSG:4326 512 px tiles for the selected date, with CORS on a host that allows it", () => {
     const { source } = build("daily", st("2026-12-10"));
     expect(source.getProjection()?.getCode()).toBe("EPSG:4326");

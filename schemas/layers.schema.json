@@ -598,7 +598,9 @@
                   "pattern": "^https://"
                 },
                 "parser": {
-                  "enum": ["usgs-iv", "coops-latest"]
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the reader that a feature brings (PortalApi.liveReader). Checked by validate-config against its --reader names."
                 },
                 "units": {
                   "type": "string"

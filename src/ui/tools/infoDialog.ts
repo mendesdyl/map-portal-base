@@ -14,7 +14,7 @@ import { loadDescription, type ParsedDescription } from "../../services/serviceD
 import { contactLink } from "../contactLink";
 import type { AppContext } from "../context";
 import { icon } from "../icons";
-import { registerLayerButton } from "../layerTools";
+import type { LayerTool } from "../registry";
 import { sharedStyles } from "../styles";
 import { renderUnits, unitStyles } from "../tooltip";
 import {
@@ -147,7 +147,9 @@ export class MpInfoDialog extends LitElement {
     const date = inst?.date ?? this.ctx.store.get().date;
     const dates = this.ctx.coverage.of(this.cfg, date);
     const none = dates.none && !(inst && this.ctx.active.get(inst.uid).status === "ok");
-    const c = infoContent(this.cfg, lt ? formatLatest(lt) : undefined, fallback);
+    const c = infoContent(this.cfg, lt ? formatLatest(lt) : undefined, fallback, (source) =>
+      Boolean(this.ctx.registry.traits(source.type).repainted),
+    );
     const described = this.about && "data" in this.about ? this.about.data : undefined;
     const coverage = fallback
       ? coverageFacts(fallback, described?.coverage)
@@ -509,13 +511,14 @@ export function openInfo(
   uid?: string,
   { explain = false }: { explain?: boolean } = {},
 ): void {
-  document.querySelector("mp-info-dialog")?.remove();
+  const { root } = ctx.scope;
+  root.querySelector("mp-info-dialog")?.remove();
   const el = document.createElement("mp-info-dialog") as MpInfoDialog;
   el.ctx = ctx;
   el.cfg = cfg;
   el.uid = uid;
   el.explain = explain;
-  document.body.append(el);
+  root.append(el);
   void el.show();
 }
 
@@ -524,11 +527,12 @@ export function hasInfo(cfg: LayerConfig): boolean {
   return cfg.kind === "data" || cfg.kind === "imagery" || Boolean(cfg.info || cfg.description);
 }
 
-registerLayerButton({
+export const infoTool: Readonly<LayerTool> = {
   id: "info",
+  scope: "layer",
   label: "Layer description",
   icon: "info",
   order: 20,
   applies: hasInfo,
   run: (ctx, inst, cfg) => openInfo(ctx, cfg, inst.uid),
-});
+};

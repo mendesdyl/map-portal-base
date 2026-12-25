@@ -15,6 +15,7 @@ import { fromLonLat, toLonLat } from "ol/proj";
 import type { LonLat } from "../core/types";
 import { wrapLon } from "../core/format";
 import type { MapApi } from "./createMap";
+import { perMap } from "./perMap";
 
 export type PointSource = "click" | "keyboard";
 export interface PointEvent {
@@ -47,13 +48,12 @@ export function drawingActive(map: OlMap): boolean {
     .some((i) => (i instanceof Draw || (i instanceof DragBox && !(i instanceof DragZoom))) && i.getActive());
 }
 
-const MARKER_COLOURS: Record<string, string> = { value: "#ffd34d" };
-const cache = new WeakMap<OlMap, PointQuery>();
+const MARKER_COLOURS: Readonly<Record<string, string>> = { value: "#ffd34d" };
 
-export function pointQuery(api: MapApi): PointQuery {
-  const known = cache.get(api.map);
-  if (known) return known;
-  const map = api.map;
+export const pointQuery = (api: MapApi): PointQuery =>
+  perMap(api.map, "pointQuery", () => createPointQuery(api.map));
+
+function createPointQuery(map: OlMap): PointQuery {
   const fns = new Set<(e: PointEvent) => void>();
   const markers = new Map<string, Feature<Point>>();
   const source = new VectorSource<Feature<Point>>();
@@ -171,6 +171,5 @@ export function pointQuery(api: MapApi): PointQuery {
       markers.set(key, f);
     },
   };
-  cache.set(map, q);
   return q;
 }

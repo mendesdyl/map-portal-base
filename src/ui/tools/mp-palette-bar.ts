@@ -9,6 +9,7 @@ import { activeCrop, effectiveStyle } from "../../core/layerStyle";
 import { buildPaletteBar, type PaletteBarModel } from "./paletteBar";
 import { openPaletteEditor } from "./paletteEditor";
 import { paletteFor } from "../../core/palettes";
+import { isRepainted } from "../registry";
 import { canStyle } from "./styleLogic";
 import { unitLabel, unitStyles } from "../tooltip";
 
@@ -51,12 +52,13 @@ export class MpPaletteBar extends MpElement {
     const cfg: LayerConfig | undefined = inst && config.layers.get(inst.id);
     if (!cfg?.style || !inst) return null;
     const drawn = this.ctx.active.cfgFor(cfg, inst);
-    if (!canStyle(cfg, drawn)) return null;
+    const repainted = isRepainted(this.ctx.registry, drawn);
+    if (!canStyle(cfg, drawn, repainted)) return null;
     const st = effectiveStyle(cfg, inst);
     return buildPaletteBar({
       palette: paletteFor(config.palettes, st.palette),
       range: st.range,
-      crop: activeCrop(drawn, inst),
+      crop: activeCrop(drawn, inst, repainted),
       scale: st.scale,
       units: cfg.style.units,
       glossary: config.units,

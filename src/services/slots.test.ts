@@ -58,6 +58,15 @@ describe("extendToday", () => {
 });
 
 describe("createSlotIndex", () => {
+  it("a day that cannot be read is not known, and the other days are", async () => {
+    const days = { "2026-12-12": 7, "2026-12-13": "midnight", "2026-12-14": "", "2026-12-15": "0000,late" };
+    const odd = { ...snap, layers: { ten: { step: "PT10M", days } } } as unknown as SlotsSnapshot;
+    const index = createSlotIndex(mkClient(odd), { now: at("2026-12-20T00:00:00Z") });
+    index.ensure();
+    await settle();
+    const dates = ["2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15"] as const;
+    expect(dates.map((date) => index.slotsFor("ten", date))).toEqual([null, null, [], ["00:00"]]);
+  });
   it("requests nothing until ensure(), then once", async () => {
     const client = mkClient();
     const idx = createSlotIndex(client, { now: at("2026-12-15T09:00:00Z") });

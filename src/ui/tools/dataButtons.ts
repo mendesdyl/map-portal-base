@@ -1,19 +1,21 @@
 // Per-layer download buttons in the Active Layers panel: the download menu and add to cart. They show only
 // when the layer's config has `downloads`.
 import { hasDownloads } from "../../services/dataAccess";
-import { registerLayerButton } from "../layerTools";
+import type { LayerTool } from "../registry";
 import { MpDataMenu } from "./mp-data-menu";
 import { addDefaultToCart, bindExtentOverlay } from "./dataAccessState";
 
-registerLayerButton({
+export const downloadTool: Readonly<LayerTool> = {
   id: "download",
+  scope: "layer",
   label: "Download data",
   icon: "download",
   order: 51,
   applies: hasDownloads,
   run(ctx, inst, cfg, trigger) {
     bindExtentOverlay(ctx);
-    const open = document.querySelector<MpDataMenu>("mp-data-menu");
+    const { root } = ctx.scope;
+    const open = root.querySelector<MpDataMenu>("mp-data-menu");
     if (open) {
       const same = open.trigger === trigger;
       open.remove();
@@ -24,13 +26,14 @@ registerLayerButton({
     menu.inst = inst;
     menu.cfg = cfg;
     menu.trigger = trigger;
-    document.body.appendChild(menu);
+    root.append(menu);
     void menu.updateComplete.then(() => menu.focusFirst());
   },
-});
+};
 
-registerLayerButton({
+export const cartTool: Readonly<LayerTool> = {
   id: "cart",
+  scope: "layer",
   label: "Add to download cart",
   icon: "cart",
   order: 52,
@@ -39,4 +42,4 @@ registerLayerButton({
     bindExtentOverlay(ctx);
     ctx.status.push({ level: "info", text: addDefaultToCart(ctx, inst, cfg), uid: inst.uid });
   },
-});
+};

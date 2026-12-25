@@ -21,8 +21,10 @@ export function effectiveOutside(
 export const sameOutside = (a: OutsideRange, b: OutsideRange): boolean =>
   a.below === b.below && a.above === b.above;
 
-const LETTER: Record<OutsideMode, string> = { default: "d", extend: "e", transparent: "t" };
-const MODE_OF = new Map<string, OutsideMode>(Object.entries(LETTER).map(([m, l]) => [l, m as OutsideMode]));
+const LETTER: Readonly<Record<OutsideMode, string>> = { default: "d", extend: "e", transparent: "t" };
+const MODE_OF: ReadonlyMap<string, OutsideMode> = new Map<string, OutsideMode>(
+  Object.entries(LETTER).map(([m, l]) => [l, m as OutsideMode]),
+);
 
 /** URL form: two letters, below then above. d = server default, e = extend, t = transparent ("te" = transparent below, extend above). */
 export function encodeOutside(o: OutsideRange): string {

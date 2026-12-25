@@ -1,0 +1,55 @@
+// The toolbar for the whole map: one button per map tool that a feature brought. Nothing shows without one.
+import { css, html, nothing } from "lit";
+import { MpElement } from "./base";
+import { icon } from "./icons";
+import type { MapTool } from "./registry";
+
+export class MpMapTools extends MpElement {
+  protected override watches(): boolean {
+    return false; // the tools of a portal never change
+  }
+
+  private button(t: MapTool) {
+    return html`<button
+      type="button"
+      class="icon-btn"
+      data-tool=${t.id}
+      aria-label=${t.label}
+      aria-keyshortcuts=${t.key ?? nothing}
+      title=${t.key ? `${t.label} (${t.key})` : t.label}
+      @click=${(e: Event) => t.run(this.ctx, e.currentTarget as HTMLElement)}
+    >
+      ${icon(t.icon)}
+    </button>`;
+  }
+
+  override render() {
+    const tools = this.ctx.registry.mapTools();
+    if (!tools.length) return nothing;
+    // A group of ordinary buttons, each its own tab stop: "toolbar" would promise arrow keys.
+    return html`<div class="tools" role="group" aria-label="Map tools">
+      ${tools.map((t) => this.button(t))}
+    </div>`;
+  }
+
+  static override styles = [
+    ...MpElement.styles,
+    css`
+      :host([hidden]) {
+        display: none;
+      }
+      .tools {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 4px;
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
+        border-radius: 12px;
+        box-shadow: var(--mp-shadow);
+      }
+    `,
+  ];
+}
+
+customElements.define("mp-map-tools", MpMapTools);

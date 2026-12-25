@@ -1,9 +1,22 @@
 # src/map: OpenLayers
 
 - The view is EPSG:3857. `createMap` wires view ⇄ store (`moveend` → `setView`; store → `view.animate`).
-- **Layer families are factories registered by `source.type`** in `registry.ts`. Add a family by writing
-  `sources/<family>.ts` that calls `registerLayerFactory(type, factory)` and importing it from
-  `sources/index.ts`. Never branch on a layer id.
+- **Layer families are factories by `source.type`** (types in `registry.ts`). A built-in family is a
+  `sources/<family>.ts` that exports its factory, listed in `src/features/standardSources.ts` with its
+  traits, legend, availability check and identify provider. A portal's own family is a feature of that
+  portal, through the same `PortalApi.source`. Never branch on a layer id.
+- What belongs to one map (point query, my data) is kept on the map with `perMap.ts`, never in a module.
+- **Clicks**: `identify.ts` has the provider types and `ask()`. Return `none` only when the source really
+  answered that nothing is here; throw, or return `failed`, for everything else. An HTTP 200 with an error
+  in it is a failure too (`arcgisQuery.ts`). `ask()` ends a service that stays silent, and `providersFor()` one that breaks on `applies`.
+- **A factory that draws features from data it loads gives `dataAt`** (`layerData.ts`: `load(area?)`, then `done()` once the features are in the
+  source, or `failed(why)`; `failed` too when only a part came, and `unknown()` when it only links to what was not read).
+  `drawnFeatures` in `featureHits.ts` asks it wherever nothing is drawn and waits; `none` is only said once the data for the
+  place is there. The user's own service layers do the same (`userData.ts`). A handle without `dataAt` gives `unknown`
+  there, and the popup leaves the layer out: nobody knows. So do pictures, also one that took over.
+- **A reader of what a service sends** throws when it cannot read it, so that only a true empty answer is empty: `readList()`,
+  `checkGeoJson()` and `reportedError()` in `services/errorReport.ts`. A new reader gets a row in `features/badAnswers.test.ts`,
+  with the good files that it has to take as well.
 - `layerSync.ts` owns create / update / reorder / dispose. Factories only build the OL layer and
   implement `update(inst, state)` for style and date changes. Opacity, visibility and z-index are
   applied by layerSync for every layer.
@@ -16,8 +29,8 @@
 - OL's `Map` defaults interactions to `onFocusOnly`; we pass `defaultInteractions({ onFocusOnly: false })`
   so the first drag works. Keep it that way.
 - Heavy parsers stay out of the entry bundle: `sources/vectorParse.ts` (KML/KMZ via fflate, GeoJSON) is loaded with `await import()` inside the loaders. `snapshot-vector` and `snapshot-points` availability reads `snapshots/index.json` once (cached by the client); it never sends HEAD requests.
-- **Crop** (`inst.crop`, URL `c=lo,hi`) and "outside the range" exist only where `supportsOutsideRange` (`core/layerStyle.ts`) is true: for sources we repaint. Values outside the window are painted transparent, and the colours stay those of the full range. `e2e/palette-crop.spec.ts` has the pixel check.
-- `featureHits.ts` finds vector features under a click for the point popup (via the `uid` layerSync puts on each layer). `symbolStyle` gives outline-only polygons a transparent fill so a click inside them hits. `PointEvent` carries the click `pixel` and view `resolution`.
+- **Crop** (`inst.crop`, URL `c=lo,hi`) and "outside the range" exist only for sources we repaint (trait `repainted`, read with `isRepainted` in `ui/registry.ts`). Values outside the window are painted transparent, and the colours stay those of the full range. `e2e/palette-crop.spec.ts` has the pixel check.
+- `featureHits.ts` finds vector features under a click for the point popup (via the `uid` layerSync puts on each layer), and in the layer's source when the map has not drawn them yet. A layer outside its zoom range is not asked. `symbolStyle` gives outline-only polygons a transparent fill so a click inside them hits. `PointEvent` carries the click `pixel` and view `resolution`.
 
 ## Tile priority
 
@@ -52,11 +65,12 @@ Point values are `serviceValue.ts`; requests and parsers are pure in `services/s
 
 - **Never scale or colour-manage a picture before decoding it** (`readPixels.ts`, `interpolate: false`).
 - **GIBS** colours are inverted with the published colour map (`services/gibsColormap.ts`), so values are
-  classes. No GetFeatureInfo. The request never depends on the style.
+  classes. No GetFeatureInfo. The request never depends on the style. Each portal has its own colour maps, made in
+  `standardSources`; a picture asked for with a key stays with its layer.
 - Take a tile's `z/x/y` from its URL, never from `tile.getTileCoord()`: only the URL has the column wrapped at the
   date line, and asking for column -1 fails fast enough to trigger a fallback.
-- A second service of this kind is a new source file that gives `repaintedTiles()` its request and a decoder from
-  pixel to value; `isRepainted` in `core/sourceChain.ts` lists the types.
+- A second service of this kind is a new source file that gives `repaintedLayer()` its request and a decoder from
+  pixel to value, brought with the trait `repainted: true`.
 
 ## Fallback services
 
@@ -66,7 +80,8 @@ A layer with `fallbacks` in config moves on by itself to the next service that c
 - `fallback.ts` (`ChainRun`, pure) decides; `layerSync.ts` swaps the handle, keeping uid, opacity,
   visibility and order; `services/activeSources.ts` records which service is drawing. UI code must read
   `ctx.active.cfgFor(cfg, inst)` before branching on `source`, and re-render with `watchesSources()`.
-- It moves on when `app.json fallback.failures` tiles fail with none loaded, when everything asked for
+- It moves on when `app.json fallback.failures` tiles fail with none loaded (the tiles still on their way get
+  `HEAR_OUT_MS` first: imagery with gaps refuses some tiles too, and those answers can arrive first), when everything asked for
   was refused (or a `noData` or error message arrives first), after `fallback.timeoutMs` of silence
   while visible with tiles pending, or when the factory throws. Silence is counted from the last answer
   or new request, and a service that has sent one tile is never timed out (some servers draw tiles one

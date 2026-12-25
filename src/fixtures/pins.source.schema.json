@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pins (tests only)",
+  "description": "Points kept in the config itself.",
+  "type": "object",
+  "required": ["type", "pins"],
+  "additionalProperties": false,
+  "properties": {
+    "type": { "const": "pins" },
+    "pins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["at", "value"],
+        "additionalProperties": false,
+        "properties": {
+          "at": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "value": { "type": "number" }
+        }
+      }
+    },
+    "color": { "type": "string" },
+    "broken": { "type": "boolean" }
+  }
+}

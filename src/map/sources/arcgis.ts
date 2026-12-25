@@ -11,10 +11,14 @@ import { bbox as bboxStrategy } from "ol/loadingstrategy";
 import ImageArcGISRest from "ol/source/ImageArcGISRest";
 import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
+import { failed } from "../../core/answer";
 import { isCorsHost } from "../../core/config";
 import type { ArcGisServiceSource, LayerConfig } from "../../core/types";
-import { registerAvailability } from "../../services/availability";
-import { registerLayerFactory, type LayerContext } from "../registry";
+import type { AvailabilityProvider } from "../../services/availability";
+import { jsonError, readList } from "../../services/errorReport";
+import { whyNoAnswer } from "../../services/request";
+import { createLayerData } from "../layerData";
+import type { LayerContext, LayerFactory } from "../registry";
 import { applySymbol, layerLabel, symbolStyle } from "./vectorShared";
 
 type ServiceCfg = LayerConfig & { source: ArcGisServiceSource };
@@ -62,7 +66,7 @@ function trackImages(
   };
 }
 
-registerLayerFactory("arcgis-mapserver", (cfg, inst, _state, ctx) => {
+export const mapServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const c = cfg as ServiceCfg;
   const src = c.source;
   const base = src.url.replace(/\/+$/, "");
@@ -103,7 +107,7 @@ registerLayerFactory("arcgis-mapserver", (cfg, inst, _state, ctx) => {
       source.dispose();
     },
   };
-});
+};
 
 /** Query URL for one view extent (EPSG:3857). Exported for tests. */
 export function featureQueryUrl(
@@ -135,11 +139,12 @@ export function featureServerUnavailable(
   return isCorsHost(app, cfg.source.url) ? null : "The service host does not allow browsers to read it.";
 }
 
-registerAvailability("arcgis-featureserver", (cfg, env) =>
-  featureServerUnavailable(cfg as ServiceCfg, env.app),
-);
+export const featureServerAvailability: Readonly<AvailabilityProvider> = {
+  type: "arcgis-featureserver",
+  check: (cfg, env) => featureServerUnavailable(cfg as ServiceCfg, env.app),
+};
 
-registerLayerFactory("arcgis-featureserver", (cfg, inst, _state, ctx) => {
+export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const c = cfg as ServiceCfg;
   const src = c.source;
   const title = layerLabel(c);
@@ -149,16 +154,26 @@ registerLayerFactory("arcgis-featureserver", (cfg, inst, _state, ctx) => {
   const blocked = featureServerUnavailable(c, ctx.app);
   if (blocked) {
     ctx.status({ level: "error", text: `${title}: unavailable. ${blocked}`, uid: inst.uid });
-    return { layer, update() {}, dispose: () => ctx.clearStatus?.(inst.uid) };
+    return {
+      layer,
+      update() {},
+      dataAt: () => failed(blocked),
+      dispose: () => ctx.clearStatus?.(inst.uid),
+    };
   }
   let disposed = false;
+  const data = createLayerData();
   source.setLoader((extent, resolution, projection, success, failure) => {
+    const here = data.load(extent);
     ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
     fetch(featureQueryUrl(src.url, extent, resolution))
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = (await res.json()) as { error?: { message?: string }; exceededTransferLimit?: boolean };
-        if (json.error) throw new Error(json.error.message ?? "service error");
+        const json = (await res.json()) as { features?: unknown; exceededTransferLimit?: boolean } | null;
+        const error = jsonError(json);
+        if (error) throw new Error(error);
+        // OpenLayers reads anything else as a feature without a place, or as an empty list.
+        readList(json?.features, (f) => (f as { geometry?: object } | null)?.geometry ?? null, "features");
         const features = format.readFeatures(json, {
           featureProjection: projection,
           dataProjection: "EPSG:3857",
@@ -167,28 +182,35 @@ registerLayerFactory("arcgis-featureserver", (cfg, inst, _state, ctx) => {
         applySymbol(features, src.symbol);
         source.addFeatures(features);
         success?.(features);
-        if (json.exceededTransferLimit)
+        if (json?.exceededTransferLimit) {
+          here.failed(`only the first ${features.length} features here are shown`);
           ctx.status({
             level: "info",
             text: `${title}: showing the first ${features.length} features here; zoom in for the rest`,
             uid: inst.uid,
           });
-        else ctx.clearStatus?.(inst.uid);
+        } else {
+          here.done();
+          ctx.clearStatus?.(inst.uid);
+        }
       })
       .catch((e: Error) => {
         if (disposed) return;
         source.removeLoadedExtent(extent);
         failure?.();
+        here.failed(whyNoAnswer(e));
         ctx.status({ level: "error", text: `${title}: could not load (${e.message})`, uid: inst.uid });
       });
   });
   return {
     layer,
     update() {},
+    dataAt: data.dataAt,
     dispose() {
       disposed = true;
+      data.dispose();
       ctx.clearStatus?.(inst.uid);
       source.dispose();
     },
   };
-});
+};

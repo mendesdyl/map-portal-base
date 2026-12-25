@@ -19,7 +19,20 @@ export interface LayerRange {
   end: string | null;
 }
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTHS: readonly string[] = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
 const ISO = String.raw`(\d{4}-\d{2}-\d{2})`;
 
 const pad = (n: string | number): string => String(n).padStart(2, "0");

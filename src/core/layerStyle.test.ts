@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { activeCrop, effectiveStyle, supportsOutsideRange } from "./layerStyle";
+import { activeCrop, effectiveStyle } from "./layerStyle";
 import type { LayerConfig, LayerInstance } from "./types";
 
 const cfg = {
   source: { type: "gibs-wmts" },
   style: { palette: "turbo", min: 271, max: 310, scale: "linear" },
 } as unknown as LayerConfig;
-const picture = { ...cfg, source: { type: "xyz-time" } } as unknown as LayerConfig;
 const inst = (over: Partial<LayerInstance> = {}): LayerInstance =>
   ({ uid: "a", id: "a", visible: true, opacity: 1, ...over }) as LayerInstance;
 
@@ -29,11 +28,10 @@ describe("effectiveStyle", () => {
 
 describe("activeCrop", () => {
   it("needs a layer we paint ourselves and a window inside the range", () => {
-    expect([supportsOutsideRange(cfg), supportsOutsideRange(picture)]).toEqual([true, false]);
-    expect(activeCrop(cfg, inst({ crop: [290, 300] }))).toEqual([290, 300]);
-    expect(activeCrop(cfg, inst({ crop: [260, 300] }))).toEqual([271, 300]);
-    expect(activeCrop(picture, inst({ crop: [290, 300] }))).toBeNull();
-    expect(activeCrop(cfg, inst())).toBeNull();
-    expect(activeCrop(cfg, inst({ range: [280, 285], crop: [290, 300] }))).toBeNull();
+    expect(activeCrop(cfg, inst({ crop: [290, 300] }), true)).toEqual([290, 300]);
+    expect(activeCrop(cfg, inst({ crop: [260, 300] }), true)).toEqual([271, 300]);
+    expect(activeCrop(cfg, inst({ crop: [290, 300] }), false)).toBeNull();
+    expect(activeCrop(cfg, inst(), true)).toBeNull();
+    expect(activeCrop(cfg, inst({ range: [280, 285], crop: [290, 300] }), true)).toBeNull();
   });
 });

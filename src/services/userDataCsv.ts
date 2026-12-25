@@ -3,8 +3,8 @@
 import type { UserFeatureCollection, UserFeature } from "./userData";
 import { UserDataError } from "./userData";
 
-const LAT_NAMES = ["lat", "latitude", "y"];
-const LON_NAMES = ["lon", "long", "lng", "longitude", "x"];
+const LAT_NAMES: readonly string[] = ["lat", "latitude", "y"];
+const LON_NAMES: readonly string[] = ["lon", "long", "lng", "longitude", "x"];
 
 /** The delimiter that splits the first line into the most cells (comma, semicolon, tab or pipe). */
 export function detectDelimiter(firstLine: string): string {
@@ -58,7 +58,7 @@ export function parseCsv(text: string, delimiter = ","): string[][] {
 /** Indexes of the latitude and longitude columns, or null when either is missing. Names win over x/y. */
 export function detectLatLon(headers: string[]): { lat: number; lon: number } | null {
   const names = headers.map((h) => h.trim().toLowerCase());
-  const find = (candidates: string[]) => {
+  const find = (candidates: readonly string[]) => {
     for (const c of candidates) {
       const i = names.indexOf(c);
       if (i >= 0) return i;
@@ -81,13 +81,14 @@ export interface CsvResult {
 export function csvToFeatures(text: string, opts: { maxRows: number }): CsvResult {
   const first = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).split(/\r?\n/, 1)[0] ?? "";
   const rows = parseCsv(text, detectDelimiter(first));
-  const header = rows[0];
-  if (!header || rows.length < 2) throw new UserDataError("The CSV has no data rows.");
+  const header = rows[0] ?? [];
+  // The columns come first: without them this may be anything, and a page or an error report has no rows either.
   const cols = detectLatLon(header);
   if (!cols)
     throw new UserDataError(
       "No latitude/longitude columns found. Name them lat or latitude and lon, long or longitude (or y and x).",
     );
+  if (rows.length < 2) throw new UserDataError("The CSV has no data rows.");
   if (rows.length - 1 > opts.maxRows)
     throw new UserDataError(`The CSV has ${rows.length - 1} rows; the limit is ${opts.maxRows}.`);
   const columns = header.map((h, i) => h.trim() || `column ${i + 1}`);

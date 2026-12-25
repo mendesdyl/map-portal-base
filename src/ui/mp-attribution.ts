@@ -41,7 +41,7 @@ export class MpAttribution extends MpElement {
   private watched: Element | null = null;
 
   private reserve(line: HTMLElement | null): void {
-    const root = document.documentElement.style;
+    const root = this.ctx.scope.root.style;
     if (line) root.setProperty("--mp-attr-need", `${Math.ceil(line.getBoundingClientRect().height)}px`);
     else root.removeProperty("--mp-attr-need");
   }

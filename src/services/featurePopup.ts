@@ -1,8 +1,9 @@
 // What a click on a feature shows in the point popup, from the layer's `popup` config. Pure: no DOM
 // (except descriptionFields, which uses DOMParser when there is one), no OpenLayers. The UI sanitises any
 // HTML description (services/sanitizeHtml.ts) and fetches the live reading (services/featureLive.ts).
-import type { LayerConfig, LonLat, PopupConfig, PopupField } from "../core/types";
+import type { LayerConfig, LonLat, PopupConfig, PopupField, SourceTraits } from "../core/types";
 import { descriptionFields, isBlankValue } from "./descriptionFields";
+import { jsonError, readList } from "./errorReport";
 
 /** A feature as the popup sees it: its id (KML Placemark id, GeoJSON id, OBJECTID) and its attributes. */
 export interface FeatureInput {
@@ -41,7 +42,8 @@ export interface CardLink {
 }
 export interface LiveRequest {
   url: string;
-  parser: "usgs-iv" | "coops-latest";
+  /** Name of the live reader that reads the answer. */
+  parser: string;
   units: string;
   maxAgeHours: number;
 }
@@ -55,18 +57,16 @@ export interface FeatureCard {
   live: LiveRequest | null;
 }
 
-export const DEFAULT_TITLE = ["{name}", "{@id}"];
+export const DEFAULT_TITLE: readonly string[] = ["{name}", "{@id}"];
 export const DEFAULT_LIVE_MAX_AGE_HOURS = 72;
 export const DEFAULT_TOLERANCE_PX = 8;
 export const DEFAULT_MAX_RECORDS = 5;
 
-const isVectorFile = (t: string) => t === "kml" || t === "snapshot-vector" || t === "snapshot-points";
-
 /** The popup settings that apply to a layer, or null when a click on it shows nothing. */
-export function effectivePopup(cfg: Pick<LayerConfig, "popup" | "source">): PopupConfig | null {
+export function effectivePopup(cfg: Pick<LayerConfig, "popup">, traits: SourceTraits): PopupConfig | null {
   const p = cfg.popup;
   if (p === false) return null;
-  if (!isVectorFile(cfg.source.type)) return p ?? null;
+  if (!traits.clickable) return p ?? null;
   return { title: DEFAULT_TITLE, description: "html", ...p };
 }
 
@@ -104,7 +104,20 @@ export function fillTemplate(tpl: string, f: FeatureInput, url = false): string 
   return missing || result === "" ? null : result;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: readonly string[] = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 /** "Dec 15, 2026 14:30 UTC"; `year: false` gives "Dec 15, 14:30 UTC"; `time: false` gives "Dec 15, 2026". */
 export function formatUtc(ms: number, opts: { year?: boolean; time?: boolean } = {}): string {
@@ -261,16 +274,17 @@ export function arcgisQueryUrl(
   return `${serviceUrl.replace(/\/+$/, "")}/${layer}/query?${p}`;
 }
 
-/** The features of an ArcGIS query answer (an error answer or anything unexpected gives none). */
+/** The features of an ArcGIS query answer. Throws on an error, which ArcGIS sends with status 200. */
 export function parseArcgisQuery(json: unknown): FeatureInput[] {
-  const list = (json as { features?: unknown } | null)?.features;
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((f: unknown) => {
+  const error = jsonError(json);
+  if (error) throw new Error(error);
+  const read = (f: unknown): FeatureInput | null => {
     const props = (f as { attributes?: unknown } | null)?.attributes;
-    if (!props || typeof props !== "object") return [];
+    if (!props || typeof props !== "object") return null;
     const a = props as Record<string, unknown>;
     const id = a["OBJECTID"] ?? a["objectid"] ?? a["FID"] ?? null;
     const geometry = esriGeometry((f as { geometry?: unknown }).geometry);
-    return [{ id: id === null ? null : String(id), props: a, ...(geometry ? { geometry } : {}) }];
-  });
+    return { id: id === null ? null : String(id), props: a, ...(geometry ? { geometry } : {}) };
+  };
+  return readList((json as { features?: unknown } | null)?.features, read, "features");
 }

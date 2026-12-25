@@ -220,11 +220,11 @@ export interface PopupField {
 /** What a click on a feature of this layer shows in the point popup (see services/featurePopup.ts). */
 export interface PopupConfig {
   /** Templates (`{field}`, `{@id}` = the feature id); the first whose result is not blank wins. */
-  title?: string[];
+  title?: readonly string[];
   fields?: PopupField[];
   /** Field names hidden from `description: "fields"`. */
   hide?: string[];
-  /** How a KML `description` is shown. Default "html" for kml and snapshot-vector layers, else off. */
+  /** How a KML `description` is shown. Default "html" for source types that are `clickable`, else off. */
   description?: "html" | "fields" | "text" | false;
   /** Links; `href` is a template whose values are URL-encoded. Only http(s) results are shown. */
   links?: { href: string; label: string }[];
@@ -234,8 +234,8 @@ export interface PopupConfig {
   skip?: { field: string; equals: string }[];
   /** arcgis-mapserver only: ask the service for the features at the click. */
   query?: { layer: number; tolerancePx?: number; maxRecords?: number };
-  /** A reading fetched when the popup opens (templated URL, named parser). */
-  live?: { url: string; parser: "usgs-iv" | "coops-latest"; units?: string; maxAgeHours?: number };
+  /** A reading fetched when the popup opens: templated URL, and the live reader (a feature's) that reads it. */
+  live?: { url: string; parser: string; units?: string; maxAgeHours?: number };
 }
 
 /** How the provider processed the data: near real-time, or standard (science quality, reanalysis, reprocessed). */
@@ -393,6 +393,20 @@ export interface GibsWmtsSource {
   time: TimeTemplate;
 }
 
+/**
+ * A source type that a feature brings. Only these fields mean something to the base; the rest is between the
+ * config and the feature, which casts to its own type.
+ */
+export interface FeatureSource {
+  type: string;
+  /** Finds the service (by host) and tells whether the host lets browsers read it. */
+  url?: string;
+  origin?: string;
+  /** Present when the layer has a date: the date bar follows its step. */
+  time?: TimeTemplate;
+  [option: string]: unknown;
+}
+
 export type LayerSource =
   | ArcGisImageSource
   | XyzTimeSource
@@ -400,7 +414,22 @@ export type LayerSource =
   | KmlSource
   | ArcGisServiceSource
   | SnapshotVectorSource
-  | SnapshotPointsSource;
+  | SnapshotPointsSource
+  | FeatureSource;
+
+/** What the rest of the portal must know about a source type. Whoever registers the type says so. */
+export interface SourceTraits {
+  /**
+   * We read its pixels and paint them in the layer's own palette, so palette, colour range, crop and
+   * out-of-range controls all work whatever the server supports.
+   */
+  repainted?: boolean;
+  /**
+   * Its features carry their own name and description, so a click shows them even when the layer has no
+   * `popup` in its config.
+   */
+  clickable?: boolean;
+}
 
 /** One way to get a layer's data: a link, filled in with the selected date and extent. */
 export interface DownloadConfig {
@@ -574,7 +603,10 @@ export interface LayerInstance {
   crop?: [number, number];
   /** Pins this instance to a date instead of following the app date (study layers). */
   date?: IsoDate;
-  /** Parameters this version of the app doesn't model; kept so URLs round-trip. */
+  /**
+   * Parameters the base doesn't model, by URL key. A feature's URL field keeps its value here; keys nobody
+   * registered stay as they are so URLs round-trip.
+   */
   extra?: Record<string, string>;
 }
 

@@ -2,14 +2,23 @@
 // Validates public/config/**/*.json against schemas/*.schema.json (matched through each file's
 // "$schema"), then runs cross-file checks: unique layer ids, tree ids exist, defaults resolve.
 // Exits non-zero on any problem. Run by `pnpm build` and CI.
+//
+//   node scripts/validate-config.mjs [--config <folder>] [--source <schema file>]... [--reader <name>]...
+//
+// --source takes the schema of a source type that a feature brings (see withSource), --reader the name of a live
+// reader that a feature brings (PortalApi.liveReader).
 import { readFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import Ajv from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const configDir = path.join(root, "public", "config");
+const demoConfig = path.join(root, "public", "config");
+
+/** The base's own source types that are repainted (their `traits` in src/features/standardSources.ts). */
+const REPAINTED_TYPES = new Set(["gibs-wmts"]);
 
 async function walk(dir) {
   const out = [];
@@ -21,17 +30,52 @@ async function walk(dir) {
   return out;
 }
 
-export async function validate() {
+const LAYERS_SCHEMA = "layers.schema.json";
+/** Set to true in a source type's schema when the portal paints its pixels, so its host must allow CORS. */
+const REPAINTED = "x-repainted";
+
+/**
+ * The layers schema with one more source type: `name` is the schema of a source whose `properties.type.const`
+ * is the type. It may point at the base's own definitions: { "$ref": "layers.schema.json#/$defs/url" }.
+ */
+export function withSource(layers, name, schema) {
+  const type = schema.properties?.type?.const;
+  if (typeof type !== "string") throw new Error(`${name}: properties.type.const must name the source type`);
+  const out = structuredClone(layers);
+  const { source } = out.$defs;
+  if (source.properties.type.enum.includes(type)) throw new Error(`${name}: "${type}" already has a schema`);
+  source.properties.type.enum.push(type);
+  source.allOf.push({ if: { properties: { type: { const: type } } }, then: { $ref: name } });
+  return out;
+}
+
+/**
+ * @param {{ configDir?: string, sources?: string[], readers?: string[] }} [options] what features bring:
+ *   sources are schema files, see withSource; readers are the names of live readers
+ */
+export async function validate({ configDir = demoConfig, sources = [], readers = [] } = {}) {
   const errors = [];
   const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true });
   addFormats(ajv);
+  ajv.addKeyword({ keyword: REPAINTED, schemaType: "boolean" });
   const schemaDir = path.join(root, "schemas");
+  const schemas = new Map();
   if (existsSync(schemaDir)) {
     for (const f of await readdir(schemaDir)) {
       if (f.endsWith(".schema.json"))
-        ajv.addSchema(JSON.parse(await readFile(path.join(schemaDir, f), "utf8")), f);
+        schemas.set(f, JSON.parse(await readFile(path.join(schemaDir, f), "utf8")));
     }
   }
+  const repainted = new Set(REPAINTED_TYPES);
+  for (const file of sources) {
+    const name = path.basename(file);
+    if (schemas.has(name)) throw new Error(`${file}: there is a schema called ${name} already`);
+    const schema = JSON.parse(await readFile(file, "utf8"));
+    schemas.set(LAYERS_SCHEMA, withSource(schemas.get(LAYERS_SCHEMA), name, schema));
+    schemas.set(name, schema);
+    if (schema[REPAINTED]) repainted.add(schema.properties.type.const);
+  }
+  for (const [name, schema] of schemas) ajv.addSchema(schema, name);
   const docs = new Map();
   for (const file of await walk(configDir)) {
     const rel = path.relative(configDir, file);
@@ -55,12 +99,12 @@ export async function validate() {
         errors.push(`${rel}${e.instancePath}: ${e.message}${e.params ? ` ${JSON.stringify(e.params)}` : ""}`);
     }
   }
-  errors.push(...crossChecks(docs));
+  errors.push(...crossChecks(docs, repainted, readers));
   return { errors, files: docs.size };
 }
 
 /** Rules a JSON Schema can't express: references between files. */
-export function crossChecks(docs) {
+export function crossChecks(docs, repainted = REPAINTED_TYPES, readers = []) {
   const errors = [];
   const app = docs.get("app.json");
   if (!app) return ["app.json: missing"];
@@ -113,7 +157,8 @@ export function crossChecks(docs) {
   errors.push(...userDataChecks(app, docs.get(app.userDataFile ?? "")));
   errors.push(...unitsChecks(app, docs.get(app.unitsFile ?? ""), layerUnits(app, docs)));
   errors.push(...uniqueIdChecks(app.servicesFile, docs.get(app.servicesFile ?? ""), "services", "service"));
-  errors.push(...serviceChecks(app, docs));
+  errors.push(...serviceChecks(app, docs, repainted));
+  errors.push(...readerChecks(app, docs, readers));
   errors.push(...uniqueIdChecks(app.tourFile, docs.get(app.tourFile ?? ""), "steps", "step"));
   errors.push(...uniqueIdChecks(app.noticesFile, docs.get(app.noticesFile ?? ""), "notices", "notice"));
   return errors;
@@ -155,7 +200,7 @@ export function unitsChecks(app, doc, used) {
  * Service references resolve, and every replacement source we repaint pixel by pixel sits on a host marked
  * CORS-enabled (the browser refuses to give us the pixels otherwise).
  */
-export function serviceChecks(app, docs) {
+export function serviceChecks(app, docs, repainted = REPAINTED_TYPES) {
   const errors = [];
   const services = docs.get(app.servicesFile ?? "")?.services ?? [];
   const known = new Set(services.map((s) => s.id));
@@ -172,11 +217,20 @@ export function serviceChecks(app, docs) {
     if (id && !known.has(id)) errors.push(`${where}: unknown service "${id}"`);
   };
   for (const [host, h] of Object.entries(app.hosts ?? {})) need(`app.json hosts.${host}`, h.service);
-  const repainted = new Set(["gibs-wmts"]);
   const corsCheck = (where, source) => {
     if (!repainted.has(source?.type)) return;
-    for (const url of [source.url, source.colormap].filter(Boolean)) {
-      const host = new URL(url).host;
+    for (const field of ["url", "colormap"]) {
+      const url = source[field];
+      // Reads an address as isCorsHost does: a path on the site itself is always readable.
+      if (!url || /^\.{0,2}\/(?!\/)/.test(url)) continue;
+      const full = url.replace(/^\/\//, "https://");
+      if (!URL.canParse(full)) {
+        errors.push(
+          `${where}: source.${field}: "${url}" is not a full address (https://…) or a path that starts with "/" or "./"`,
+        );
+        continue;
+      }
+      const { host } = new URL(full);
       if (app.hosts?.[host]?.cors !== true) errors.push(`${where}: host "${host}" is not marked cors: true`);
     }
   };
@@ -190,6 +244,21 @@ export function serviceChecks(app, docs) {
         if (fb.start && fb.end && fb.start > fb.end)
           errors.push(`${f} ${l.id} fallbacks[${i}]: start is after end`);
       });
+    }
+  return errors;
+}
+
+/** Every reader that a layer names in `popup.live.parser` is one of `readers`, which the portal's features bring. */
+export function readerChecks(app, docs, readers) {
+  const errors = [];
+  for (const f of app.layerFiles ?? [])
+    for (const l of docs.get(f)?.layers ?? []) {
+      const name = l.popup?.live?.parser;
+      if (name && !readers.includes(name))
+        errors.push(
+          `${f} ${l.id}: popup.live.parser: no reader "${name}" (known: ${readers.join(", ") || "none"}). ` +
+            "Add --reader for one that a feature brings",
+        );
     }
   return errors;
 }
@@ -255,7 +324,18 @@ export function toolkitChecks(app, toolkit, layerSources) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { errors, files } = await validate();
+  const { values } = parseArgs({
+    options: {
+      config: { type: "string" },
+      source: { type: "string", multiple: true },
+      reader: { type: "string", multiple: true },
+    },
+  });
+  const { errors, files } = await validate({
+    ...(values.config ? { configDir: path.resolve(values.config) } : {}),
+    sources: values.source ?? [],
+    readers: values.reader ?? [],
+  });
   if (errors.length) {
     console.error(`Config invalid (${errors.length} problem${errors.length === 1 ? "" : "s"}):`);
     for (const e of errors.slice(0, 200)) console.error(`  - ${e}`);

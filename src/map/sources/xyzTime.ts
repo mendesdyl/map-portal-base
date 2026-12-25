@@ -10,13 +10,13 @@ import XYZ from "ol/source/XYZ";
 import TileGrid from "ol/tilegrid/TileGrid";
 import type Tile from "ol/Tile";
 import { isCorsHost } from "../../core/config";
-import type { LayerConfig, XyzTimeSource } from "../../core/types";
+import type { XyzTimeSource } from "../../core/types";
 import { gridResolutions } from "../../time/template";
-import { registerLayerFactory } from "../registry";
+import type { LayerFactory } from "../registry";
 import { focusTiles, wasCancelled } from "../tileFocus";
 import { slotFor, tileUrl, type Slot } from "./xyzTimeParams";
 
-registerLayerFactory("xyz-time", (cfg: LayerConfig, inst, state, ctx) => {
+export const xyzTimeLayer: LayerFactory = (cfg, inst, state, ctx) => {
   const src = cfg.source as XyzTimeSource;
   const title = cfg.shortTitle ?? cfg.title;
   const grid = src.grid;
@@ -89,4 +89,4 @@ registerLayerFactory("xyz-time", (cfg: LayerConfig, inst, state, ctx) => {
       source.dispose();
     },
   };
-});
+};

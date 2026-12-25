@@ -6,8 +6,9 @@ import TileState from "ol/TileState";
 import { describe, expect, it, vi } from "vitest";
 import app from "../../public/config/app.json";
 import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../core/types";
-import { getLayerFactory, type LayerContext } from "./registry";
-import "./sources/index";
+import type { LayerContext } from "./registry";
+import { arcgisImageLayer } from "./sources/arcgisImage";
+import { xyzTimeLayer } from "./sources/xyzTime";
 
 vi.mock("./tileFocus", () => ({ focusTiles: () => () => {}, wasCancelled: () => true }));
 
@@ -30,19 +31,17 @@ const arcgis = {
   source: { type: "arcgis-image", url: "https://i.test/ImageServer/exportImage", params: {} },
 } as unknown as LayerConfig;
 
-describe.each([xyz, arcgis])("cancelled tiles ($source.type)", (cfg) => {
+describe.each([
+  { cfg: xyz, factory: xyzTimeLayer },
+  { cfg: arcgis, factory: arcgisImageLayer },
+])("cancelled tiles ($cfg.source.type)", ({ cfg, factory }) => {
   it("are asked for, never reported as failed, and leave nothing pending", () => {
     const health = vi.fn();
     const clearStatus = vi.fn();
     const status = vi.fn();
     const ctx = { app: app as unknown as AppConfig, status, clearStatus, health } as unknown as LayerContext;
     const inst: LayerInstance = { uid: "u", id: cfg.id, opacity: 1, visible: true };
-    const h = getLayerFactory(cfg.source.type)!(
-      cfg,
-      inst,
-      { date: "2026-12-01", time: null } as AppState,
-      ctx,
-    );
+    const h = factory(cfg, inst, { date: "2026-12-01", time: null } as AppState, ctx);
     const source = (h.layer as unknown as { getSource(): TileSource }).getSource();
     const tiles = [{}, {}, {}, {}] as Tile[];
     for (const tile of tiles) source.dispatchEvent({ type: "tileloadstart", tile } as never);
@@ -65,12 +64,7 @@ describe("a keyed image layer without its key", () => {
       withKey: () => undefined,
     } as unknown as LayerContext;
     const inst: LayerInstance = { uid: "u", id: "i", opacity: 1, visible: true };
-    const h = getLayerFactory("arcgis-image")!(
-      arcgis,
-      inst,
-      { date: "2026-12-01", time: null } as AppState,
-      ctx,
-    );
+    const h = arcgisImageLayer(arcgis, inst, { date: "2026-12-01", time: null } as AppState, ctx);
     const source = (h.layer as unknown as { getSource(): TileArcGISRest }).getSource();
     const img = { src: "" };
     const tile = { getImage: () => img, setState: vi.fn() } as unknown as Tile;

@@ -1,4 +1,4 @@
-// Loads and indexes the JSON config under public/config. Structural validation happens at build
+// Loads and indexes a portal's JSON config (the demo's is public/config). Structural validation happens at build
 // time (scripts/validate-config.mjs); here we only check what the code relies on at runtime.
 import type {
   AppConfig,
@@ -16,8 +16,8 @@ import type { NoticesConfig } from "./notices";
 
 export type Fetcher = (url: string) => Promise<unknown>;
 
-export const fetchJson: Fetcher = async (url) => {
-  const res = await fetch(url);
+export const fetchJson = async (url: string, signal?: AbortSignal): Promise<unknown> => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) throw new Error(`Failed to load ${url}: HTTP ${res.status}`);
   return res.json();
 };
@@ -27,17 +27,17 @@ interface LayerFile {
 }
 
 /**
- * baseUrl is where config/ lives, e.g. import.meta.env.BASE_URL.
+ * folderUrl is the folder with app.json, e.g. "/config/".
  * Every file is fetched concurrently: app.json, the tree and the palettes first, and the moment
  * app.json arrives (it names the rest) all layer files and optional files at once. `onApp` is
  * called with app.json as soon as it is in, so the caller can start other fetches that need it.
  */
 export async function loadConfig(
-  baseUrl: string,
-  get: Fetcher = fetchJson,
+  folderUrl: string,
+  get: Fetcher = (url) => fetchJson(url),
   onApp?: (app: AppConfig) => void,
 ): Promise<Config> {
-  const root = `${baseUrl.replace(/\/?$/, "/")}config/`;
+  const root = folderUrl.replace(/\/?$/, "/");
   const opt = <T>(file: string | undefined): Promise<T | undefined> =>
     file ? (get(root + file) as Promise<T>) : Promise.resolve(undefined);
   const appP = get(`${root}app.json`) as Promise<AppConfig>;
@@ -127,10 +127,14 @@ export function legacyIndex(config: Config): Map<string, string> {
   return m;
 }
 
-/** True when images from this URL's host may be requested with crossOrigin="anonymous". */
+/**
+ * Whether the browser lets us read what is at this address: its pixels (crossOrigin="anonymous") or its data.
+ * True for a host that app.json marks `cors: true`, and for a path on the site itself ("/tiles/…", "./…").
+ */
 export function isCorsHost(app: AppConfig, url: string): boolean {
+  if (/^\.{0,2}\/(?!\/)/.test(url)) return true;
   try {
-    return app.hosts[new URL(url).host]?.cors === true;
+    return app.hosts[new URL(url.replace(/^\/\//, "https://")).host]?.cors === true;
   } catch {
     return false;
   }

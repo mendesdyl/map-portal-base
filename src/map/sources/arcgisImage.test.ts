@@ -5,9 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import app from "../../../public/config/app.json";
 import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
 import { millis } from "../../time/calendar";
-import { getLayerFactory, type LayerContext } from "../registry";
-import { serviceRoot } from "./arcgisImage";
-import "./index";
+import type { LayerContext } from "../registry";
+import { arcgisImageLayer, serviceRoot } from "./arcgisImage";
 
 const image = {
   id: "daily",
@@ -35,7 +34,7 @@ describe("arcgis-image factory", () => {
 
   it("requests the selected date as epoch milliseconds and follows date changes", () => {
     const c = ctx();
-    const h = getLayerFactory("arcgis-image")!(image, mk(image.id), st("2026-12-10"), c);
+    const h = arcgisImageLayer(image, mk(image.id), st("2026-12-10"), c);
     const source = (h.layer as TileLayer<TileArcGISRest>).getSource()!;
     expect(source.getParams()["time"]).toBe(millis("2026-12-10"));
     expect(source.getParams()["f"]).toBe("image");
@@ -44,7 +43,7 @@ describe("arcgis-image factory", () => {
   });
 
   it("continues across the date line", () => {
-    const h = getLayerFactory("arcgis-image")!(image, mk(image.id), st("2026-12-10"), ctx());
+    const h = arcgisImageLayer(image, mk(image.id), st("2026-12-10"), ctx());
     const source = (h.layer as TileLayer<TileArcGISRest>).getSource()!;
     expect(source.getWrapX()).toBe(true);
     // The column left of the map's edge is the last one of the world.

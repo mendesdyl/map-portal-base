@@ -21,25 +21,29 @@ export class MpStatus extends MpElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.off = this.ctx.status.subscribe((l) => {
-      // "No data for this date" messages are shown by mp-nodata-notice, above the date bar.
-      this.entries = l.filter((e) => !e.noData);
-      // Info messages fade on their own; errors stay until dismissed.
-      for (const e of l) {
-        if (e.level === "info" && !e.action && !this.timers.has(e.id)) {
-          this.timers.set(
-            e.id,
-            window.setTimeout(() => this.ctx.status.clear(e.id), 3000),
-          );
-        }
+    this.off = this.ctx.status.subscribe((l) => this.show(l));
+    this.show(this.ctx.status.list()); // what was said before this element was there
+  }
+
+  private show(l: StatusEntry[]): void {
+    // "No data for this date" messages are shown by mp-nodata-notice, above the date bar.
+    this.entries = l.filter((e) => !e.noData);
+    // Info messages fade on their own; errors stay until dismissed.
+    for (const e of l) {
+      if (e.level === "info" && !e.action && !this.timers.has(e.id)) {
+        this.timers.set(
+          e.id,
+          window.setTimeout(() => this.ctx.status.clear(e.id), 3000),
+        );
       }
-    });
+    }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.off?.();
     this.timers.forEach((t) => clearTimeout(t));
+    this.timers.clear();
   }
 
   override render() {

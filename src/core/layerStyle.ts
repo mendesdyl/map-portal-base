@@ -1,7 +1,6 @@
 // How a layer with values is painted: its palette, colour range, scale and crop, from the instance's overrides
 // and the layer's config. Pure.
 import { clampCrop, type Crop } from "./crop";
-import { isRepainted } from "./sourceChain";
 import type { LayerConfig, LayerInstance, ScaleType } from "./types";
 
 export interface EffectiveStyle {
@@ -21,18 +20,10 @@ export function effectiveStyle(cfg: LayerConfig, inst: LayerInstance): Effective
 }
 
 /**
- * True when the layer can leave out or extend values outside its range, which cropping needs too: we paint its
- * pixels ourselves. The UI hides those controls when this is false.
- */
-export function supportsOutsideRange(cfg: LayerConfig): boolean {
-  return isRepainted(cfg.source);
-}
-
-/**
  * The crop window in force for an instance, or null: only a window that lies inside the colour range and is
- * narrower than it.
+ * narrower than it. Values can be left out only where we paint the pixels ourselves (`SourceTraits.repainted`).
  */
-export function activeCrop(cfg: LayerConfig, inst: LayerInstance): Crop | null {
-  if (!inst.crop || !supportsOutsideRange(cfg)) return null;
+export function activeCrop(cfg: LayerConfig, inst: LayerInstance, repainted: boolean): Crop | null {
+  if (!inst.crop || !repainted) return null;
   return clampCrop(inst.crop, effectiveStyle(cfg, inst).range);
 }

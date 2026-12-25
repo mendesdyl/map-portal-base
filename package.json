@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "validate:config": "node scripts/validate-config.mjs",
+    "validate:config": "node scripts/validate-config.mjs --reader usgs-iv --reader coops-latest",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test"
   },

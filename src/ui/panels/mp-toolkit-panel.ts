@@ -1,14 +1,12 @@
 // Toolkit: modules from public/config/toolkit.json.
 //   services / info: layers to add to the map, text and links
 //   links: directory links
-// The chosen module is remembered while the page is open (the drawer removes a closed panel from the DOM).
+// The chosen module is remembered while the portal is open: the shell keeps a closed panel's element.
 import { css, html, nothing, type TemplateResult } from "lit";
 import { MpElement } from "../base";
 import type { AppState, LayerConfig, ToolkitLayerRef, ToolkitModule } from "../../core/types";
 import { toggleLayer } from "../../core/actions";
 import { icon } from "../icons";
-
-let lastModule: string | null = null;
 
 const ext = (href: string, text: string) =>
   html`<a href=${href} target="_blank" rel="noopener"
@@ -24,7 +22,7 @@ export class MpToolkitPanel extends MpElement {
 
   constructor() {
     super();
-    this.module = lastModule;
+    this.module = null;
   }
 
   protected override watches(n: AppState, p: AppState): boolean {
@@ -111,7 +109,7 @@ export class MpToolkitPanel extends MpElement {
         <select
           id="tk-module"
           @change=${(e: Event) => {
-            this.module = lastModule = (e.target as HTMLSelectElement).value;
+            this.module = (e.target as HTMLSelectElement).value;
           }}
         >
           ${this.modules.map((x) => html`<option value=${x.id} ?selected=${x.id === m.id}>${x.title}</option>`)}

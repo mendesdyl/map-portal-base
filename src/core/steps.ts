@@ -23,7 +23,7 @@ export function stepMinutes(s: Step): number {
   return s.months * 30 * 1440 + s.days * 1440 + s.minutes;
 }
 
-export const DAY: Step = { months: 0, days: 1, minutes: 0 };
+export const DAY: Readonly<Step> = { months: 0, days: 1, minutes: 0 };
 
 export function isSubDaily(s: Step): boolean {
   return s.months === 0 && s.days === 0 && s.minutes > 0;

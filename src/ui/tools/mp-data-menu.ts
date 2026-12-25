@@ -6,7 +6,7 @@ import { MpElement } from "../base";
 import type { LayerConfig, LayerInstance } from "../../core/types";
 import { icon } from "../icons";
 import "./mp-extent-setting";
-import { addToCart, downloadSettings, linksFor, requestFor, triggerDownload } from "./dataAccessState";
+import { addToCart, linksFor, requestFor, triggerDownload } from "./dataAccessState";
 
 export class MpDataMenu extends MpElement {
   static override properties = {
@@ -29,13 +29,15 @@ export class MpDataMenu extends MpElement {
     this.hiddenWhileDrawing = false;
   }
 
-  private offSettings: (() => void) | null = null;
   private resized = new ResizeObserver(() => this.place());
+
+  // The URLs follow the extent setting, which the embedded setting component edits.
+  protected override follow() {
+    return [this.ctx.downloads.subscribe(() => this.requestUpdate())];
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // The URLs follow the extent setting, which the embedded setting component edits.
-    this.offSettings = downloadSettings.subscribe(() => this.requestUpdate());
     document.addEventListener("keydown", this.onKey, true);
     document.addEventListener("pointerdown", this.onPointer, true);
     this.addEventListener("mp-draw-start", () => (this.hiddenWhileDrawing = true));
@@ -48,7 +50,6 @@ export class MpDataMenu extends MpElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.resized.disconnect();
-    this.offSettings?.();
     document.removeEventListener("keydown", this.onKey, true);
     document.removeEventListener("pointerdown", this.onPointer, true);
   }
@@ -65,7 +66,7 @@ export class MpDataMenu extends MpElement {
   }
 
   private onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Escape" || this.hiddenWhileDrawing) return;
+    if (e.key !== "Escape" || this.hiddenWhileDrawing || !this.ctx.scope.hears(e)) return;
     // The extent drawer owns Esc while drawing; otherwise Esc closes just this menu, not the drawer.
     e.stopPropagation();
     e.preventDefault();
@@ -96,9 +97,10 @@ export class MpDataMenu extends MpElement {
     const r = this.trigger.getBoundingClientRect();
     const w = box.offsetWidth;
     const h = box.offsetHeight;
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
-    const below = r.bottom + 4;
-    const top = below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : below;
+    const f = this.ctx.scope.frame();
+    const left = Math.max(8, Math.min(r.left - f.left, f.width - w - 8));
+    const below = r.bottom - f.top + 4;
+    const top = below + h > f.height - 8 ? Math.max(8, r.top - f.top - h - 4) : below;
     this.style.setProperty("--x", `${left}px`);
     this.style.setProperty("--y", `${top}px`);
   }
@@ -169,7 +171,7 @@ export class MpDataMenu extends MpElement {
                         class="btn"
                         data-act="cart"
                         aria-label=${`Add to cart: ${l.label}`}
-                        @click=${() => (this.notice = addToCart(cfg, l))}
+                        @click=${() => (this.notice = addToCart(this.ctx, cfg, l))}
                       >
                         ${icon("cart")} Add to cart
                       </button>

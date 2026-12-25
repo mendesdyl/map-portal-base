@@ -189,7 +189,7 @@ export function formatTick(v: number, step: number): string {
   return t.includes(".") ? t.replace(/\.?0+$/, "") : t;
 }
 
-const SUPERSCRIPT: Record<string, string> = {
+const SUPERSCRIPT: Readonly<Record<string, string>> = {
   "-": "⁻",
   "0": "⁰",
   "1": "¹",
@@ -203,7 +203,7 @@ const SUPERSCRIPT: Record<string, string> = {
   "9": "⁹",
 };
 
-const UNIT_ALIASES: Record<string, string> = {
+const UNIT_ALIASES: Readonly<Record<string, string>> = {
   kelvin: "K",
   k: "K",
   "degrees celsius": "°C",

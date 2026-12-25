@@ -1,11 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   crossChecks,
+  readerChecks,
   serviceChecks,
   toolkitChecks,
   uniqueIdChecks,
   unitsChecks,
   userDataChecks,
+  validate,
+  withSource,
 } from "./validate-config.mjs";
 
 const base = () =>
@@ -169,8 +175,97 @@ describe("serviceChecks", () => {
     expect(errors).toMatch(/"plain.example" is not marked cors/);
     expect(errors).toMatch(/start is after end/);
   });
+  it("takes a path on the site itself for readable, whoever draws it", () => {
+    const own = { type: "own", url: "/tiles/{z}/{x}/{y}.png", colormap: "https://plain.example/c.xml" };
+    expect(serviceChecks(app, docs({ source: own }), new Set(["own"]))).toEqual([
+      'a.json x: host "plain.example" is not marked cors: true',
+    ]);
+  });
+  it("names the layer and the field of an address that is none, and goes on with the rest", () => {
+    const errors = serviceChecks(
+      app,
+      docs({
+        source: { type: "gibs-wmts", url: "tiles/{z}/{x}/{y}.png", colormap: "https://plain.example/c.xml" },
+        fallbacks: [
+          { service: "gone", source: { ...gibs("cors.example"), colormap: "https://" } },
+          { service: "s", source: { ...gibs("cors.example"), colormap: "//cors.example/c.xml" } },
+        ],
+      }),
+    );
+    expect(errors).toEqual([
+      'a.json x: source.url: "tiles/{z}/{x}/{y}.png" is not a full address (https://…) or a path that starts with "/" or "./"',
+      'a.json x: host "plain.example" is not marked cors: true',
+      'a.json x fallbacks[0]: unknown service "gone"',
+      'a.json x fallbacks[0]: source.colormap: "https://" is not a full address (https://…) or a path that starts with "/" or "./"',
+    ]);
+  });
   it("catches a query key without a parameter name and a bad key pattern", () => {
     const errors = serviceChecks(app, docs({}, [{ id: "s", key: { in: "query", pattern: "(" } }]));
     expect(errors).toHaveLength(2);
+  });
+});
+
+describe("readerChecks", () => {
+  const app = { layerFiles: ["a.json"] };
+  const docs = (parser) =>
+    new Map([
+      ["a.json", { layers: [{ id: "x", popup: { live: { url: "https://a.b/", parser } } }, { id: "y" }] }],
+    ]);
+  it("wants a reader that a feature brings", () => {
+    expect(readerChecks(app, docs("own"), ["own"])).toEqual([]);
+    expect(readerChecks(app, docs("onw"), ["own", "other"])).toEqual([
+      'a.json x: popup.live.parser: no reader "onw" (known: own, other). Add --reader for one that a feature brings',
+    ]);
+    expect(readerChecks(app, docs("own"), []).join()).toContain("known: none");
+  });
+  it("is part of the whole check", () => {
+    const all = base();
+    all.get("layers/a.json").layers[0].popup = { live: { url: "https://a.b/", parser: "own" } };
+    expect(crossChecks(all).join()).toContain('no reader "own"');
+    expect(crossChecks(all, undefined, ["own"])).toEqual([]);
+  });
+});
+
+describe("a source type that a feature brings", () => {
+  const PINS = "src/fixtures/pins.source.schema.json";
+  let configDir;
+  beforeEach(async () => {
+    configDir = await mkdtemp(path.join(tmpdir(), "config-"));
+    await cp("public/config", configDir, { recursive: true });
+  });
+  afterEach(() => rm(configDir, { recursive: true }));
+
+  /** The demo's config with one more layer. */
+  async function addLayer(source) {
+    const file = path.join(configDir, "layers/reference.json");
+    const doc = JSON.parse(await readFile(file, "utf8"));
+    const { id: _id, legacyId: _legacy, popup: _popup, source: _source, ...rest } = doc.layers[0];
+    doc.layers.push({ ...rest, id: "pinned", source });
+    await writeFile(file, JSON.stringify(doc));
+  }
+
+  it("is refused without its schema, and checked with it", async () => {
+    await addLayer({ type: "pins", pins: [{ at: [1, 2], value: 3 }] });
+    expect((await validate({ configDir })).errors.join()).toContain("allowed values");
+    expect((await validate({ configDir, sources: [PINS] })).errors).toEqual([]);
+  });
+  it("reports a mistake in its own options", async () => {
+    await addLayer({ type: "pins", pins: [{ at: [1], value: "3" }] });
+    const errors = (await validate({ configDir, sources: [PINS] })).errors.join("\n");
+    expect(errors).toContain("source/pins/0/at: must NOT have fewer than 2 items");
+    expect(errors).toContain("source/pins/0/value: must be number");
+  });
+
+  const layers = () => ({ $defs: { source: { properties: { type: { enum: ["kml"] } }, allOf: [] } } });
+  it("needs a name of its own", () => {
+    const schema = (type) => ({ properties: { type: { const: type } } });
+    expect(() => withSource(layers(), "a.json", {})).toThrow("a.json: properties.type.const");
+    expect(() => withSource(layers(), "a.json", schema("kml"))).toThrow('"kml" already has a schema');
+    const before = layers();
+    expect(withSource(before, "a.json", schema("own")).$defs.source.properties.type.enum).toEqual([
+      "kml",
+      "own",
+    ]);
+    expect(before).toEqual(layers());
   });
 });

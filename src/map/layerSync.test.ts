@@ -5,7 +5,7 @@ import { createStore } from "../core/store";
 import type { AppState, Config, LayerConfig, LayerInstance } from "../core/types";
 import { createActiveSources } from "../services/activeSources";
 import { syncLayers } from "./layerSync";
-import { registerLayerFactory, type LayerContext } from "./registry";
+import type { LayerContext, LayerFactory } from "./registry";
 
 interface Built {
   type: string;
@@ -16,12 +16,16 @@ interface Built {
 }
 let built: Built[] = [];
 
-for (const type of ["arcgis-image", "xyz-time"] as const)
-  registerLayerFactory(type, (_cfg, _inst, _state, ctx) => {
-    const b = { type, ctx, layer: new VectorLayer(), update: vi.fn(), dispose: vi.fn() };
-    built.push(b);
-    return { layer: b.layer, update: b.update, dispose: b.dispose };
-  });
+const factories = new Map<string, LayerFactory>(
+  ["arcgis-image", "xyz-time"].map((type) => [
+    type,
+    (_cfg, _inst, _state, ctx) => {
+      const b = { type, ctx, layer: new VectorLayer(), update: vi.fn(), dispose: vi.fn() };
+      built.push(b);
+      return { layer: b.layer, update: b.update, dispose: b.dispose };
+    },
+  ]),
+);
 
 const layer = {
   id: "a",
@@ -35,7 +39,10 @@ const inst: LayerInstance = { uid: "u", id: "a", opacity: 0.5, visible: true };
 
 function setup() {
   const config = {
-    layers: new Map([["a", layer]]),
+    layers: new Map([
+      ["a", layer],
+      ["odd", { id: "odd", title: "Odd", source: { type: "unheard-of" } } as unknown as LayerConfig],
+    ]),
     services: new Map([
       ["one", { id: "one", shortName: "One" }],
       ["two", { id: "two", shortName: "Two" }],
@@ -47,7 +54,8 @@ function setup() {
   const active = createActiveSources();
   const status = vi.fn();
   const clearStatus = vi.fn();
-  syncLayers(group, store, config, {
+  const stop = syncLayers(group, store, config, {
+    factory: (type: string) => factories.get(type),
     app: { hosts: {}, fallback: { failures: 3, timeoutMs: 1000 } },
     status,
     clearStatus,
@@ -61,7 +69,7 @@ function setup() {
     for (let i = 0; i < 3; i++) b.ctx.health!("u", "fail");
   };
   const messages = () => status.mock.calls.map((c) => c[0]);
-  return { store, group, active, status, clearStatus, patch, fail, messages };
+  return { store, group, active, status, clearStatus, patch, fail, messages, stop };
 }
 
 describe("syncLayers with fallbacks", () => {
@@ -142,5 +150,25 @@ describe("syncLayers with fallbacks", () => {
     t.patch({ visible: true }, true);
     vi.advanceTimersByTime(1000);
     expect(built).toHaveLength(2);
+  });
+
+  it("says which type nobody draws, and draws the other layers", () => {
+    const t = setup();
+    t.patch({ layers: [{ ...inst, uid: "odd", id: "odd" }, inst] });
+    expect(t.group.getLayers().getLength()).toBe(1);
+    expect(t.messages()).toEqual([
+      { level: "error", text: expect.stringContaining('no renderer for "unheard-of"'), uid: "odd" },
+    ]);
+  });
+
+  it("stops for good: disposes what it drew, and hears neither the store nor the clock", () => {
+    const t = setup();
+    t.stop();
+    expect(built[0]!.dispose).toHaveBeenCalledOnce();
+    expect(t.group.getLayers().getLength()).toBe(0);
+    t.patch({ date: "2026-01-02" });
+    vi.advanceTimersByTime(5000);
+    expect(built).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

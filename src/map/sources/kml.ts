@@ -4,12 +4,15 @@
 // unavailable. Never sets crossOrigin on anything: this family fetches text, it doesn't draw images.
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
+import { failed } from "../../core/answer";
 import { isCorsHost } from "../../core/config";
 import { todayUtc } from "../../core/dates";
 import type { AppState, KmlSource, LayerConfig, LayerInstance } from "../../core/types";
-import { registerAvailability } from "../../services/availability";
+import type { AvailabilityProvider } from "../../services/availability";
+import { whyNoAnswer } from "../../services/request";
 import { isDated, overlayUrls } from "../../time/datedUrl";
-import { registerLayerFactory } from "../registry";
+import { createLayerData } from "../layerData";
+import type { LayerFactory } from "../registry";
 import { applySymbol, fetchBytes, HttpError, layerLabel, symbolStyle } from "./vectorShared";
 
 type KmlCfg = LayerConfig & { source: KmlSource };
@@ -21,9 +24,12 @@ export function kmlUnavailable(cfg: KmlCfg, app: Parameters<typeof isCorsHost>[0
   return "The data host does not allow browsers to read it, and no snapshot is configured.";
 }
 
-registerAvailability("kml", (cfg, env) => kmlUnavailable(cfg as KmlCfg, env.app));
+export const kmlAvailability: Readonly<AvailabilityProvider> = {
+  type: "kml",
+  check: (cfg, env) => kmlUnavailable(cfg as KmlCfg, env.app),
+};
 
-registerLayerFactory("kml", (cfg, inst, state, ctx) => {
+export const kmlLayer: LayerFactory = (cfg, inst, state, ctx) => {
   const c = cfg as KmlCfg;
   const src = c.source;
   const title = layerLabel(c);
@@ -40,9 +46,15 @@ registerLayerFactory("kml", (cfg, inst, state, ctx) => {
   const blocked = kmlUnavailable(c, ctx.app);
   if (blocked) {
     ctx.status({ level: "error", text: `${title}: unavailable. ${blocked}`, uid: inst.uid });
-    return { layer, update() {}, dispose: () => ctx.clearStatus?.(inst.uid) };
+    return {
+      layer,
+      update() {},
+      dataAt: () => failed(blocked),
+      dispose: () => ctx.clearStatus?.(inst.uid),
+    };
   }
 
+  const data = createLayerData();
   const load = (i: LayerInstance, st: AppState) => {
     const date = i.date ?? st.date;
     const urls = src.snapshot
@@ -54,6 +66,7 @@ registerLayerFactory("kml", (cfg, inst, state, ctx) => {
     abort?.abort();
     const ctl = (abort = new AbortController());
     source.clear();
+    const all = data.load();
     ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
     void (async () => {
       let lastError: unknown;
@@ -63,8 +76,11 @@ registerLayerFactory("kml", (cfg, inst, state, ctx) => {
           const { kmlText, parseKml } = await import("./vectorParse");
           const features = parseKml(kmlText(bytes));
           if (ctl.signal.aborted) return;
-          applySymbol(features, src.symbol);
-          source.addFeatures(features);
+          if (features) {
+            applySymbol(features, src.symbol);
+            source.addFeatures(features);
+            all.done();
+          } else all.unknown();
           ctx.clearStatus?.(inst.uid);
           return;
         } catch (e) {
@@ -74,6 +90,8 @@ registerLayerFactory("kml", (cfg, inst, state, ctx) => {
       }
       const missing = lastError instanceof HttpError && lastError.status === 404;
       const what = isDated(src.url) ? ` for ${date}` : "";
+      const why = lastError instanceof HttpError ? `HTTP ${lastError.status}` : lastError;
+      all.failed(missing ? `no file${what}` : whyNoAnswer(why));
       ctx.status({
         level: "error",
         text: missing
@@ -89,10 +107,12 @@ registerLayerFactory("kml", (cfg, inst, state, ctx) => {
   return {
     layer,
     update: load,
+    dataAt: data.dataAt,
     dispose() {
       abort?.abort();
+      data.dispose();
       ctx.clearStatus?.(inst.uid);
       source.dispose();
     },
   };
-});
+};

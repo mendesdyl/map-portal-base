@@ -1,24 +1,26 @@
 // App shell: floating icon groups, floating drawer with a pointer to its button, date bar, legend,
 // cursor readout, source line and status.
-// The map itself lives outside this element (#map), so OpenLayers' CSS works in the light DOM.
+// The map itself lives beside this element, so OpenLayers' CSS works in the light DOM.
 import { html, css, nothing } from "lit";
 import { MpElement } from "./base";
 import { countIcon, icon } from "./icons";
 import { railCue, railNudge, railPage, type RailCue } from "./railScroll";
-import { listPanels, type PanelDef } from "./panels";
+import type { Shell } from "./context";
+import { shownPanels, type PanelDef, type PanelElement } from "./panels";
 import { resolveUi } from "../core/ui";
 import type { AppState } from "../core/types";
 import { COVERS_KEY, type Rect } from "../map/insets";
 import "./mp-datebar";
 import "./mp-legend";
 import "./mp-readout";
+import "./mp-map-tools";
 import "./mp-attribution";
 import "./tools/mp-point-popup";
 import "./tools/mp-userdata-popup";
 import "./mp-status";
 import "./mp-nodata-notice";
 
-export class MpApp extends MpElement {
+export class MpApp extends MpElement implements Shell {
   static override properties = {
     ...MpElement.properties,
     open: { state: true },
@@ -32,8 +34,10 @@ export class MpApp extends MpElement {
   /** Phone rail: which ends have buttons scrolled out of view (shows the chevrons). */
   declare cue: RailCue;
   declare fullMap: boolean;
-  private panelEls = new Map<string, HTMLElement & { ctx?: unknown }>();
+  private panelEls = new Map<string, PanelElement>();
   private initialised = false;
+  /** Somebody opened or closed a panel, or hid them all: the default panel must not come after that. */
+  private chosen = false;
   /** Panel that was open when Full map was entered; restored by Show panels. */
   private restoreOpen: string | null = null;
 
@@ -46,14 +50,34 @@ export class MpApp extends MpElement {
   }
 
   /** Last rendered panel counts, so a state change only re-renders the shell when a count moved. */
-  private counts = new Map<string, number>();
+  private counts = new Map<string, number | null>();
   private offCounts: (() => void)[] = [];
 
   // The shell re-renders on its own state, and when a panel's count changes; children subscribe themselves.
   protected override watches(next: AppState): boolean {
-    return listPanels(this.ctx.config.app.modules).some(
-      (p) => p.count && p.count.get(next) !== this.counts.get(p.id),
-    );
+    return this.panels().some((p) => p.count && this.countOf(p, next) !== this.counts.get(p.id));
+  }
+
+  /** Panels that broke, by id: the console says so once for each. */
+  private broken = new Set<string>();
+
+  private report(p: PanelDef, e: unknown): void {
+    if (!this.broken.has(p.id)) this.ctx.report(`Panel "${p.id}"`, e);
+    this.broken.add(p.id);
+  }
+
+  /** The number on a panel's button; null for none, or when the panel cannot say. */
+  private countOf(p: PanelDef, state: AppState): number | null {
+    try {
+      return p.count ? p.count.get(state, this.ctx) : null;
+    } catch (e) {
+      this.report(p, e);
+      return null;
+    }
+  }
+
+  private panels(): PanelDef[] {
+    return shownPanels(this.ctx.registry.panels(), this.ctx.config.app.modules);
   }
 
   private ro: ResizeObserver | null = null;
@@ -63,7 +87,6 @@ export class MpApp extends MpElement {
     super.connectedCallback();
     window.addEventListener("resize", this.placeCaret);
     window.addEventListener("keydown", this.onKey);
-    this.addEventListener("mp-open-panel", this.onOpenPanel as EventListener);
   }
 
   override disconnectedCallback(): void {
@@ -77,25 +100,43 @@ export class MpApp extends MpElement {
     this.initialised = false;
     window.removeEventListener("resize", this.placeCaret);
     window.removeEventListener("keydown", this.onKey);
-    this.removeEventListener("mp-open-panel", this.onOpenPanel as EventListener);
   }
 
-  // Open app.json ui.defaultPanel once the context arrives. Focus is left where it is.
+  // Open app.json ui.defaultPanel once the context arrives.
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     super.willUpdate(changed);
     if (this.initialised || !this.ctx) return;
     this.initialised = true;
+    this.chosen = false;
     // Tell the map layer what floats over it, so zoom-to-fit keeps targets in the clear area.
     this.ctx.map.map.set(COVERS_KEY, this.coveredRects);
     // Counts that live outside AppState (e.g. the cart) tell the shell when to re-render.
-    for (const p of listPanels(this.ctx.config.app.modules)) {
-      const off = p.count?.subscribe?.(() => this.requestUpdate());
-      if (off) this.offCounts.push(off);
+    for (const p of this.panels()) {
+      try {
+        const off = p.count?.subscribe?.(() => this.requestUpdate(), this.ctx);
+        if (off) this.offCounts.push(off);
+      } catch (e) {
+        this.report(p, e);
+      }
     }
     const id = resolveUi(this.ctx.config.app).defaultPanel;
     // On phones the drawer covers the whole map, so it stays closed until asked for.
     const phone = window.matchMedia?.("(max-width: 640px)").matches ?? false;
-    if (id && !phone && listPanels(this.ctx.config.app.modules).some((p) => p.id === id)) this.open = id;
+    const panel = id && !phone ? this.panelDef(id) : undefined;
+    if (panel) void this.openDefault(panel);
+  }
+
+  /** Nobody asked for this one, so the focus is left where it is, and it gives way to what the user does. */
+  private async openDefault(def: PanelDef): Promise<void> {
+    const p = def.opens ? this.panelDef(def.opens.panel) : def;
+    if (!p) return;
+    // With its code there it is part of the first picture.
+    if (p.load || !customElements.get(p.tag)) await this.load(p);
+    if (!this.isConnected || this.chosen) return;
+    this.open = p.id;
+    this.via = def.opens ? def.id : null;
+    await this.updateComplete;
+    await this.drawn(p);
   }
 
   /** Rects (viewport px) of the UI over the map right now; hidden or empty elements measure zero and drop out. */
@@ -108,7 +149,9 @@ export class MpApp extends MpElement {
       root.querySelector("mp-legend"),
       root.querySelector("mp-readout"),
       root.querySelector("mp-attribution"),
-      ...Array.from(document.querySelectorAll("mp-float-window"), (w) => w.shadowRoot?.querySelector(".win")),
+      ...Array.from(this.ctx.scope.root.querySelectorAll("mp-float-window"), (w) =>
+        w.shadowRoot?.querySelector(".win"),
+      ),
       ...Array.from(this.ctx.map.map.getTargetElement()?.querySelectorAll(".ol-control") ?? []),
     ];
     // On phones the drawer is full width and closes while drawing: fit to the visible map only.
@@ -134,31 +177,31 @@ export class MpApp extends MpElement {
 
   /**
    * Open a panel by id (or close with null). Focus moves into the drawer. A rail entry with `opens`
-   * (Active layers) opens another panel and asks it to reveal a section (`mp-reveal` window event).
+   * (Active layers) opens another panel and asks it to reveal a section.
    */
   async openPanel(id: string | null, toggle = true): Promise<void> {
+    this.chosen = true;
     const prevKey = this.railKey();
     const def = id ? this.panelDef(id) : undefined;
     const target = def?.opens?.panel ?? id;
     const closing = id === null || (toggle && prevKey === id);
     // A lazy panel's module must be defined before its element is created and focused.
     const loadDef = !closing && target ? this.panelDef(target) : undefined;
-    if (loadDef?.load) await loadDef.load().catch(() => undefined);
+    if (loadDef) await this.load(loadDef);
+    if (!this.isConnected) return; // the portal went while the code loaded
     this.open = closing ? null : target;
     this.via = closing || !def?.opens ? null : id;
     await this.updateComplete;
     if (this.open) {
-      const el = this.panelEls.get(this.open) as (HTMLElement & { focusFirst?: () => void }) | undefined;
+      const el = this.panelEls.get(this.open);
       let handled = false;
-      if (def?.opens && el) {
-        await (el as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
-        const detail = { panel: def.opens.panel, section: def.opens.section, handled: false };
-        window.dispatchEvent(new CustomEvent("mp-reveal", { detail }));
-        handled = detail.handled;
-      }
-      if (!handled && el?.focusFirst) {
-        await (el as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
-        el.focusFirst();
+      if (loadDef) await this.drawn(loadDef);
+      if (!this.isConnected) return;
+      try {
+        if (def?.opens) handled = el?.reveal?.(def.opens.section) ?? false;
+        if (!handled) el?.focusFirst?.();
+      } catch (e) {
+        if (loadDef) this.report(loadDef, e);
       }
       // A panel with nothing to focus yet (an empty cart) leaves focus on the rail: use the drawer title.
       if (
@@ -172,8 +215,15 @@ export class MpApp extends MpElement {
     }
   }
 
+  setAside(): () => void {
+    const key = this.railKey();
+    if (!key) return () => {};
+    void this.openPanel(null);
+    return () => void this.openPanel(key);
+  }
+
   private panelDef(id: string): PanelDef | undefined {
-    return listPanels(this.ctx.config.app.modules).find((p) => p.id === id);
+    return this.panels().find((p) => p.id === id);
   }
 
   /** Point the drawer's caret at the open panel's button (vertical centre of the button, in drawer space). */
@@ -241,10 +291,8 @@ export class MpApp extends MpElement {
     requestAnimationFrame(this.placeCaret);
   }
 
-  private onOpenPanel = (e: CustomEvent<{ id: string }>) => void this.openPanel(e.detail.id);
-
   private onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !this.ctx?.scope.hears(e)) return;
     const t = e.composedPath()[0] as HTMLElement | undefined;
     const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     if (e.key === "Escape" && this.open) {
@@ -253,26 +301,92 @@ export class MpApp extends MpElement {
       return;
     }
     if (typing) return;
-    const panel = listPanels(this.ctx.config.app.modules).find((p) => p.key === e.key);
+    const panel = this.panels().find((p) => p.key === e.key);
     if (panel) {
       e.preventDefault();
       void this.openPanel(panel.id, false); // a shortcut for the open panel just moves focus into it
+      return;
+    }
+    const tool = this.ctx.registry.mapTools().find((x) => x.key === e.key);
+    if (tool) {
+      e.preventDefault();
+      tool.run(this.ctx, null);
     }
   };
 
-  private panelEl(p: PanelDef): HTMLElement {
+  private panelEl(p: PanelDef): PanelElement {
     let el = this.panelEls.get(p.id);
     if (!el) {
       el = document.createElement(p.tag);
+      this.hearErrors(p, el);
       this.panelEls.set(p.id, el);
     }
     el.ctx = this.ctx;
     return el;
   }
 
+  /**
+   * A Lit element draws itself again whenever it likes, and an error in that ends up in the browser's console by
+   * itself, with whatever address it quotes. So this listens in where Lit starts to draw. Other elements only have
+   * `updateComplete`, see drawn().
+   */
+  private hearErrors(p: PanelDef, el: PanelElement & { scheduleUpdate?: () => unknown }): void {
+    const draw = el.scheduleUpdate;
+    if (typeof draw !== "function") return;
+    let broken = false;
+    const stop = (e: unknown) => {
+      broken = true;
+      this.cannotShow(p, e);
+    };
+    el.scheduleUpdate = () => {
+      if (broken) return;
+      try {
+        const done = draw.call(el);
+        return done instanceof Promise ? done.catch(stop) : done;
+      } catch (e) {
+        stop(e);
+      }
+    };
+  }
+
   /** Start fetching a lazy panel's code when its button is hovered or focused, so the click feels instant. */
   private preload(p: PanelDef): void {
-    void p.load?.().catch(() => undefined);
+    try {
+      void p.load?.().catch(() => undefined);
+    } catch {
+      // Opening the panel says so.
+    }
+  }
+
+  /** Panels that cannot be shown: the drawer says so instead. */
+  private unshown = new Set<string>();
+
+  private cannotShow(p: PanelDef, e: unknown): void {
+    this.report(p, e);
+    this.unshown.add(p.id);
+    this.panelEls.delete(p.id); // the next try starts afresh
+    this.requestUpdate();
+  }
+
+  /** Gets a lazy panel's code. Opening a panel that could not be shown tries again. */
+  private async load(p: PanelDef): Promise<void> {
+    this.unshown.delete(p.id);
+    try {
+      await p.load?.();
+      if (!customElements.get(p.tag)) throw new Error(`there is no element <${p.tag}>`);
+    } catch (e) {
+      this.cannotShow(p, e);
+    }
+  }
+
+  /** Waits until the open panel has drawn itself. When it cannot, the drawer says so. */
+  private async drawn(p: PanelDef): Promise<void> {
+    try {
+      await this.panelEls.get(p.id)?.updateComplete;
+    } catch (e) {
+      this.cannotShow(p, e);
+    }
+    if (this.unshown.has(p.id)) await this.updateComplete;
   }
 
   /**
@@ -295,9 +409,10 @@ export class MpApp extends MpElement {
 
   private railButton(p: PanelDef) {
     const expanded = this.railKey() === p.id;
-    const c = p.count;
-    const n = c ? c.get(this.state) : 0;
-    if (c) this.counts.set(p.id, n);
+    const count = this.countOf(p, this.state);
+    if (p.count) this.counts.set(p.id, count);
+    const c = count === null ? undefined : p.count;
+    const n = count ?? 0;
     // Badge mode names the count only when there is one; icon mode always does.
     const name =
       c && (c.mode === "icon" || n > 0) ? (c.name ?? ((l, k) => `${l} (${k})`))(p.label, n) : p.label;
@@ -319,7 +434,7 @@ export class MpApp extends MpElement {
   }
 
   override render() {
-    const panels = listPanels(this.ctx.config.app.modules);
+    const panels = this.panels();
     const current = panels.find((p) => p.id === this.open);
     return html`
       <div class="rail">
@@ -367,7 +482,13 @@ export class MpApp extends MpElement {
                       ${icon("close")}
                     </button>
                   </header>
-                  <div class="drawer-body">${this.panelEl(current)}</div>`
+                  <div class="drawer-body">
+                    ${
+                      this.unshown.has(current.id)
+                        ? html`<p role="alert">This panel could not be shown. Close it and try again.</p>`
+                        : this.panelEl(current)
+                    }
+                  </div>`
               : nothing
           }
         </section>
@@ -382,6 +503,7 @@ export class MpApp extends MpElement {
       <mp-status class=${current && !this.fullMap ? "beside-drawer" : ""} .ctx=${this.ctx}></mp-status>
       <mp-nodata-notice .ctx=${this.ctx}></mp-nodata-notice>
       <mp-readout .ctx=${this.ctx} ?hidden=${this.fullMap}></mp-readout>
+      <mp-map-tools .ctx=${this.ctx} ?hidden=${this.fullMap}></mp-map-tools>
       <div class="bottombar" ?hidden=${this.fullMap}>
         <mp-datebar .ctx=${this.ctx}></mp-datebar>
         <mp-legend .ctx=${this.ctx}></mp-legend>
@@ -393,10 +515,11 @@ export class MpApp extends MpElement {
   }
 
   private async setFull(on: boolean) {
+    this.chosen = true;
     if (on) this.restoreOpen = this.open;
     this.fullMap = on;
     this.open = on ? null : this.restoreOpen;
-    document.body.classList.toggle("full-map", on);
+    this.ctx.scope.root.classList.toggle("full-map", on); // theme.css moves the scale lines
     await this.updateComplete;
     // Keep keyboard focus on the control that replaced the one just used.
     this.renderRoot.querySelector<HTMLElement>(on ? ".restore" : '[data-action="full-map"]')?.focus();
@@ -425,6 +548,7 @@ export class MpApp extends MpElement {
       .drawer-pos,
       .bottombar > *,
       mp-readout,
+      mp-map-tools,
       mp-attribution,
       .restore {
         pointer-events: auto;
@@ -617,6 +741,12 @@ export class MpApp extends MpElement {
         inset-block-start: 14px;
         inset-inline-end: 56px;
       }
+      /* Under the zoom buttons. */
+      mp-map-tools {
+        position: absolute;
+        inset-block-start: 96px;
+        inset-inline-end: 8px;
+      }
       mp-attribution {
         position: absolute;
         inset-inline-end: 0;
@@ -705,6 +835,9 @@ export class MpApp extends MpElement {
         /* Below the scale line, so the two never overlap on a narrow screen. */
         mp-readout {
           inset-block-start: 84px;
+        }
+        mp-map-tools {
+          inset-block-start: 116px;
         }
         .drawer {
           flex: 1 1 auto;

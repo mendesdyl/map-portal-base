@@ -68,7 +68,7 @@ const isPos = (p: unknown): p is Position =>
   Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 const deepOk = (c: unknown, depth: number): boolean =>
   depth === 0 ? isPos(c) : Array.isArray(c) && c.length > 0 && c.every((x) => deepOk(x, depth - 1));
-const DEPTH: Record<string, number> = {
+const DEPTH: Readonly<Record<string, number>> = {
   Point: 0,
   MultiPoint: 1,
   LineString: 1,

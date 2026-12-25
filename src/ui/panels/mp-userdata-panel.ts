@@ -128,7 +128,7 @@ export class MpUserDataPanel extends UserDataElement {
     if (t.isDrawing() === kind) return t.cancelDraw();
     // Phones: the drawer covers the map, so close it and draw one item, then bring it back.
     const phone = window.matchMedia?.("(max-width: 640px)").matches ?? false;
-    const restore = phone ? hideDrawerForDrawing() : () => {};
+    const restore = phone ? hideDrawerForDrawing(this.ctx) : () => {};
     t.draw(kind, marker, { once: phone });
     if (phone) {
       const off = t.onDrawChange(() => {

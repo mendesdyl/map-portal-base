@@ -14,6 +14,8 @@ export interface Colormap {
   classes: ColourClass[];
   /** The class a pixel colour stands for; null = not a colour of this map (no data). */
   classOf(r: number, g: number, b: number): ColourClass | null;
+  /** A colour that the map lists without a value (no data, land, cloud). Any other colour is not from this map. */
+  noValue(r: number, g: number, b: number): boolean;
 }
 
 /** Unknown colours (none are expected in PNG tiles) take the nearest class within this RGB distance. */
@@ -25,18 +27,24 @@ const attr = (tag: string, name: string): string | undefined =>
 const bound = (s: string): number | null => (/INF/i.test(s) ? null : Number(s));
 
 export function parseColormap(xml: string): Colormap {
+  // The classes of a map that was cut off would be right for some colours and wrong for the rest.
+  if (!(/<ColorMaps[\s>]/.test(xml) ? /<\/ColorMaps>/ : /<\/ColorMap>/).test(xml))
+    throw new Error("Not a whole GIBS colour map.");
   const raw: Array<Omit<ColourClass, "value">> = [];
+  const listed: ColourClass["rgb"][] = [];
   for (const [tag] of xml.matchAll(/<ColorMapEntry\b[^>]*>/g)) {
-    if (attr(tag, "transparent") === "true" || attr(tag, "nodata") === "true") continue;
     const rgb = attr(tag, "rgb")?.split(",").map(Number);
+    if (rgb?.length !== 3) continue;
+    listed.push(rgb as ColourClass["rgb"]);
+    if (attr(tag, "transparent") === "true" || attr(tag, "nodata") === "true") continue;
     const text = attr(tag, "value") ?? attr(tag, "sourceValue");
-    if (rgb?.length !== 3 || !text) continue;
+    if (!text) continue;
     const parts = text.replace(/[[\]()]/g, "").split(",");
     const [first = "", second = first] = parts;
     const lo = bound(first);
     const hi = bound(second);
     if (Number.isNaN(lo) || Number.isNaN(hi) || (lo === null && hi === null)) continue;
-    raw.push({ rgb: rgb as [number, number, number], lo, hi });
+    raw.push({ rgb: rgb as ColourClass["rgb"], lo, hi });
   }
   if (raw.length === 0) throw new Error("Not a GIBS colour map.");
   const closed = raw.flatMap((c) =>
@@ -55,34 +63,45 @@ export function parseColormap(xml: string): Colormap {
   });
   const key = (r: number, g: number, b: number) => (r << 16) | (g << 8) | b;
   const byRgb = new Map(classes.map((c) => [key(...c.rgb), c]));
+  const apart = (rgb: ColourClass["rgb"], r: number, g: number, b: number) =>
+    (rgb[0] - r) ** 2 + (rgb[1] - g) ** 2 + (rgb[2] - b) ** 2;
+  const classOf = (r: number, g: number, b: number): ColourClass | null => {
+    const exact = byRgb.get(key(r, g, b));
+    if (exact) return exact;
+    let best: ColourClass | null = null;
+    let bestD = NEAR * NEAR + 1;
+    for (const c of classes) {
+      const d = apart(c.rgb, r, g, b);
+      if (d < bestD) [best, bestD] = [c, d];
+    }
+    return best;
+  };
   return {
     classes,
-    classOf(r, g, b) {
-      const exact = byRgb.get(key(r, g, b));
-      if (exact) return exact;
-      let best: ColourClass | null = null;
-      let bestD = NEAR * NEAR + 1;
-      for (const c of classes) {
-        const d = (c.rgb[0] - r) ** 2 + (c.rgb[1] - g) ** 2 + (c.rgb[2] - b) ** 2;
-        if (d < bestD) [best, bestD] = [c, d];
-      }
-      return best;
-    },
+    classOf,
+    noValue: (r, g, b) => !classOf(r, g, b) && listed.some((rgb) => apart(rgb, r, g, b) <= NEAR * NEAR),
   };
 }
 
-const cache = new Map<string, Promise<Colormap>>();
+/** Gives the colour map at an address, with the user's key in it when the service needs one. */
+export type Colormaps = (address: string) => Promise<Colormap>;
 
-/** The colour map at `url`, fetched once; a failure is not cached. */
-export function loadColormap(url: string): Promise<Colormap> {
-  let p = cache.get(url);
-  if (!p) {
-    p = fetch(url).then(async (res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return parseColormap(await res.text());
-    });
-    p.catch(() => cache.delete(url));
-    cache.set(url, p);
-  }
-  return p;
+/**
+ * Fetches each colour map once. For one portal: what came back for one user's key, a refusal included, is not
+ * for another portal's. A failure is not kept.
+ */
+export function createColormaps(): Colormaps {
+  const cache = new Map<string, Promise<Colormap>>();
+  return (address) => {
+    let p = cache.get(address);
+    if (!p) {
+      p = fetch(address).then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return parseColormap(await res.text());
+      });
+      p.catch(() => cache.delete(address));
+      cache.set(address, p);
+    }
+    return p;
+  };
 }

@@ -24,7 +24,7 @@ export interface LatestDates {
 const isDay = (v: unknown): v is IsoDate => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isClock = (v: unknown): v is IsoTime => typeof v === "string" && /^\d{2}:\d{2}$/.test(v);
 
-export const noLatestDates: LatestDates = { latestFor: () => undefined };
+export const noLatestDates: Readonly<LatestDates> = { latestFor: () => undefined };
 
 export function createLatestDates(snapshot: LatestSnapshot | null): LatestDates {
   const layers = snapshot?.layers ?? {};
@@ -53,7 +53,20 @@ export async function loadLatestDates(client: Pick<SnapshotClient, "latest">): P
   }
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: readonly string[] = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 /** "2026-12-11" → "11 Dec 2026". */
 export function formatDay(d: IsoDate): string {

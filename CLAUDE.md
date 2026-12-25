@@ -9,7 +9,8 @@ A static, provider-neutral map portal (Vite, TypeScript, OpenLayers, Lit) that o
 3. **No provider in the code.** `src/` names no data provider, in code, comments, messages or tests; wording comes from config (`app.json` title, contact, about; `services.json` names). Data identifiers belong in `public/config` and in fixtures. `scripts/boundary.test.mjs` checks this.
 4. **No backend.** What a browser cannot read (no CORS header) comes from files under `public/snapshots/`, and every feature that uses one still works, in degraded form, when it is missing.
 5. **The URL is the state.** View, layers, styles and dates go through `src/url/`. Its layer codec is generic: a new layer in config is addressable by URL with no code change.
-6. Accessibility is a feature: keyboard operable, visible focus, labels on every control, WCAG 2.1 AA contrast.
+6. **A portal keeps everything to itself.** Extend it only through `PortalApi` (`src/ui/registry.ts`), and keep what must be remembered in the context (`src/ui/context.ts`): no module-level state, no window events, no lookups in `document`. Two portals can share a page.
+7. Accessibility is a feature: keyboard operable, visible focus, labels on every control, WCAG 2.1 AA contrast.
 
 ## Layout
 
@@ -21,13 +22,16 @@ src/
   map/      OpenLayers: map setup, one factory per source.type, layer sync
   ui/       Lit web components (shell, drawer, date bar, legend, panels)
   services/ snapshots, coverage, service requests, URL sync, downloads, user data
+  features/ the built-in source types, panels and layer buttons, as features
+  index.ts  the public entry (startPortal, features, types)
+demo/            the demo: main.ts, with a feature of its own
 public/config/   JSON config (see its CLAUDE.md)
 schemas/         JSON Schemas for config
 scripts/         config validation, boundary tests
 e2e/             Playwright tests (no network: fixtures answer the map services)
 ```
 
-Dependencies point one way: `ui → map → core/time/url/services → core`. `core`, `time` and `url` must never import from `ol`, `lit` or the DOM, so they stay unit-testable in Node (`scripts/boundary.test.mjs`).
+Dependencies point one way: `features → ui → map → services → core/time/url`. `core`, `time` and `url` must never import from `ol`, `lit` or the DOM, so they stay unit-testable in Node (`scripts/boundary.test.mjs`).
 
 A data service that needs a key is configured in `services.json`; users supply their own. See "Services that need a key" in `public/config/CLAUDE.md`. Keys never go in the repository, config, URL state or messages.
 

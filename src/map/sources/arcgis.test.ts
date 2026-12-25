@@ -3,9 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "../../../public/config/app.json";
 import reference from "../../../public/config/layers/reference.json";
 import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
-import { getLayerFactory, type LayerContext } from "../registry";
-import "./index";
-import { featureQueryUrl } from "./arcgis";
+import type { LayerContext } from "../registry";
+import { featureQueryUrl, featureServerLayer, mapServerLayer } from "./arcgis";
 
 const appCfg = app as unknown as AppConfig;
 const layers = reference.layers as unknown as LayerConfig[];
@@ -19,7 +18,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("arcgis-mapserver factory", () => {
   it("draws a dynamic MapServer as export images with crossOrigin only for CORS hosts", () => {
     const cfg = find("time-zones");
-    const h = getLayerFactory("arcgis-mapserver")!(cfg, mk(cfg.id), st, ctx());
+    const h = mapServerLayer(cfg, mk(cfg.id), st, ctx());
     const source = (
       h.layer as unknown as { getSource(): import("ol/source/ImageArcGISRest").default }
     ).getSource();
@@ -35,7 +34,7 @@ describe("arcgis-mapserver factory", () => {
       ...find("time-zones"),
       source: { type: "arcgis-mapserver", url: "https://closed.example/arcgis/rest/services/x/MapServer" },
     } as LayerConfig;
-    const h = getLayerFactory("arcgis-mapserver")!(cfg, mk("x"), st, ctx());
+    const h = mapServerLayer(cfg, mk("x"), st, ctx());
     const source = (
       h.layer as unknown as { getSource(): import("ol/source/ImageArcGISRest").default }
     ).getSource();
@@ -51,7 +50,7 @@ describe("arcgis-mapserver factory", () => {
         tiled: true,
       },
     } as LayerConfig;
-    const h = getLayerFactory("arcgis-mapserver")!(cfg, mk("x"), st, ctx());
+    const h = mapServerLayer(cfg, mk("x"), st, ctx());
     const source = (h.layer as unknown as { getSource(): import("ol/source/XYZ").default }).getSource();
     expect(source.getUrls()).toEqual([
       "https://sampleserver6.arcgisonline.com/arcgis/rest/services/a/MapServer/tile/{z}/{y}/{x}",
@@ -95,7 +94,7 @@ describe("arcgis-featureserver factory", () => {
     });
     const cfg = find("earthquakes");
     const c = ctx();
-    const h = getLayerFactory("arcgis-featureserver")!(cfg, mk(cfg.id), st, c);
+    const h = featureServerLayer(cfg, mk(cfg.id), st, c);
     const source = (h.layer as unknown as { getSource(): import("ol/source/Vector").default }).getSource();
     source.loadFeatures([0, 0, 1e6, 1e6], 1000, (await import("ol/proj")).get("EPSG:3857")!);
     await new Promise((r) => setTimeout(r, 20));
@@ -111,10 +110,5 @@ describe("arcgis-featureserver factory", () => {
     expect(c.status).toHaveBeenCalledWith(
       expect.objectContaining({ level: "error", text: expect.stringContaining("Invalid query") }),
     );
-  });
-
-  it("every configured ArcGIS layer has a factory", () => {
-    for (const l of layers.filter((l) => l.source.type.startsWith("arcgis-")))
-      expect(getLayerFactory(l.source.type), l.id).toBeTypeOf("function");
   });
 });

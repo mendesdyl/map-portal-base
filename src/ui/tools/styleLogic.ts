@@ -1,7 +1,6 @@
 // Pure logic behind the palette window (no Lit, no DOM): slider ⇄ value mapping for linear and log
 // scales, validation of manually typed ranges, and Kelvin display values.
 import { kelvinTo } from "../../core/format";
-import { isRepainted } from "../../core/sourceChain";
 import type { LayerConfig, LayerInstance, ScaleType } from "../../core/types";
 
 /** Resolution of the range sliders. */
@@ -120,9 +119,9 @@ export function resetPatch(): Partial<LayerInstance> {
 
 /**
  * True when palette, range and crop edits show on the map. `cfg` is the layer's own config, `drawn` the
- * config of the service in use: a stand-in only takes them when it is repainted here.
+ * config of the service in use: a stand-in only takes them when it is `repainted` here.
  */
-export function canStyle(cfg: LayerConfig, drawn: LayerConfig = cfg): boolean {
+export function canStyle(cfg: LayerConfig, drawn: LayerConfig, repainted: boolean): boolean {
   if (!cfg.style) return false;
-  return drawn === cfg || isRepainted(drawn.source);
+  return drawn === cfg || repainted;
 }

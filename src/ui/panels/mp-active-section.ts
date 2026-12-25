@@ -24,18 +24,8 @@ import {
   listMaxHeightCss,
   resolveOpen,
 } from "./activeSectionLogic";
-import "../tools/studyLayer";
-import "../tools/infoDialog";
 import "../tools/mp-palette-bar";
 import "../tools/mp-userdata-active";
-
-/** Detail of the window event `mp-reveal` the shell sends when a rail button asks to show a section. */
-export interface RevealDetail {
-  panel: string;
-  section: string;
-  /** Set by the section that handled the request, so the shell knows not to focus something else. */
-  handled?: boolean;
-}
 
 const REMOVE_TIP = "Remove this layer from the viewer";
 
@@ -58,24 +48,9 @@ export class MpActiveSection extends UserDataElement {
     super.willUpdate(changed);
     if (!this.initialised && this.ctx) {
       this.initialised = true;
-      let saved: string | null = null;
-      try {
-        saved = localStorage.getItem(ACTIVE_OPEN_KEY);
-      } catch {
-        /* storage blocked: use the default */
-      }
+      const saved = this.ctx.storage.local?.getItem(ACTIVE_OPEN_KEY) ?? null;
       this.expanded = resolveOpen(saved, resolveUi(this.ctx.config.app).activeLayersStartExpanded);
     }
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    window.addEventListener("mp-reveal", this.onReveal as EventListener);
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    window.removeEventListener("mp-reveal", this.onReveal as EventListener);
   }
 
   protected override watchesSources(): boolean {
@@ -89,17 +64,15 @@ export class MpActiveSection extends UserDataElement {
   private setExpanded(on: boolean): void {
     this.expanded = on;
     try {
-      localStorage.setItem(ACTIVE_OPEN_KEY, on ? "1" : "0");
+      this.ctx.storage.local?.setItem(ACTIVE_OPEN_KEY, on ? "1" : "0");
     } catch {
-      /* storage blocked: the choice lasts for this page only */
+      /* storage full: the choice lasts for this page only */
     }
   }
 
-  /** A rail button asked for this section: expand it, scroll it into view and focus its header. */
-  private onReveal = (e: CustomEvent<RevealDetail>) => {
-    const d = e.detail;
-    if (d?.section !== "active" || !this.count()) return;
-    d.handled = true;
+  /** Expand the section, scroll it into view and focus its header. False when it has nothing to show. */
+  reveal(): boolean {
+    if (!this.count()) return false;
     if (!this.expanded) this.setExpanded(true);
     void this.updateComplete.then(() => {
       const head = this.renderRoot.querySelector<HTMLElement>("button.toggle");
@@ -107,7 +80,8 @@ export class MpActiveSection extends UserDataElement {
       head.scrollIntoView({ block: "nearest" });
       head.focus();
     });
-  };
+    return true;
+  }
 
   private patch(uid: string, p: { visible?: boolean; opacity?: number }) {
     this.ctx.store.update((s) => updateLayer(s, uid, p));

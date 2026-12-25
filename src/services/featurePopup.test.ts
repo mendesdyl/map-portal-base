@@ -16,19 +16,16 @@ import { descriptionFields } from "./descriptionFields";
 const f = (props: Record<string, unknown>, id: string | null = null) => ({ id, props });
 
 describe("effectivePopup", () => {
-  const kml = { type: "kml", url: "u", format: "kml" } as const;
-  const wms = { type: "arcgis-mapserver", url: "u" } as const;
-  it("gives KML and shipped vector and point files their name and description by default", () => {
-    const pts = { type: "snapshot-points", file: "a.json", records: "r" } as const;
-    expect(effectivePopup({ source: pts })).toEqual(effectivePopup({ source: kml }));
-    expect(effectivePopup({ source: kml })).toEqual({ title: ["{name}", "{@id}"], description: "html" });
-    expect(effectivePopup({ source: kml, popup: { description: false } })?.description).toBe(false);
-    expect(effectivePopup({ source: kml, popup: { title: ["{x}"] } })?.title).toEqual(["{x}"]);
+  const drawn = { clickable: true };
+  it("gives features we draw their name and description by default", () => {
+    expect(effectivePopup({}, drawn)).toEqual({ title: ["{name}", "{@id}"], description: "html" });
+    expect(effectivePopup({ popup: { description: false } }, drawn)?.description).toBe(false);
+    expect(effectivePopup({ popup: { title: ["{x}"] } }, drawn)?.title).toEqual(["{x}"]);
   });
-  it("shows nothing for other families unless configured, and false turns it off", () => {
-    expect(effectivePopup({ source: wms })).toBeNull();
-    expect(effectivePopup({ source: wms, popup: { title: ["{a}"] } })).toEqual({ title: ["{a}"] });
-    expect(effectivePopup({ source: kml, popup: false })).toBeNull();
+  it("shows nothing for other source types unless configured, and false turns it off", () => {
+    expect(effectivePopup({}, {})).toBeNull();
+    expect(effectivePopup({ popup: { title: ["{a}"] } }, {})).toEqual({ title: ["{a}"] });
+    expect(effectivePopup({ popup: false }, drawn)).toBeNull();
   });
 });
 
@@ -168,11 +165,19 @@ describe("ArcGIS query", () => {
     expect(u.searchParams.get("outFields")).toBe("*");
     expect(u.searchParams.get("resultRecordCount")).toBe("5");
   });
-  it("reads attributes and the object id, and ignores error answers", () => {
+  it("tells an answer without features from one that is no answer", () => {
+    expect(parseArcgisQuery({ features: [] })).toEqual([]);
+    expect(() => parseArcgisQuery({ error: { code: 400 } })).toThrow("400");
+    expect(() => parseArcgisQuery({ error: { code: 499, message: "Token Required" } })).toThrow(
+      "Token Required",
+    );
+    expect(() => parseArcgisQuery({})).toThrow("not a list");
+    expect(() => parseArcgisQuery(null)).toThrow("not a list");
+  });
+  it("reads attributes and the object id", () => {
     expect(parseArcgisQuery({ features: [{ attributes: { OBJECTID: 3, id: "8575512" } }] })).toEqual([
       { id: "3", props: { OBJECTID: 3, id: "8575512" } },
     ]);
-    expect(parseArcgisQuery({ error: { code: 400 } })).toEqual([]);
     expect(
       parseArcgisQuery({ features: [{ attributes: { OBJECTID: 3 }, geometry: { x: -70, y: 40 } }] })[0]
         ?.geometry,
@@ -194,6 +199,5 @@ describe("ArcGIS query", () => {
     expect(
       parseArcgisQuery({ features: [{ attributes: {}, geometry: { rings: "bad" } }] })[0],
     ).not.toHaveProperty("geometry");
-    expect(parseArcgisQuery(null)).toEqual([]);
   });
 });

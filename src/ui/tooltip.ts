@@ -1,33 +1,27 @@
-// One shared tooltip for short labels that have a longer meaning (units: "m" → "meters").
-// Any element with a `data-tip` attribute gets it, in any shadow root: a single set of listeners on
-// `document` finds the target through `composedPath()`. The bubble is one element appended to
-// <body> and positioned `fixed`, so no shadow root, drawer scroller or window can clip it.
+// One tooltip per portal for short labels that have a longer meaning (units: "m" → "meters").
+// Any element with a `data-tip` attribute gets it, in any shadow root: a single set of listeners on the
+// portal's element finds the target through `composedPath()`. The bubble is one element in the portal,
+// positioned `fixed`, so no shadow root, drawer scroller or window can clip it.
 //   mouse (tracked on pointermove): after TIP_DELAY_MS of hover; keyboard: on focus (focus-visible); touch: a tap shows it for
 //   TIP_TOUCH_MS; Esc hides it. Colours come from the theme tokens (inverted surface, AA both themes).
 import { html, css, nothing, type TemplateResult } from "lit";
 import type { Config } from "../core/types";
+import type { Scope } from "../services/scope";
 import { formatUnits, unitFullName } from "./tools/paletteBar";
 
 export const TIP_DELAY_MS = 400;
 export const TIP_TOUCH_MS = 3000;
-const TIP_ID = "mp-unit-tip";
 const GAP = 6;
 const EDGE = 8;
-
-let bubble: HTMLElement | null = null;
-let installed = false;
-let current: HTMLElement | null = null;
-let timer = 0;
 
 function tipTarget(e: Event): HTMLElement | null {
   for (const n of e.composedPath()) if (n instanceof HTMLElement && n.dataset["tip"]) return n;
   return null;
 }
 
-function ensureBubble(): HTMLElement {
-  if (bubble) return bubble;
+function createBubble(id: string): HTMLElement {
   const el = document.createElement("div");
-  el.id = TIP_ID;
+  el.id = id;
   el.setAttribute("role", "tooltip");
   el.style.cssText = [
     "position:fixed",
@@ -45,87 +39,94 @@ function ensureBubble(): HTMLElement {
     "opacity:0",
     "overflow-wrap:anywhere",
   ].join(";");
-  document.body.append(el);
-  bubble = el;
   return el;
 }
 
-function place(target: HTMLElement, el: HTMLElement): void {
-  const r = target.getBoundingClientRect();
-  const w = el.offsetWidth;
-  const h = el.offsetHeight;
-  const vw = document.documentElement.clientWidth;
-  const vh = document.documentElement.clientHeight;
-  const below = r.bottom + GAP + h <= vh - EDGE;
-  const top = below ? r.bottom + GAP : Math.max(EDGE, r.top - GAP - h);
-  const left = Math.min(Math.max(EDGE, r.left + r.width / 2 - w / 2), Math.max(EDGE, vw - w - EDGE));
-  el.style.insetBlockStart = `${Math.round(top)}px`;
-  el.style.insetInlineStart = `${Math.round(left)}px`;
-}
+/** Shows the tooltips of one portal until its signal aborts. `id` is the bubble's element id. */
+export function startTips({ root, signal, frame }: Scope, id: string): void {
+  let bubble: HTMLElement | null = null;
+  let current: HTMLElement | null = null;
+  let timer = 0;
 
-export function hideTip(): void {
-  window.clearTimeout(timer);
-  if (current?.getRootNode() === document) current.removeAttribute("aria-describedby");
-  current = null;
-  if (!bubble) return;
-  bubble.style.visibility = "hidden";
-  bubble.style.opacity = "0";
-}
+  const place = (target: HTMLElement, el: HTMLElement) => {
+    const f = frame();
+    const r = target.getBoundingClientRect();
+    const [rTop, rBottom] = [r.top - f.top, r.bottom - f.top];
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const below = rBottom + GAP + h <= f.height - EDGE;
+    const top = below ? rBottom + GAP : Math.max(EDGE, rTop - GAP - h);
+    const middle = r.left - f.left + r.width / 2;
+    const left = Math.min(Math.max(EDGE, middle - w / 2), Math.max(EDGE, f.width - w - EDGE));
+    el.style.insetBlockStart = `${Math.round(top)}px`;
+    el.style.insetInlineStart = `${Math.round(left)}px`;
+  };
 
-function show(target: HTMLElement, autoHideMs = 0): void {
-  window.clearTimeout(timer);
-  const text = target.dataset["tip"];
-  if (!text || !target.isConnected) return hideTip();
-  const el = ensureBubble();
-  current = target;
-  el.textContent = text;
-  el.style.visibility = "visible";
-  place(target, el);
-  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  el.style.transition = reduce ? "none" : "opacity 0.12s";
-  el.style.opacity = "1";
-  // aria-describedby cannot cross a shadow root; targets inside one carry the name as hidden text.
-  if (target.getRootNode() === document) target.setAttribute("aria-describedby", TIP_ID);
-  if (autoHideMs) timer = window.setTimeout(hideTip, autoHideMs);
-}
+  const hide = () => {
+    window.clearTimeout(timer);
+    if (current?.getRootNode() === document) current.removeAttribute("aria-describedby");
+    current = null;
+    if (!bubble) return;
+    bubble.style.visibility = "hidden";
+    bubble.style.opacity = "0";
+  };
 
-function showSoon(target: HTMLElement): void {
-  hideTip();
-  current = target;
-  timer = window.setTimeout(() => show(target), TIP_DELAY_MS);
-}
+  const show = (target: HTMLElement, autoHideMs = 0) => {
+    window.clearTimeout(timer);
+    const text = target.dataset["tip"];
+    if (!text || !target.isConnected) return hide();
+    if (!bubble) root.append((bubble = createBubble(id)));
+    current = target;
+    bubble.textContent = text;
+    bubble.style.visibility = "visible";
+    place(target, bubble);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    bubble.style.transition = reduce ? "none" : "opacity 0.12s";
+    bubble.style.opacity = "1";
+    // aria-describedby cannot cross a shadow root; targets inside one carry the name as hidden text.
+    if (target.getRootNode() === document) target.setAttribute("aria-describedby", id);
+    if (autoHideMs) timer = window.setTimeout(hide, autoHideMs);
+  };
 
-/** Install the document listeners once; safe to call from every component. */
-export function installTips(): void {
-  if (installed || typeof document === "undefined") return;
-  installed = true;
-  document.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+  const showSoon = (target: HTMLElement) => {
+    hide();
+    current = target;
+    timer = window.setTimeout(() => show(target), TIP_DELAY_MS);
+  };
+
+  const mouse = (e: PointerEvent) => e.pointerType === "mouse" || e.pointerType === "pen";
+  const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) =>
+    root.addEventListener(type, fn, { signal });
+  on("pointermove", (e) => {
+    if (!mouse(e)) return;
     const t = tipTarget(e);
     if (t === current) return;
     if (t) showSoon(t);
-    else hideTip();
+    else hide();
   });
-  document.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" || e.pointerType === "pen") hideTip();
+  on("pointerleave", (e) => {
+    if (mouse(e)) hide();
   });
-  document.addEventListener("pointerup", (e) => {
+  on("pointerdown", (e) => {
+    if (mouse(e)) hide();
+  });
+  on("pointerup", (e) => {
     if (e.pointerType !== "touch") return;
     const t = tipTarget(e);
     if (t) show(t, TIP_TOUCH_MS);
-    else hideTip();
+    else hide();
   });
-  document.addEventListener("focusin", (e) => {
+  on("focusin", (e) => {
     const t = tipTarget(e);
     if (t && t.matches(":focus-visible")) show(t);
   });
-  document.addEventListener("focusout", (e) => {
-    if (tipTarget(e)) hideTip();
+  on("focusout", (e) => {
+    if (tipTarget(e)) hide();
   });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && current) hideTip();
-  });
-  window.addEventListener("scroll", () => hideTip(), true);
+  // Esc works wherever the focus is: a tooltip under the mouse can cover what someone wants to read.
+  document.addEventListener("keydown", (e) => e.key === "Escape" && current && hide(), { signal });
+  window.addEventListener("scroll", hide, { capture: true, signal });
+  signal.addEventListener("abort", hide, { once: true });
 }
 
 export interface UnitsOptions {
@@ -156,7 +157,6 @@ export function unitLabel(
 ): TemplateResult | typeof nothing {
   if (!short) return nothing;
   if (!name) return html`${short}`;
-  installTips();
   return html`<span class="unit" data-tip=${name} tabindex=${opts.focusable ? "0" : nothing}
     >${short}${opts.hiddenName ? html`<span class="visually-hidden"> (${name})</span>` : nothing}</span
   >`;

@@ -39,7 +39,7 @@ export function createKeyGate({ config, store, keys, status, askForKey }: KeyGat
     return false;
   };
 
-  keys.subscribe((serviceId) => {
+  const offKeys = keys.subscribe((serviceId) => {
     for (const [uid, id] of told) if (id === serviceId) forget(uid);
     // A new uid makes layerSync build the layer again, whatever its source type: nothing cached from the
     // old key survives, and a layer that had moved to a fallback starts from its own source again.
@@ -56,7 +56,7 @@ export function createKeyGate({ config, store, keys, status, askForKey }: KeyGat
     });
   });
 
-  store.subscribe((next, prev) => {
+  const offStore = store.subscribe((next, prev) => {
     if (next.layers === prev.layers) return;
     for (const uid of told.keys()) if (!next.layers.some((l) => l.uid === uid)) forget(uid);
   });
@@ -80,5 +80,11 @@ export function createKeyGate({ config, store, keys, status, askForKey }: KeyGat
     return undefined;
   };
 
-  return { withKey };
+  return {
+    withKey,
+    dispose() {
+      offKeys();
+      offStore();
+    },
+  };
 }

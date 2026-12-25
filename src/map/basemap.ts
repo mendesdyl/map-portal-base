@@ -19,11 +19,14 @@ function source(app: AppConfig, b: BasemapConfig, date: string, url = b.url): XY
   });
 }
 
-/** Returns [basemap, labels] layers, kept in step with state.basemap and (for dated basemaps) state.date. */
-export function createBasemapLayers(
-  app: AppConfig,
-  store: Store<AppState>,
-): [TileLayer<XYZ>, TileLayer<XYZ>] {
+export interface BasemapLayers {
+  basemap: TileLayer<XYZ>;
+  labels: TileLayer<XYZ>;
+  dispose(): void;
+}
+
+/** The two layers, kept in step with state.basemap and (for dated basemaps) state.date. */
+export function createBasemapLayers(app: AppConfig, store: Store<AppState>): BasemapLayers {
   const base = new TileLayer<XYZ>({ zIndex: 0, properties: { role: "basemap" } });
   const labels = new TileLayer<XYZ>({ zIndex: 900, properties: { role: "labels" } });
   const find = (id: string) => app.basemaps.find((b) => b.id === id) ?? app.basemaps[0];
@@ -36,9 +39,9 @@ export function createBasemapLayers(
     else labels.setSource(null);
   };
   apply(store.get());
-  store.subscribe((next, prev) => {
+  const dispose = store.subscribe((next, prev) => {
     const dated = find(next.basemap)?.url.includes("{date}");
     if (next.basemap !== prev.basemap || (dated && next.date !== prev.date)) apply(next);
   });
-  return [base, labels];
+  return { basemap: base, labels, dispose };
 }

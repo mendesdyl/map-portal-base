@@ -3,7 +3,6 @@ import { html, css } from "lit";
 import { MpElement } from "../base";
 import type { AppState } from "../../core/types";
 import { setBasemap } from "../../core/actions";
-import { registerPanel } from "../panels";
 
 export class MpBasemapPanel extends MpElement {
   protected override watches(n: AppState, p: AppState): boolean {
@@ -74,11 +73,3 @@ export class MpBasemapPanel extends MpElement {
 }
 
 customElements.define("mp-basemap-panel", MpBasemapPanel);
-registerPanel({
-  id: "basemaps",
-  label: "Basemaps",
-  icon: "map",
-  tag: "mp-basemap-panel",
-  order: 30,
-  key: "b",
-});

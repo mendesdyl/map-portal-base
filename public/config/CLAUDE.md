@@ -5,8 +5,8 @@ small neutral demo that uses every source type once; a site replaces them.
 
 - Every file names its schema in `"$schema"`. `pnpm validate:config` checks the schemas plus the cross-file rules (unique ids and
   legacyIds, tree ids exist, palettes, units and services exist, default basemap exists).
-- Adding a layer = adding JSON: an entry in `layers/*.json` and its id in `layertree.json`. A new `source.type` is a code change
-  in `src/map/sources/`.
+- Adding a layer = adding JSON: an entry in `layers/*.json` and its id in `layertree.json`. A new `source.type` comes with
+  a feature (`PortalApi.source`), and with a schema for it that `pnpm validate:config --source <schema file>` adds to the check.
 
 ## app.json
 
@@ -16,7 +16,7 @@ small neutral demo that uses every source type once; a site replaces them.
 - `layerFiles`, the other files by name (`toolkitFile`, `servicesFile`, ...), and `modules` to turn a panel off.
 - `hosts.<host>`: `cors: true` only after you have seen an `Access-Control-Allow-Origin` response header; `service` ties its layers
   to an entry of `services.json`; `maxConnections` only for HTTP/1.1 hosts (see `src/map/CLAUDE.md`).
-- `fallback`: when a layer moves on to its next service (`failures`, `timeoutMs`).
+- `fallback`: when a layer moves on to its next service (`failures`, `timeoutMs`). After `timeoutMs` a click counts a silent service as failed too.
 - `ui.windows.<id>`: size (`width`, `height`, `minWidth`, `minHeight`), `phoneHeight` and first `anchor`/`x`/`y` of a movable window (`palette`).
 - `ui.maxPanelHeight` (fraction of window height, 0.3 to 1, default 0.6): tallest the left drawer may be on desktop (never below 240px; phones use the full sheet). `ui.legend.startCollapsed` (default true): the legend loads showing only its Legend (N) toggle and close button; phones always do.
 - `ui.dateBar.collapseBelowHeight`: viewport height (CSS px, default 420, 0 = off) below which the date bar retracts to its pill.
@@ -45,7 +45,7 @@ Shapes are in `src/core/types.ts` and `schemas/layers.schema.json`.
 - `snapshot-vector` and `snapshot-points` name a file under `public/snapshots/`; if it is missing the layer list disables the layer with a reason.
   `snapshot-points` may carry `classes`, whose labels also make the legend.
 - `attribution`: shown in the map's "Source:" line, in draw order after the basemap's, de-duplicated. Keep it short; no trailing full stop.
-- `popup` (and `app.json` `ui.featurePopup`): `kml`, `snapshot-vector` and `snapshot-points` layers show `{name}`/`{@id}` and their sanitised description with no config; other families show nothing until `popup` is set; `popup: false` turns a layer off. Keys: `title` (templates, first non-blank wins), `fields` (`format`, `units`, `split`), `description` (`html`|`fields`|`text`|false), `hide`, `links` (a template that is a single `{field}` is used unencoded), `linksField`, `skip`, `query` (arcgis-mapserver: `layer`, `tolerancePx`, `maxRecords`), `live` (`usgs-iv`|`coops-latest`). Services read by `query`/`live` need their host in `hosts` with `cors: true`.
+- `popup` (and `app.json` `ui.featurePopup`): `kml`, `snapshot-vector` and `snapshot-points` layers show `{name}`/`{@id}` and their sanitised description with no config; other families show nothing until `popup` is set; `popup: false` turns a layer off. Keys: `title` (templates, first non-blank wins), `fields` (`format`, `units`, `split`), `description` (`html`|`fields`|`text`|false), `hide`, `links` (a template that is a single `{field}` is used unencoded), `linksField`, `skip`, `query` (arcgis-mapserver: `layer`, `tolerancePx`, `maxRecords`), `live` (`url`, and `parser`: the name of a live reader that a feature brings; the demo has `usgs-iv` and `coops-latest` in `demo/liveReaders.ts`; an unknown name shows no reading). Services read by `query`/`live` need their host in `hosts` with `cors: true`.
 
 ## Other files
 

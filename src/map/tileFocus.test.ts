@@ -26,7 +26,10 @@ function setup(maxConnections?: number) {
   const source = new XYZ({ url: "https://slow.test/{z}/{x}/{y}.png", transition: 0 });
   const layer: TileLayerType = new TileLayer({ source });
   const hosts = { "slow.test": { cors: false, ...(maxConnections ? { maxConnections } : {}) } };
-  const dispose = focusTiles(source, layer, { app: { hosts } as unknown as AppConfig });
+  const dispose = focusTiles(source, layer, {
+    app: { hosts } as unknown as AppConfig,
+    pools: new Map(),
+  });
   const queue = new TileQueue(
     () => 0,
     () => {},

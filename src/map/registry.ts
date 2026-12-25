@@ -1,22 +1,21 @@
-// Layer factories, keyed by config `source.type`. Each milestone that adds a layer family registers
-// a factory here (see src/map/CLAUDE.md). The map code never branches on layer ids.
+// The contract between the map and a layer factory: one factory per config `source.type`, which a feature
+// brings through PortalApi.source (see src/map/CLAUDE.md). The map code never branches on layer ids.
 import type BaseLayer from "ol/layer/Base";
-import type {
-  AppConfig,
-  AppState,
-  IsoDate,
-  LayerConfig,
-  LayerInstance,
-  LayerSource,
-  PaletteConfig,
-} from "../core/types";
+import type { AppConfig, AppState, IsoDate, LayerConfig, LayerInstance, PaletteConfig } from "../core/types";
 import type { ActiveSources } from "../services/activeSources";
 import type { SnapshotClient } from "../services/snapshots";
+import type { StatusMessage } from "../services/status";
+import type { DataAt } from "./layerData";
+import type { TilePools } from "./tileFocus";
 
 export type TileHealth = "request" | "ok" | "fail";
 
 export interface LayerContext {
   app: AppConfig;
+  /** The factory of a source type, or undefined when no feature of this portal brings one. */
+  factory: (type: string) => LayerFactory | undefined;
+  /** This portal's queues for hosts that take only a few requests at a time (see tileFocus.ts). */
+  pools: TilePools;
   /** config.palettes, for the sources that paint their own pixels. */
   palettes?: readonly PaletteConfig[];
   /** Report load progress and errors to the status bar. */
@@ -43,21 +42,6 @@ export interface LayerContext {
   snapshots: SnapshotClient;
 }
 
-export interface StatusMessage {
-  level: "info" | "busy" | "error";
-  text: string;
-  /** Layer uid this message belongs to, so the UI can group or clear it. */
-  uid?: string;
-  /** Optional button. A message with an action stays until it is dismissed or the action is run. */
-  action?: { label: string; run: () => void };
-  /**
-   * Set when the message means "this layer has no data for this date". These are not shown in the status
-   * bar at the top: the no-data notice above the date bar renders them (with a jump to the last day).
-   * `layerUid` names the layer instance when the message's own `uid` is a different key.
-   */
-  noData?: { layerId: string; date: string; time?: string | null; layerUid?: string };
-}
-
 export interface LayerHandle {
   layer: BaseLayer;
   /**
@@ -65,6 +49,15 @@ export interface LayerHandle {
    * z-order are applied by layerSync; update only handles what is specific to the source.
    */
   update(inst: LayerInstance, state: AppState): void;
+  /**
+   * For a layer that draws features from data it loads: whether that data is there at a place (a coordinate of the
+   * map). A click asks it before it says "nothing here". Give back nothing when it is there, `failed(why)` when it
+   * could not be loaded, and while it loads a promise of one of the two; throwing is a failure too. For data that
+   * loads by area, `createLayerData()` keeps the account. When the data is always there, give `() => undefined`.
+   * Of a layer without this nobody knows whether its data came, so a click shows what is drawn, and leaves the
+   * layer out of "Nothing here" when nothing is. That is right for pictures.
+   */
+  dataAt?: DataAt;
   dispose?(): void;
 }
 
@@ -74,13 +67,3 @@ export type LayerFactory = (
   state: AppState,
   ctx: LayerContext,
 ) => LayerHandle;
-
-const factories = new Map<LayerSource["type"], LayerFactory>();
-
-export function registerLayerFactory(type: LayerSource["type"], factory: LayerFactory): void {
-  factories.set(type, factory);
-}
-
-export function getLayerFactory(type: LayerSource["type"]): LayerFactory | undefined {
-  return factories.get(type);
-}

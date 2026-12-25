@@ -17,7 +17,7 @@ export interface SlotIndex {
 }
 
 /** Knows nothing: every slot on the grid stays selectable. */
-export const noSlots: SlotIndex = {
+export const noSlots: Readonly<SlotIndex> = {
   slotsFor: () => null,
   ensure: () => {},
   subscribe: () => () => {},
@@ -74,13 +74,14 @@ function decode(snap: SlotsSnapshot): Map<string, LayerSlots> {
     const days = new Map<IsoDate, IsoTime[]>();
     let hasAny = false;
     for (const [date, packed] of Object.entries(entry.days ?? {})) {
+      if (typeof packed !== "string") continue; // not known
       const times = packed
-        ? packed
-            .split(",")
-            .filter((t) => /^\d{4}$/.test(t))
-            .map((t) => `${t.slice(0, 2)}:${t.slice(2)}` as IsoTime)
-            .sort()
-        : [];
+        .split(",")
+        .filter((t) => /^\d{4}$/.test(t))
+        .map((t) => `${t.slice(0, 2)}:${t.slice(2)}` as IsoTime)
+        .sort();
+      // Only "" is a day without a file; a day of which no time can be read is not known.
+      if (packed !== "" && !times.length) continue;
       if (times.length) hasAny = true;
       days.set(date as IsoDate, times);
     }
