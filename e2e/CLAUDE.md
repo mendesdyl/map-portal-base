@@ -26,6 +26,7 @@
   `VIEWS` brings every surface on screen. A new surface gets a view, and with it every test here.
 - `contrast.spec.ts` compares a picture with one without text and icons, and works out WCAG contrast from the pixels. `focus.spec.ts` does so for
   focus rings, and runs axe on every view in every mode. `layout.spec.ts` checks by geometry that nothing covers a control, from 320 to 1920 px.
-- `shots.spec.ts` compares pictures of each surface with those in `shots/`. They are made on Linux, where CI runs, and are only compared there.
-  When a look changes on purpose, make them again with `pnpm shots` (needs Docker), look at the changes, and commit them.
+- `shots.spec.ts` compares a picture of each surface in each version with the one in `shots/`. They are made and compared on Linux, in CI, with one font;
+  on a Mac the test is skipped. When CI fails because a look changed on purpose, it leaves new pictures behind: `pnpm shots` puts those of the
+  branch's last run in `shots/`. Look at the changes (`git diff` shows pictures on GitHub), then commit them.
 - These run in the `desktop` project only: they set the size themselves.

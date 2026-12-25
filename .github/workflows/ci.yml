@@ -27,6 +27,7 @@ jobs:
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+        id: e2e
         env:
           CI: "1"
       - uses: actions/upload-artifact@v7
@@ -36,4 +37,13 @@ jobs:
           path: |
             playwright-report
             test-results
+          retention-days: 7
+      # When a look changed on purpose, these are the new pictures: see e2e/CLAUDE.md. Last, since it clears test-results.
+      - run: pnpm exec playwright test e2e/visual/shots.spec.ts --update-snapshots
+        if: failure() && steps.e2e.outcome == 'failure'
+      - uses: actions/upload-artifact@v7
+        if: failure() && steps.e2e.outcome == 'failure'
+        with:
+          name: shots
+          path: e2e/visual/shots
           retention-days: 7

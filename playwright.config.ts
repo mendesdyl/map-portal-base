@@ -8,6 +8,9 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
+  snapshotPathTemplate: "e2e/visual/shots/{arg}{ext}",
+  // Two machines may round a colour differently, by one or two steps of 255. Anything more is a change.
+  expect: { toHaveScreenshot: { threshold: 0.01, maxDiffPixels: 0, animations: "disabled" } },
   use: {
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
