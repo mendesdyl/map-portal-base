@@ -21,6 +21,7 @@ import {
   watchSubDailyTime,
 } from "./services/latestDates";
 import { createNoticeState } from "./services/noticeState";
+import { createReporter } from "./services/report";
 import { REQUEST_LIMIT_MS, within } from "./services/request";
 import { createScope, PORTAL_ATTRIBUTE } from "./services/scope";
 import { createServiceKeys, SERVICE_KEYS_ENTRY } from "./services/serviceKeys";
@@ -114,7 +115,9 @@ async function getConfigFile(url: string, signal: AbortSignal): Promise<unknown>
 export async function startPortal(options: PortalOptions): Promise<Portal> {
   const { mount, id = "", urlSync = true, signal } = options;
   signal?.throwIfAborted();
-  const registry = createRegistry(options.features); // first: a mistake here must not leave half a portal
+  let clean = (text: string) => text;
+  const report = createReporter((text) => clean(text));
+  const registry = createRegistry(options.features, report); // first: a mistake here must not leave half a portal
   const { root, mapEl } = createRoot(options);
   const abort = new AbortController();
   /** Undone last to first, so nothing is taken away from under something that still uses it. */
@@ -125,7 +128,7 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     try {
       dispose();
     } catch (e) {
-      console.error(e);
+      report(`Cleaning up the portal${id && ` "${id}"`}`, e);
     }
   };
   signal?.addEventListener("abort", stop, { once: true, signal: abort.signal });
@@ -171,15 +174,17 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
 
     const scope = createScope(root, abort.signal);
     const storage = openStorages(id);
+    // Before a part of a feature runs: what it does wrong must not bring a key into the console.
+    const keys = createServiceKeys(storage.local, window, storage.local?.nameOf(SERVICE_KEYS_ENTRY));
+    undo.push(() => keys.dispose());
+    clean = (text) => keys.redact(text, config.services);
     const search = urlSync ? window.location.search : "";
     const fields = registry.urlFields();
     const initial = stateFromUrl(search, defaultState(config), config, undefined, fields);
     const store = createStore(applyLatestDate(initial, latest, hasDate(search), config));
     if (urlSync) undo.push(startUrlSync(store, config, { fields }));
 
-    const keys = createServiceKeys(storage.local, window, storage.local?.nameOf(SERVICE_KEYS_ENTRY));
-    undo.push(() => keys.dispose());
-    const status = createStatusBus(5, (text) => keys.redact(text, config.services));
+    const status = createStatusBus(5, clean);
     const active = createActiveSources();
     undo.push(watchSubDailyTime(store, config, latest));
     undo.push(watchCoverageNotices(store, config, coverage, status, active));
@@ -230,6 +235,7 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
       shell: app,
       storage,
       status,
+      report,
       snapshots,
       latest,
       coverage,

@@ -71,7 +71,8 @@ part out or bring its own under the same name.
 
 A name or shortcut that is taken is an error that names both features. A layer whose source type nobody brought gets a message,
 and the others go on. A part that throws later takes nothing with it but itself: the console names the feature, and where the
-user meets it (a legend, a button, a panel, a row in the popup) it says so.
+user meets it (a legend, a button, a panel, a row in the popup) it says so. The console gets the error as text with the user's
+keys taken out, like the messages on the screen (`services/report.ts`; for a feature's own errors `ctx.report(what, error)`).
 
 `mount` must be in the page. `signal` in the options takes the portal away at once, like `dispose()`, also while it starts; then
 `startPortal` rejects with the signal's reason. A config file that does not arrive within 15 seconds is an error. `dispose()` runs

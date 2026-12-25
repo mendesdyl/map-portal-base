@@ -42,14 +42,14 @@ export class MpLayersPanel extends MpElement {
     this.showSelected();
     if (this.checked || !this.ctx) return;
     this.checked = true;
-    const { config, registry, snapshots } = this.ctx;
+    const { config, registry, snapshots, report } = this.ctx;
     const env = { app: config.app, snapshots };
     const todo = [...config.layers.values()].filter(
       (l) => l.status !== "unavailable" && registry.availability(l.source.type),
     );
     for (const l of todo)
       // Each on its own: one that takes long keeps nothing from the others.
-      void checkAvailability(registry.availability(l.source.type), l, env).then((reason) => {
+      void checkAvailability(registry.availability(l.source.type), l, env, report).then((reason) => {
         if (reason) this.unavailable = new Map(this.unavailable).set(l.id, reason);
       });
   }

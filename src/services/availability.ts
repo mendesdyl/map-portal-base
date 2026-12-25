@@ -3,6 +3,7 @@
 // A provider that fails says nothing about the layer, so the layer stays on offer: when it cannot be shown after
 // all, it says so itself once it is on the map.
 import type { AppConfig, LayerConfig } from "../core/types";
+import { createReporter } from "./report";
 import type { SnapshotClient } from "./snapshots";
 
 export interface AvailabilityEnv {
@@ -21,12 +22,13 @@ export async function checkAvailability(
   provider: AvailabilityProvider | undefined,
   cfg: LayerConfig,
   env: AvailabilityEnv,
+  report = createReporter(),
 ): Promise<string | null> {
   if (!provider) return null;
   try {
     return await provider.check(cfg, env);
   } catch (e) {
-    console.error(`The availability check for "${provider.type}" broke:`, e);
+    report(`The availability check for "${provider.type}"`, e);
     return null;
   }
 }

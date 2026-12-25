@@ -8,6 +8,7 @@ import type { LayerFactory } from "../map/registry";
 import type { AvailabilityProvider } from "../services/availability";
 import type { LiveReader } from "../services/featureLive";
 import { NO_LEGEND, type LegendBuilder } from "../services/legend";
+import { createReporter, type Reporter } from "../services/report";
 import { LAYER_FIELDS, type UrlField } from "../url/layerFields";
 import type { AppContext } from "./context";
 import type { IconShape } from "./icons";
@@ -91,19 +92,22 @@ const NO_TRAITS: SourceTraits = Object.freeze({});
 const byOrder = <T extends ToolBase>(tools: T[]): T[] =>
   tools.sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
 
-/** `fn` as the portal calls it. When it throws, the console says so once, and `instead` is what it gives. */
-function guarded<A extends unknown[], R>(what: string, fn: (...args: A) => R, instead: R): (...args: A) => R {
-  let told = false;
-  return (...args) => {
-    try {
-      return fn(...args);
-    } catch (e) {
-      if (!told) console.error(`${what} broke:`, e);
-      told = true;
-      return instead;
-    }
+/** Makes `fn` safe to call. When it throws, the console says so once, and `instead` is what it gives. */
+const guardWith =
+  (report: Reporter) =>
+  <A extends unknown[], R>(what: string, fn: (...args: A) => R, instead: R): ((...args: A) => R) => {
+    let told = false;
+    return (...args) => {
+      try {
+        return fn(...args);
+      } catch (e) {
+        if (!told) report(what, e);
+        told = true;
+        return instead;
+      }
+    };
   };
-}
+type Guard = ReturnType<typeof guardWith>;
 
 /** `run` of a button. When it fails, at once or later, the user reads that it did. */
 function guardedRun<A extends unknown[]>(
@@ -113,7 +117,7 @@ function guardedRun<A extends unknown[]>(
 ): (ctx: AppContext, ...args: A) => void {
   return (ctx, ...args) => {
     const failed = (e: unknown) => {
-      console.error(`${what} broke:`, e);
+      ctx.report(what, e);
       const why = e instanceof Error ? e.message : String(e);
       ctx.status.push({ level: "error", text: `${label}: this did not work (${why})` });
     };
@@ -129,7 +133,7 @@ function guardedRun<A extends unknown[]>(
 const withMethods = <T extends object>(part: T, methods: Partial<T>): T =>
   Object.create(part, Object.getOwnPropertyDescriptors(methods)) as T;
 
-function guardedTool(tool: ToolDef, by: string): ToolDef {
+function guardedTool(guarded: Guard, tool: ToolDef, by: string): ToolDef {
   const what = `tool "${tool.id}" of ${by}`;
   if (tool.scope !== "layer") {
     const run = guardedRun(what, tool.label, (ctx, trigger: HTMLElement | null) => tool.run(ctx, trigger));
@@ -143,7 +147,7 @@ function guardedTool(tool: ToolDef, by: string): ToolDef {
   });
 }
 
-function guardedField(field: UrlField, by: string): UrlField {
+function guardedField(guarded: Guard, field: UrlField, by: string): UrlField {
   const what = `URL field "${field.key}" of ${by}`;
   return withMethods(field, {
     encode: guarded(what, (inst, cfg) => field.encode(inst, cfg), undefined),
@@ -152,7 +156,8 @@ function guardedField(field: UrlField, by: string): UrlField {
 }
 
 /** Runs every feature's `setup`, in order. Throws when a name is taken: that is a mistake in the portal. */
-export function createRegistry(features: readonly Feature[]): Registry {
+export function createRegistry(features: readonly Feature[], report = createReporter()): Registry {
+  const guarded = guardWith(report);
   const ids = createNamed<Feature>("feature");
   const sources = createNamed<{ factory: LayerFactory; traits: SourceTraits }>("source type");
   const legends = createNamed<LegendBuilder>("legend for source type");
@@ -188,7 +193,7 @@ export function createRegistry(features: readonly Feature[]): Registry {
       availability: adding((provider) => availability.add(provider.type, provider, by)),
       liveReader: adding((name, read) => readers.add(name, read, by)),
       tool: adding((tool) => {
-        tools.add(tool.id, guardedTool(tool, by), by);
+        tools.add(tool.id, guardedTool(guarded, tool, by), by);
         if (tool.scope !== "layer") shortcut(tool.key, `tool "${tool.id}"`);
       }),
       panel: adding((panel) => {
@@ -199,7 +204,7 @@ export function createRegistry(features: readonly Feature[]): Registry {
         // The codec drops any other key when it writes the address.
         if (!/^[a-z][a-z0-9]*$/i.test(field.key))
           throw new Error(`${by}: the URL field "${field.key}" must be letters and digits`);
-        fields.add(field.key, guardedField(field, by), by);
+        fields.add(field.key, guardedField(guarded, field, by), by);
       }),
     });
     settingUp = false;

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Whole portals, two on one page: each with its own config, features and state, and each one gone for good
 // after dispose().
+import { inspect } from "node:util";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import XYZ from "ol/source/XYZ";
@@ -605,6 +606,82 @@ describe("a feature whose parts break takes nothing else with it", () => {
     const drawn = two.ctx.map.dataGroup.getLayers().getArray();
     expect(drawn.map((l) => l.getOpacity())).toEqual([0.25, 0.25]);
   });
+});
+
+describe("the user's key in an error of a feature", () => {
+  const KEY = "the user's+key";
+  /** Quotes the key where an error can hold one: in its text, so in its stack, and in what caused it. */
+  const boom = (): never => {
+    const first = new Error(`plain ${KEY}`, { cause: `asked ?k=${encodeURIComponent(KEY)}` });
+    const cause = new AggregateError([first], "tried once");
+    throw new Error(`HTTP 500 for https://k.test/a?k=${encodeURIComponent(KEY)}`, { cause });
+  };
+  const openLegend = async ({ mount, ctx }: Awaited<ReturnType<typeof start>>) => {
+    const legend = shellRoot(mount).querySelector("mp-legend")!;
+    const rendered = () => (legend as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    await rendered();
+    legend.shadowRoot!.querySelector<HTMLElement>('.toggle[aria-expanded="false"]')?.click();
+    ctx.store.update((s) => ({ ...s, selected: s.layers[0]!.uid }));
+    await rendered();
+    legend.shadowRoot!.querySelector<HTMLElement>('.chip .name[aria-expanded="false"]')?.click();
+    await rendered();
+  };
+
+  it.each<[string, (api: PortalApi) => void, (started: Awaited<ReturnType<typeof start>>) => unknown]>([
+    ["a legend", (api) => api.legend("frail", boom), openLegend],
+    [
+      "a button",
+      (api) => api.tool({ id: "bad", label: "Broken", icon: "help", key: "x", run: boom }),
+      () => press("x"),
+    ],
+    [
+      "a panel",
+      (api) => {
+        const count = { mode: "badge", get: boom } as const;
+        api.panel({ id: "bad", label: "Broken", icon: "help", tag: "x-bad", order: 1, count });
+      },
+      () => {},
+    ],
+    [
+      "an availability check",
+      (api) => api.availability({ type: "frail", check: boom }),
+      ({ ctx }) => ctx.shell.openPanel("layers"),
+    ],
+    ["an address field", (api) => api.urlField({ key: "bad", encode: () => "", decode: boom }), () => {}],
+    [
+      "cleaning up",
+      (api) => api.source("frail2", () => ({ layer: new VectorLayer(), update() {}, dispose: boom })),
+      ({ ctx }) => {
+        add(ctx, "bad2");
+        abort.abort();
+      },
+    ],
+  ])("does not reach the console: %s", async (_what, setup, use) => {
+    abort = new AbortController();
+    localStorage.setItem("mp.serviceKeys.v1", JSON.stringify({ keyed: KEY }));
+    sites["one"] = site("One", [
+      pins("bad", { service: "keyed" }, { type: "frail" }),
+      pins("bad2", {}, { type: "frail2" }),
+    ]);
+    window.history.replaceState(null, "", "/?l=bad:bad=1");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const frail: Feature = {
+      id: "frail",
+      setup(api) {
+        api.source("frail", () => ({ layer: new VectorLayer(), update() {} }));
+        setup(api);
+      },
+    };
+    await use(await start("one", { features: [...standard(), frail], signal: abort.signal }));
+    await vi.waitFor(() => expect(errors).toHaveBeenCalled());
+    const written = errors.mock.calls.map((call) => inspect(call, { depth: null })).join();
+    for (const form of [KEY, encodeURIComponent(KEY), "user's+key", "user's%2Bkey"])
+      expect(written).not.toContain(form);
+    // The rest is there for whoever looks into it.
+    for (const part of ["https://k.test/a?k=[key]", "startPortal.test.ts", "tried once", "plain [key]"])
+      expect(written).toContain(part);
+  });
+  let abort: AbortController;
 });
 
 describe("starting", () => {

@@ -9,6 +9,7 @@ import type { CoverageIndex } from "../services/coverage";
 import type { DownloadSettingsStore } from "../services/downloadSettings";
 import type { LatestDates } from "../services/latestDates";
 import type { NoticeState } from "../services/noticeState";
+import type { Reporter } from "../services/report";
 import type { Scope } from "../services/scope";
 import type { ServiceKeys } from "../services/serviceKeys";
 import type { SlotIndex } from "../services/slots";
@@ -42,6 +43,8 @@ export interface AppContext {
   /** The browser's storage, with this portal's own entry names. */
   storage: PortalStorages;
   status: StatusBus;
+  /** Writes to the console what broke in a feature's part, without the user's keys. */
+  report: Reporter;
   snapshots: SnapshotClient;
   latest: LatestDates;
   /** Which dates each layer has data for, over all its services. */

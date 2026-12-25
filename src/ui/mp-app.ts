@@ -60,7 +60,7 @@ export class MpApp extends MpElement implements Shell {
   private broken = new Set<string>();
 
   private report(p: PanelDef, e: unknown): void {
-    if (!this.broken.has(p.id)) console.error(`Panel "${p.id}" broke:`, e);
+    if (!this.broken.has(p.id)) this.ctx.report(`Panel "${p.id}"`, e);
     this.broken.add(p.id);
   }
 
