@@ -105,7 +105,7 @@ const mapShows = (page: Page): Promise<Backdrop> =>
   });
 
 export type Surface = "glass" | "solid" | "contrast";
-/** Choose the mode as the Display settings do. Chromium cannot pretend to a system that wants solid panels. */
+/** Choose the mode as the Display settings do. e2e/display.spec.ts has the system. */
 export async function setMode(page: Page, theme: "light" | "dark", surface: Surface) {
   await page.evaluate(
     ([colours, surfaces]) =>
