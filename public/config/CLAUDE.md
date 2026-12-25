@@ -18,7 +18,7 @@ small neutral demo that uses every source type once; a site replaces them.
   to an entry of `services.json`; `maxConnections` only for HTTP/1.1 hosts (see `src/map/CLAUDE.md`).
 - `fallback`: when a layer moves on to its next service (`failures`, `timeoutMs`). After `timeoutMs` a click counts a silent service as failed too.
 - `ui.look`: the portal's own colours. `accent` (buttons, the selected day, counts) and `tint` (the glass), each with `light` and `dark` as `#rrggbb`. Left out: neutral ones. The
-  text on the accent is chosen by the code. Keep the tint near white and near black, or text on glass loses its contrast.
+  text on the accent is chosen by the code. The tint has to be near white and near black, or text on glass loses its contrast: the schema holds the limits, which `e2e/visual/contrast.spec.ts` measures.
 - `ui.theme`: `system` lets the user choose light or dark in Help; `dark` or `light` fixes it and hides that choice.
 - `ui.windows.<id>`: size (`width`, `height`, `minWidth`, `minHeight`), `phoneHeight` and first `anchor`/`x`/`y` of a movable window (`palette`).
 - `ui.maxPanelHeight` (fraction of the portal's height, 0.3 to 1, default 0.6): tallest the left drawer may be on desktop (never below 240px; phones use the full sheet). `ui.legend.startCollapsed` (default true): the legend loads showing only its Legend (N) toggle and close button; phones always do.

@@ -269,3 +269,30 @@ describe("a source type that a feature brings", () => {
     expect(before).toEqual(layers());
   });
 });
+
+describe("a portal's own colours (app.json ui.look)", () => {
+  let configDir;
+  beforeEach(async () => {
+    configDir = await mkdtemp(path.join(tmpdir(), "config-"));
+    await cp("public/config", configDir, { recursive: true });
+  });
+  afterEach(() => rm(configDir, { recursive: true }));
+
+  async function errorsWith(look) {
+    const file = path.join(configDir, "app.json");
+    const doc = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify({ ...doc, ui: { ...doc.ui, look } }));
+    return (await validate({ configDir })).errors.join("\n");
+  }
+
+  it("may be any accent, and a tint on which text stays readable", async () => {
+    const accent = { light: "#a63c00", dark: "#ff9d4d" };
+    expect(await errorsWith({ accent, tint: { light: "#FDFBF8", dark: "#181410" } })).toBe("");
+    // The limits themselves: e2e/visual/contrast.spec.ts measures these two.
+    expect(await errorsWith({ tint: { light: "#f8f8f8", dark: "#181818" } })).toBe("");
+  });
+  it("may not be a tint that is too dark for the light theme, or too light for the dark one", async () => {
+    expect(await errorsWith({ tint: { light: "#fff7ff" } })).toContain("app.json/ui/look/tint/light");
+    expect(await errorsWith({ tint: { dark: "#190000" } })).toContain("app.json/ui/look/tint/dark");
+  });
+});
