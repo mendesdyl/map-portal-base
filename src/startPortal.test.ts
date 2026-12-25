@@ -513,6 +513,7 @@ describe("a feature whose parts break takes nothing else with it", () => {
     override textContent = "Here I am";
   }
   it.each<[string, Partial<PanelDef>, string]>([
+    ["has no element", {}, "could not be shown"],
     ["cannot be loaded", { load: () => Promise.reject(new Error("offline")) }, "could not be shown"],
     ["cannot even start to load", { load: boom }, "could not be shown"],
     ["cannot draw itself", { tag: "x-restless" }, "could not be shown"],

@@ -335,6 +335,7 @@ export class MpApp extends MpElement implements Shell {
     this.unshown.delete(p.id);
     try {
       await p.load?.();
+      if (!customElements.get(p.tag)) throw new Error(`there is no element <${p.tag}>`);
     } catch (e) {
       this.cannotShow(p, e);
     }
