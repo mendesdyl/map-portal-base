@@ -3,6 +3,8 @@
 
 /** Marks the element that holds a whole portal; the value is the portal's id. */
 export const PORTAL_ATTRIBUTE = "data-mp-portal";
+/** On the portal that was last pressed or focused. Kept on the page, because it is about all its portals. */
+const USED_ATTRIBUTE = "data-mp-used";
 
 export interface Scope {
   /** The element that holds everything the portal shows, windows and dialogs included. */
@@ -11,7 +13,8 @@ export interface Scope {
   signal: AbortSignal;
   /**
    * Whether an event seen on `window` or `document` is this portal's: it happened inside the portal, or
-   * outside every portal (nothing has the focus) and this is the first portal on the page.
+   * outside every portal (nothing has the focus) and this portal is the one last pressed or focused. When
+   * none was, it is the first portal's.
    */
   hears(e: Event): boolean;
   /**
@@ -30,6 +33,28 @@ export interface Frame {
 }
 
 export function createScope(root: HTMLElement, signal: AbortSignal): Scope {
+  const page = root.ownerDocument;
+  const used = () => {
+    if (root.hasAttribute(USED_ATTRIBUTE)) return;
+    for (const other of page.querySelectorAll(`[${USED_ATTRIBUTE}]`)) other.removeAttribute(USED_ATTRIBUTE);
+    root.setAttribute(USED_ATTRIBUTE, "");
+  };
+  root.addEventListener("focusin", used, { capture: true, signal });
+  root.addEventListener(
+    "pointerdown",
+    () => {
+      used();
+      // A press on plain content or the start of a drag can leave the focus, and so the keys, in another portal.
+      const focused = page.activeElement;
+      if (
+        focused instanceof HTMLElement &&
+        focused.closest(`[${PORTAL_ATTRIBUTE}]`) &&
+        !root.contains(focused)
+      )
+        focused.blur();
+    },
+    { capture: true, signal },
+  );
   return {
     root,
     signal,
@@ -37,7 +62,8 @@ export function createScope(root: HTMLElement, signal: AbortSignal): Scope {
       const path = e.composedPath();
       if (path.includes(root)) return true;
       if (path.some((t) => (t as Partial<Element>).hasAttribute?.(PORTAL_ATTRIBUTE))) return false;
-      return root.ownerDocument.querySelector(`[${PORTAL_ATTRIBUTE}]`) === root;
+      const last = page.querySelector(`[${USED_ATTRIBUTE}]`) ?? page.querySelector(`[${PORTAL_ATTRIBUTE}]`);
+      return last === root;
     },
     frame() {
       const { left, top, width, height } = root.getBoundingClientRect();

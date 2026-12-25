@@ -11,6 +11,14 @@ function portal(id: string): Scope {
 }
 afterEach(() => document.body.replaceChildren());
 
+describe("frame", () => {
+  it("is the portal's own box in the window", () => {
+    const { root, frame } = portal("");
+    root.getBoundingClientRect = () => new DOMRect(640, 20, 600, 400);
+    expect(frame()).toEqual({ left: 640, top: 20, width: 600, height: 400 });
+  });
+});
+
 /** Which of the portals hear a key press on `target`. */
 function heardBy(target: Element, scopes: Scope[]): boolean[] {
   let result: boolean[] = [];
@@ -34,7 +42,35 @@ describe("hears", () => {
       .appendChild(document.createElement("button"));
     expect(heardBy(inner, scopes)).toEqual([false, true]);
   });
-  it("gives an event outside every portal to the first one on the page", () => {
+  it("gives an event outside every portal to the one last pressed or focused", () => {
+    const scopes = [portal(""), portal("second")];
+    const press = (el: Element) =>
+      el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+    press(scopes[1]!.root); // plain content: the focus goes nowhere
+    expect(heardBy(document.body, scopes)).toEqual([false, true]);
+    scopes[0]!.root.querySelector("button")!.focus();
+    expect(heardBy(document.body, scopes)).toEqual([true, false]);
+    press(scopes[1]!.root);
+    // A press elsewhere on the page changes nothing.
+    press(document.body);
+    expect(heardBy(document.body, scopes)).toEqual([false, true]);
+    // When that portal goes, the first one on the page is next.
+    scopes[1]!.root.remove();
+    expect(heardBy(document.body, scopes.slice(0, 1))).toEqual([true]);
+  });
+  it("takes the focus out of another portal, also when the press leaves it where it was", () => {
+    const scopes = [portal(""), portal("second")];
+    const button = (i: number) => scopes[i]!.root.querySelector("button")!;
+    const [one, two] = [button(0), button(1)];
+    one.focus();
+    two.addEventListener("pointerdown", (e) => e.preventDefault()); // e.g. the start of a drag
+    two.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(document.body);
+    two.focus();
+    two.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(document.activeElement).toBe(two);
+  });
+  it("gives an event outside every portal to the first one when none was used", () => {
     const scopes = [portal(""), portal("second")];
     expect(heardBy(document.body, scopes)).toEqual([true, false]);
     scopes[0]!.root.remove();
