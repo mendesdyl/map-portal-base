@@ -119,7 +119,9 @@ export class MpLayersPanel extends MpElement {
     const disabled = cfg.status === "unavailable" || (reason !== undefined && !on);
     const source = inst ? this.ctx.active.get(inst.uid) : null;
     // Gone everywhere, unless a service draws it after all (the last check can be a few hours old).
-    const noData = this.ctx.coverage.of(cfg, this.state.when).none && source?.status !== "ok";
+    const noData =
+      this.ctx.coverage.of(cfg, this.state.when, this.ctx.active.clock(inst?.uid)).none &&
+      source?.status !== "ok";
     const toggle = () => {
       this.ctx.store.update((s) => toggleLayer(s, (i) => this.ctx.config.layers.get(i), cfg.id));
       // Nothing will appear on the map: say why at once.
@@ -170,7 +172,7 @@ export class MpLayersPanel extends MpElement {
         }}
       >
         ${renderVersionTag(layerVia(cfg, source?.index ?? 0))}
-        <mp-date-tag .ctx=${this.ctx} .layer=${cfg}></mp-date-tag>
+        <mp-date-tag .ctx=${this.ctx} .layer=${cfg} .inst=${inst}></mp-date-tag>
         ${inst ? renderViaBadge(this.ctx, inst, cfg) : nothing}
       </div>
       ${on ? html`<mp-palette-bar .ctx=${this.ctx} .layerId=${cfg.id}></mp-palette-bar>` : nothing}

@@ -1,7 +1,7 @@
 // The length of the window: the choice on the date bar, what is asked for, and what a layer cannot show.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { editLayers, openApp, prepare, state, switchLayer } from "./helpers";
+import { editLayers, openApp, openOnTheMap, prepare, state, switchLayer } from "./helpers";
 
 const NOW = "2026-12-14T12:34:00Z";
 const TILES = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best";
@@ -104,6 +104,47 @@ test("a layer that cannot show the length says what it shows, and offers that le
   await expect(notice(page)).toHaveCount(0);
   await expect(length(page)).toHaveValue("10 day");
   await expect.poll(() => asked("recent")).toContain("2026-12-03_2026-12-12");
+});
+
+test("the notice pushes no error out, and is not lost among errors itself", async ({ page }) => {
+  const broken = [0, 1, 2, 3, 4].map((n) => ({
+    ...layer(`broken${n}`, `Broken ${n}`, {}),
+    source: { type: "kml", url: `https://sampleserver6.arcgisonline.com/broken${n}.kml`, format: "kml" },
+  }));
+  await prepare(page);
+  await page.route(/broken\d\.kml/, (r) =>
+    r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "" }),
+  );
+  await editLayers(page, "imagery", (layers) => layers.push(...broken));
+  const all = `?${broken.map((b) => `l=${b.id}`).join("&")}&l=ten`;
+  const errors = page.locator("mp-status .msg.error");
+  await open(page, `${all}&d=2026-12-12`);
+  await expect(errors).toHaveCount(5);
+  await length(page).selectOption("10 days");
+  await expect(notice(page)).toHaveCount(0);
+  for (const query of ["d=2026-12-12,31d", "d=2026-12-14T12:00Z,1440m"]) {
+    await openApp(page, `${all}&${query}`);
+    await expect(notice(page)).toContainText(`${TEN} shows`);
+    await expect(errors).toHaveCount(5);
+  }
+});
+
+test("a layer that shows less says so on its card too, also once the notice is dismissed", async ({
+  page,
+}) => {
+  await open(page, "?l=sst-mur&l=ten&l=recent&d=2026-12-12,31d");
+  await notice(page).getByRole("button", { name: "Dismiss" }).click();
+  const card = await openOnTheMap(page);
+  const badge = (title: string) => card.locator("li", { hasText: title }).locator(".badge");
+  await expect(badge(TEN)).toHaveText("2026-12-03 to 2026-12-12");
+  await expect(badge("Sea surface temperature, daily 1 km")).toHaveText("2026-12-12");
+  await expect(badge(RECENT)).toHaveCount(0);
+});
+
+test("the badge of a pinned layer names what it shows, not what its link asks for", async ({ page }) => {
+  await open(page, "?l=sst-mur:d=2026-12-10,7d&l=ten:d=2026-12-10,31d&d=2026-12-12");
+  const card = await openOnTheMap(page);
+  await expect(card.locator(".badge")).toHaveText(["2026-12-01 to 2026-12-10", "2026-12-10"]);
 });
 
 test("a layer of single days beside it shows the last one, and stays while only the length changes", async ({

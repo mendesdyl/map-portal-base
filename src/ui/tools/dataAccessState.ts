@@ -42,7 +42,8 @@ export function itemFor(cfg: LayerConfig, link: DataLink): CartItem {
 /** Add the layer's default download (whole file for global, a subset for view or box). Returns a message. */
 export function addDefaultToCart(ctx: AppContext, inst: LayerInstance, cfg: LayerConfig): string {
   const when = requestFor(ctx, inst);
-  const link = defaultLink(cfg, when, ctx.downloads.get().mode, currentExtent(ctx));
+  const at = ctx.active.clock(inst.uid);
+  const link = defaultLink(cfg, when, ctx.downloads.get().mode, currentExtent(ctx), at);
   if (!link) return `No download is available for ${cfg.title} for ${whenText(when)}.`;
   return addToCart(ctx, cfg, link);
 }
@@ -72,7 +73,7 @@ export function triggerDownload(url: string, filename: string): void {
 
 /** Links offered for a layer instance right now (for the menu). */
 export function linksFor(ctx: AppContext, inst: LayerInstance, cfg: LayerConfig): DataLink[] {
-  return downloadLinks(cfg, requestFor(ctx, inst), currentExtent(ctx));
+  return downloadLinks(cfg, requestFor(ctx, inst), currentExtent(ctx), ctx.active.clock(inst.uid));
 }
 
 /**

@@ -29,7 +29,6 @@ import {
 import { pointQuery, type PointEvent, type PointQuery } from "../../map/pointQuery";
 import { userDataTools } from "../../map/userData";
 import { formatValue } from "../../map/pointValue";
-import { shownWindow } from "../../time/layerWindow";
 import { whenText } from "../../time/window";
 import { serviceOf, sourceUrl } from "../../core/sourceChain";
 import { timeTemplate } from "../../core/steps";
@@ -257,7 +256,7 @@ export class MpPointPopup extends MpElement {
       app: config.app,
       cfg,
       inst,
-      when: shownWindow(cfg.source, inst, state).when,
+      when: active.shown(cfg, inst, state),
       lonLat: e.lonLat,
       pixel: e.pixel,
       resolution: e.resolution,

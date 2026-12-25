@@ -81,7 +81,8 @@ export class MpNodataNotice extends MpElement {
   }
 
   private notices(): NoDataNotice[] {
-    return noDataNotices(this.entries, this.state, this.ctx.config, this.ctx.latest, this.ctx.coverage);
+    const { config, latest, coverage, active } = this.ctx;
+    return noDataNotices(this.entries, this.state, config, latest, coverage, active);
   }
 
   override render() {

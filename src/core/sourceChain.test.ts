@@ -3,6 +3,7 @@ import { dayWindow } from "../time/window";
 import { chainLength, covers, layerVia, nextIndex, serviceOf } from "./sourceChain";
 import type { AppConfig, LayerConfig, ServiceConfig } from "./types";
 
+const AT = new Date("2026-12-14T12:00:00Z");
 const time = { step: "P1D" };
 const cfg: LayerConfig = {
   id: "sst",
@@ -52,12 +53,12 @@ describe("source chain", () => {
   });
 
   it("skips services that do not cover the date", () => {
-    expect(covers(cfg, 0, dayWindow("1990-01-01"))).toBe(true);
-    expect(nextIndex(cfg, 0, dayWindow("2026-01-01"))).toBe(2);
-    expect(nextIndex(cfg, 0, dayWindow("2010-01-01"))).toBe(1);
-    expect(nextIndex(cfg, 0, dayWindow("2001-01-01"))).toBe(1);
-    expect(nextIndex(cfg, 1, dayWindow("2001-01-01"))).toBeNull();
-    expect(nextIndex(cfg, 2, dayWindow("2026-01-01"))).toBeNull();
+    expect(covers(cfg, 0, dayWindow("1990-01-01"), AT)).toBe(true);
+    expect(nextIndex(cfg, 0, dayWindow("2026-01-01"), AT)).toBe(2);
+    expect(nextIndex(cfg, 0, dayWindow("2010-01-01"), AT)).toBe(1);
+    expect(nextIndex(cfg, 0, dayWindow("2001-01-01"), AT)).toBe(1);
+    expect(nextIndex(cfg, 1, dayWindow("2001-01-01"), AT)).toBeNull();
+    expect(nextIndex(cfg, 2, dayWindow("2026-01-01"), AT)).toBeNull();
   });
 
   it("keeps the layer's identity and palette but uses the fallback's source and credit", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { layerCoverage, type CoverageFacts } from "../core/coverage";
-import type { Config, LayerConfig } from "../core/types";
+import { layerCoverage as coverageAt, type CoverageFacts } from "../core/coverage";
+import type { Config, LayerConfig, When } from "../core/types";
 import { contactMail } from "./contactMail";
 import { finding, serviceLines, tagText, whyNoData } from "./coverageText";
 import { dayWindow } from "../time/window";
@@ -31,6 +31,8 @@ const layer = (over: object = {}) =>
     source: { type: "arcgis-image", url: "https://own.example/OHC/exportImage" },
     ...over,
   }) as unknown as LayerConfig;
+const layerCoverage = (l: LayerConfig, facts: CoverageFacts, when: When) =>
+  coverageAt(l, facts, when, new Date("2026-12-23T12:00:00Z"));
 const own = { start: "2024-01-15", latest: "2026-12-13" };
 const down = { state: "removed", detail: "HTTP 404", since: "2026-12-16" } as const;
 const say = (l: LayerConfig, facts: CoverageFacts, date = "2026-12-22") =>

@@ -20,16 +20,19 @@ interface Entry {
   order: number;
   /** The window it is asked for: its own when it is pinned, else the portal's. */
   asked: When;
-  /** What the source that draws it now shows of that. Kept, because "the latest day" depends on the clock. */
-  shown: When;
+  /** The clock when that was asked. "The latest day" stays what it was then until something else is asked. */
+  at: Date;
   source: LayerSource;
+  /** What the source that draws it now shows of what is asked. Everyone who speaks about the layer means this window. */
+  shown: When;
   run?: ChainRun;
 }
 
 /** z-index base for data layers; basemap sits below, labels and drawings above. */
 export const Z_DATA = 100;
 
-const fit = (source: LayerSource, asked: When): When => layerWindow(timeTemplate(source), asked).when;
+const fit = (source: LayerSource, { asked, at }: Pick<Entry, "asked" | "at">): When =>
+  layerWindow(timeTemplate(source), asked, at);
 
 const STYLE_KEYS = ["palette", "range", "scale", "outside", "crop"] as const;
 
@@ -62,11 +65,15 @@ export function syncLayers(
     handle.dispose?.();
   };
 
+  /** Tells everyone what the map shows of the layer. After its status, so no one takes an old "ok" for the new window. */
+  const drew = ({ inst, shown: when, at }: Entry) => ctx.active?.drew(inst.uid, { when, at });
+
   const build = (entry: Entry, cfg: LayerConfig, context: LayerContext) => {
     const factory = ctx.factory(cfg.source.type);
     if (!factory) throw new Error(`no renderer for "${cfg.source.type}" yet`);
     entry.source = cfg.source;
-    entry.shown = fit(cfg.source, entry.asked);
+    entry.shown = fit(cfg.source, entry);
+    drew(entry);
     const handle = factory(cfg, entry.inst, entry.shown, context);
     entry.handle = handle;
     setDataAt(handle.layer, handle.dataAt && ((place) => handle.dataAt?.(place)));
@@ -124,7 +131,7 @@ export function syncLayers(
           ctx.status({ level: "error", text: `${cfg.title}: ${error.message}`, uid });
           return;
         }
-        const when = fit(cfg.source, entry.asked);
+        const when = fit(cfg.source, entry);
         ctx.status(
           noData ?? {
             level: "error",
@@ -141,6 +148,7 @@ export function syncLayers(
       memory,
       policy: ctx.app.fallback,
       when: entry.asked,
+      at: entry.at,
       visible: entry.inst.visible,
       lacks: ctx.lacks,
       hooks,
@@ -151,10 +159,11 @@ export function syncLayers(
   const ask = (entry: Entry, cfg: LayerConfig, asked: When): boolean => {
     if (sameWhen(asked, entry.asked)) return false;
     const { shown } = entry;
-    const own = fit(cfg.source, entry.asked);
+    const own = fit(cfg.source, entry);
     entry.asked = asked;
-    entry.shown = fit(entry.source, asked);
-    return !sameWhen(shown, entry.shown) || !sameWhen(own, fit(cfg.source, asked));
+    entry.at = new Date();
+    entry.shown = fit(entry.source, entry);
+    return !sameWhen(shown, entry.shown) || !sameWhen(own, fit(cfg.source, entry));
   };
 
   const apply = (state: AppState) => {
@@ -167,7 +176,8 @@ export function syncLayers(
       let entry = entries.get(inst.uid);
       if (!entry) {
         const { source } = cfg;
-        entry = { handle: null, inst, order: i, asked, shown: fit(source, asked), source };
+        const at = new Date();
+        entry = { handle: null, inst, order: i, asked, at, source, shown: fit(source, { asked, at }) };
         if (chainLength(cfg) > 1) {
           entries.set(inst.uid, entry);
           entry.run = chain(entry, cfg);
@@ -190,10 +200,11 @@ export function syncLayers(
         if (run) {
           // Visibility first, so a layer shown and restyled at once times its new requests.
           run.setVisible(inst.visible);
-          run.follow(asked);
-          if (moved) replaced = run.changeWhen(asked);
+          run.follow(asked, entry.at);
+          if (moved) replaced = run.changeWhen(asked, entry.at);
           else if (STYLE_KEYS.some((k) => old[k] !== inst[k])) run.restyle();
         } else if (moved) ctx.active?.set(inst.uid, { index: 0, status: "trying" });
+        drew(entry);
         try {
           if (!replaced) entry.handle?.update(inst, entry.shown);
         } catch (e) {
@@ -215,7 +226,8 @@ export function syncLayers(
 
   apply(store.get());
   const unsubscribe = store.subscribe((next, prev) => {
-    if (next.layers !== prev.layers || !sameWhen(next.when, prev.when)) apply(next);
+    // The newest state: another listener may have changed it since, and what is old already need not be drawn.
+    if (next.layers !== prev.layers || !sameWhen(next.when, prev.when)) apply(store.get());
   });
   return () => {
     unsubscribe();

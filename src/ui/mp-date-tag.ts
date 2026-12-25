@@ -7,7 +7,7 @@
 // follows the pill in the tab order, and Esc closes it. The Popover API puts it above the drawer, which clips.
 import { css, html, nothing, type PropertyValues } from "lit";
 import { showsDates, type LayerCoverage } from "../core/coverage";
-import type { AppState, LayerConfig, When } from "../core/types";
+import type { AppState, LayerConfig, LayerInstance } from "../core/types";
 import { finding, serviceLines, tagText } from "../services/coverageText";
 import { MpElement } from "./base";
 import { contactLink } from "./contactLink";
@@ -24,13 +24,13 @@ export class MpDateTag extends MpElement {
   static override properties = {
     ...MpElement.properties,
     layer: { attribute: false },
-    when: { attribute: false },
+    inst: { attribute: false },
     fallbackText: { attribute: false },
     open: { state: true },
   };
   declare layer: LayerConfig;
-  /** The window of a pinned layer; absent = the portal's. */
-  declare when: When | undefined;
+  /** The layer on the map; absent = one that is not on it. */
+  declare inst: LayerInstance | undefined;
   /** What to show when the dates have nothing to say, e.g. "Latest: 12 Dec 2026". */
   declare fallbackText: string | undefined;
   declare open: boolean;
@@ -126,8 +126,8 @@ export class MpDateTag extends MpElement {
   }
 
   override render() {
-    const { ctx, layer: cfg } = this;
-    const c = ctx.coverage.of(cfg, this.when ?? this.state.when);
+    const { ctx, layer: cfg, inst } = this;
+    const c = ctx.coverage.of(cfg, inst?.when ?? this.state.when, ctx.active.clock(inst?.uid));
     if (!showsDates(c))
       return this.fallbackText ? html`<span class="date-tag">${this.fallbackText}</span>` : nothing;
     const tag = tagText(cfg, c);

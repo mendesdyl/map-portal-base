@@ -54,11 +54,17 @@ export const usesExtent = (d: Pick<DownloadConfig, "url">): boolean => d.url.sea
 const nameIn = (url: string): string => new URL(url).pathname.split("/").pop() ?? "";
 
 /**
- * `when` is the window that is asked for. A date token without a prefix means the day or slot that the layer shows on
+ * `when` is the window that is asked for, and `at` the clock that the map worked it out with. A date token without a prefix means the day or slot that the layer shows on
  * the map; the start, the end and the length are those of the window it takes, and of a layer that takes none those
  * of the whole window in days, since a file can hold more than the map shows.
  */
-function fill(cfg: LayerConfig, d: DownloadConfig, when: When, extent: Readonly<Extent4326>): DataLink {
+function fill(
+  cfg: LayerConfig,
+  d: DownloadConfig,
+  when: When,
+  extent: Readonly<Extent4326>,
+  at: Date,
+): DataLink {
   const [west, south, east, north] = normalizeExtent(extent).map(formatCoord) as [
     string,
     string,
@@ -67,7 +73,7 @@ function fill(cfg: LayerConfig, d: DownloadConfig, when: When, extent: Readonly<
   ];
   const box: Record<string, string> = { west, south, east, north };
   const time = timeTemplate(cfg.source);
-  const shown = layerWindow(time, when).when;
+  const shown = layerWindow(time, when, at);
   const whole = time?.window ? shown : toDayWindow(when);
   const put = (template: string) =>
     fillTimeTokens(template, whole, shown).replace(EXTENT_TOKEN, (_, k: string) => box[k] ?? "");
@@ -87,9 +93,14 @@ export function hasDownloads(cfg: LayerConfig): boolean {
   return Boolean(cfg.downloads?.length);
 }
 
-/** Every download of the layer for this window, in config order. */
-export function downloadLinks(cfg: LayerConfig, when: When, extent: Readonly<Extent4326>): DataLink[] {
-  return (cfg.downloads ?? []).map((d) => fill(cfg, d, when, extent));
+/** Every download of the layer for this window, in config order. `at` is `ActiveSources.clock`. */
+export function downloadLinks(
+  cfg: LayerConfig,
+  when: When,
+  extent: Readonly<Extent4326>,
+  at: Date,
+): DataLink[] {
+  return (cfg.downloads ?? []).map((d) => fill(cfg, d, when, extent, at));
 }
 
 /**
@@ -101,8 +112,9 @@ export function defaultLink(
   when: When,
   mode: ExtentMode,
   extent: Readonly<Extent4326>,
+  at: Date,
 ): DataLink | null {
   const all = cfg.downloads ?? [];
   const d = all.find((x) => usesExtent(x) === (mode !== "global")) ?? all[0];
-  return d ? fill(cfg, d, when, extent) : null;
+  return d ? fill(cfg, d, when, extent, at) : null;
 }

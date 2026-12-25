@@ -12,6 +12,9 @@ const latest = createLatestDates({
   layers: { lag: { latest: "2026-12-10" }, hourly: { latest: "2026-12-11", latestTime: "23:50" } },
 });
 const coverage = createCoverage(latest, null);
+/** The map drew nothing here, so the clock is only for a window that depends on it. */
+const AT = new Date("2026-12-14T12:00:00Z");
+const active = { clock: () => AT };
 const source = { type: "arcgis-image", url: "https://h/x/exportImage", params: {} } as LayerConfig["source"];
 const layers = new Map<string, Partial<LayerConfig>>([
   ["lag", { source, id: "lag", title: "Lagging layer" }],
@@ -48,21 +51,21 @@ const entry = (over: Partial<StatusEntry>): StatusEntry => ({
 describe("jumpFrom", () => {
   const cfg = (id: string) => layers.get(id) as LayerConfig;
   it("offers the snapshot's latest, with its time", () => {
-    expect(jumpFrom(cfg("hourly"), coverage, latest, dayWindow("2026-12-12"))).toEqual({
+    expect(jumpFrom(cfg("hourly"), coverage, latest, dayWindow("2026-12-12"), AT)).toEqual({
       end: "2026-12-11T23:50Z",
       label: "11 Dec 2026 23:50 UTC",
     });
   });
   it("falls back to the configured end of an ended layer", () => {
-    expect(jumpFrom(cfg("old"), coverage, latest, dayWindow("2026-12-12"))).toBeNull(); // a year alone is not a day
+    expect(jumpFrom(cfg("old"), coverage, latest, dayWindow("2026-12-12"), AT)).toBeNull(); // a year alone is not a day
     const old = { ...cfg("old"), title: "Old", statusNote: "last file 2016-12-31" };
-    expect(jumpFrom(old, coverage, latest, dayWindow("2026-12-12"))).toEqual({
+    expect(jumpFrom(old, coverage, latest, dayWindow("2026-12-12"), AT)).toEqual({
       end: "2016-12-31",
       label: "31 Dec 2016",
     });
   });
   it("is null for a live layer with no snapshot entry", () => {
-    expect(jumpFrom(cfg("live"), coverage, latest, dayWindow("2026-12-12"))).toBeNull();
+    expect(jumpFrom(cfg("live"), coverage, latest, dayWindow("2026-12-12"), AT)).toBeNull();
   });
 });
 
@@ -79,6 +82,7 @@ describe("noDataNotices", () => {
       config,
       latest,
       coverage,
+      active,
     );
     expect(out).toHaveLength(1);
     expect(out[0]!.text).toBe("Lagging layer has no data for 12 Dec 2026.");
@@ -100,6 +104,7 @@ describe("noDataNotices", () => {
       config,
       latest,
       coverage,
+      active,
     );
     expect(out).toHaveLength(1);
     expect(out[0]!.key).toBe(uid);
@@ -117,6 +122,7 @@ describe("noDataNotices", () => {
       config,
       latest,
       coverage,
+      active,
     );
     expect(out.map((o) => o.jump)).toEqual([null, null]);
   });
@@ -131,6 +137,7 @@ describe("noDataNotices", () => {
       config,
       latest,
       coverage,
+      active,
     );
     expect(out).toEqual([]);
   });
@@ -147,6 +154,7 @@ describe("noDataNotices", () => {
       config,
       latest,
       coverage,
+      active,
     );
     expect(out[0]!.text).toBe("Hourly layer has no data for 12 Dec 2026 10:00 UTC.");
     expect(out[0]!.jump?.end).toBe("2026-12-11T23:50Z");
@@ -162,7 +170,7 @@ describe("a longer window", () => {
     const s = withLayers("lag");
     const e = entry({ uid: s.layers[0]!.uid, noData: { layerId: "lag", when } });
     const only = { layers: new Map([["lag", taking]]) } as unknown as Config;
-    return noDataNotices([e], s, only, latest, coverage)[0]!;
+    return noDataNotices([e], s, only, latest, coverage, active)[0]!;
   };
   it("is named by its first and last day, and jumps to the newest day with data", () => {
     const notice = say(dayWindow("2026-12-20", 7));
@@ -192,7 +200,7 @@ describe("a layer with a backup service that has ended", () => {
     const when = dayWindow(date);
     const s = { ...withLayers("lag"), when };
     const e = entry({ uid: s.layers[0]!.uid, noData: { layerId: "lag", when } });
-    return noDataNotices([e], s, backed, latest, coverage)[0]!.jump?.end ?? null;
+    return noDataNotices([e], s, backed, latest, coverage, active)[0]!.jump?.end ?? null;
   };
 
   it("jumps to the backup's last day when the own source failed on a day it should have", () => {
@@ -217,7 +225,7 @@ describe("a layer that no service has", () => {
   it("says so, offers no day, and leads to the description", () => {
     const s = withLayers("lag");
     const e = entry({ uid: s.layers[0]!.uid, noData: { layerId: "lag", when: dayWindow("2026-12-12") } });
-    const [n] = noDataNotices([e], s, config, latest, gone);
+    const [n] = noDataNotices([e], s, config, latest, gone, active);
     expect(n!.text).toBe("Lagging layer has no data at the moment: no service can show it.");
     expect(n!.jump).toBeNull();
     expect(n!.explain?.id).toBe("lag");
@@ -225,7 +233,7 @@ describe("a layer that no service has", () => {
   it("does not explain a layer that only lacks this day", () => {
     const s = withLayers("lag");
     const e = entry({ uid: s.layers[0]!.uid, noData: { layerId: "lag", when: dayWindow("2026-12-12") } });
-    expect(noDataNotices([e], s, config, latest, coverage)[0]!.explain).toBeNull();
+    expect(noDataNotices([e], s, config, latest, coverage, active)[0]!.explain).toBeNull();
   });
 });
 

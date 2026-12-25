@@ -1,7 +1,7 @@
 import LayerGroup from "ol/layer/Group";
 import VectorLayer from "ol/layer/Vector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createStore } from "../core/store";
+import { createStore, type Store } from "../core/store";
 import type { AppState, Config, LayerConfig, LayerInstance, When } from "../core/types";
 import { dayWindow, minuteWindow } from "../time/window";
 import { createActiveSources } from "../services/activeSources";
@@ -39,7 +39,11 @@ const layer = {
 
 const inst: LayerInstance = { uid: "u", id: "a", opacity: 0.5, visible: true };
 
-function setup(cfg = layer) {
+function setup(
+  cfg = layer,
+  over: Partial<LayerContext> = {},
+  before: (store: Store<AppState>) => void = () => {},
+) {
   const config = {
     layers: new Map([
       ["a", cfg],
@@ -52,6 +56,7 @@ function setup(cfg = layer) {
     app: { hosts: {} },
   } as unknown as Config;
   const store = createStore({ when: dayWindow("2026-01-01"), layers: [inst] } as unknown as AppState);
+  before(store);
   const group = new LayerGroup();
   const active = createActiveSources();
   const status = vi.fn();
@@ -63,6 +68,7 @@ function setup(cfg = layer) {
     clearStatus,
     active,
     snapshots: {},
+    ...over,
   } as unknown as LayerContext);
   const patch = (p: Partial<AppState> | Partial<LayerInstance>, onLayer = false) =>
     store.update((s) => (onLayer ? { ...s, layers: [{ ...s.layers[0]!, ...p }] } : { ...s, ...p }));
@@ -188,6 +194,78 @@ describe("syncLayers with fallbacks", () => {
       vi.setSystemTime("2026-01-05T13:03:00Z");
       t.patch({ opacity: 0.3 }, true);
       expect(built[0]!.update.mock.lastCall![1]).toBe(drawn);
+    });
+  });
+
+  describe("keeps the window it drew, however far the clock moves", () => {
+    const hours = (max: number) => ({ step: "PT10M", window: { minute: { min: 10, max } } });
+    const timed = (own: object, backup: object, over: object = {}) =>
+      ({
+        ...layer,
+        source: { ...layer.source, time: own },
+        fallbacks: [
+          { ...layer.fallbacks![0]!, source: { ...layer.fallbacks![0]!.source, time: backup }, ...over },
+        ],
+      }) as unknown as LayerConfig;
+    const today = { when: dayWindow("2026-01-05") };
+    const shown = (t: ReturnType<typeof setup>) =>
+      t.active.shown(layer, t.store.get().layers[0]!, t.store.get());
+    beforeEach(() => vi.setSystemTime("2026-01-05T12:03:00Z"));
+
+    it.each([
+      ["over a step", "2026-01-05T12:13:00Z"],
+      ["over midnight UTC", "2026-01-06T00:10:00Z"],
+      ["over days", "2026-01-08T12:00:00Z"],
+    ])("for the next service and for what it says is missing: %s", (_what, later) => {
+      const cfg = timed(hours(1440), hours(720));
+      const lacks = vi.fn((_c: LayerConfig, _i: number, _w: When, _at: Date) => false);
+      const t = setup(cfg, { lacks });
+      t.patch(today);
+      expect(shown(t)).toEqual(minuteWindow("2026-01-05T12:00Z", 1440));
+      vi.setSystemTime(later);
+      t.fail();
+      expect(built[1]!.when).toEqual(minuteWindow("2026-01-05T12:00Z", 720));
+      expect(shown(t)).toBe(built[1]!.when);
+      expect(lacks.mock.lastCall!.slice(1)).toEqual([1, today.when, new Date("2026-01-05T12:03:00Z")]);
+      t.fail();
+      expect(t.messages().at(-1).noData.when).toEqual(minuteWindow("2026-01-05T12:00Z", 1440));
+      expect(shown(t)).toEqual(minuteWindow("2026-01-05T12:00Z", 1440));
+    });
+
+    it("until something else is asked: then the map draws the newest, and all hear of it", () => {
+      const t = setup(timed(hours(1440), hours(720)));
+      t.patch(today);
+      vi.setSystemTime("2026-01-05T12:13:00Z");
+      const heard = vi.fn(() => [t.active.get("u").status, shown(t)]);
+      t.active.subscribe(heard);
+      t.patch({ when: dayWindow("2026-01-05", 3) });
+      const next = minuteWindow("2026-01-05T12:10Z", 1440);
+      expect(built[0]!.update.mock.lastCall![1]).toEqual(next);
+      expect(heard).toHaveLastReturnedWith(["trying", next]);
+      expect(t.active.clock("u")).toEqual(new Date("2026-01-05T12:13:00Z"));
+    });
+
+    it("and asks the other services for what is asked now, also when its own shows no change", () => {
+      const week = { step: "P1D", window: { day: { min: 1, max: 7 } } };
+      const t = setup(timed({ step: "P1D" }, week, { end: "2026-01-03" }));
+      t.patch(today);
+      t.patch({ when: dayWindow("2026-01-05", 7) });
+      expect(built[0]!.update.mock.lastCall![1]).toEqual(dayWindow("2026-01-05"));
+      t.fail(); // for one day this backup has nothing, for the week it has four
+      expect(built[1]).toMatchObject({ type: "xyz-time", when: dayWindow("2026-01-05", 7) });
+    });
+
+    it("draws once for a change that another listener adds to", () => {
+      const t = setup(timed(hours(1440), hours(720)), {}, (store) =>
+        store.subscribe((next, prev) => {
+          if (next.layers !== prev.layers) store.update((s) => ({ ...s, ...today }));
+        }),
+      );
+      const times = built[0]!.update.mock.calls.length;
+      t.patch({ palette: "x" }, true);
+      expect(built[0]!.update.mock.calls.slice(times).map((c) => c[1])).toEqual([
+        minuteWindow("2026-01-05T12:00Z", 1440),
+      ]);
     });
   });
 

@@ -145,8 +145,10 @@ export class MpInfoDialog extends LitElement {
     const index = this.index();
     const fallback = fallbackAt(this.cfg, index);
     const inst = this.instance();
-    const dates = this.ctx.coverage.of(this.cfg, inst?.when ?? this.ctx.store.get().when);
-    const none = dates.none && !(inst && this.ctx.active.get(inst.uid).status === "ok");
+    const { active, store } = this.ctx;
+    const asked = inst?.when ?? store.get().when;
+    const dates = this.ctx.coverage.of(this.cfg, asked, active.clock(inst?.uid));
+    const none = dates.none && !(inst && active.get(inst.uid).status === "ok");
     const c = infoContent(this.cfg, lt ? formatLatest(lt) : undefined, fallback, (source) =>
       Boolean(this.ctx.registry.traits(source.type).repainted),
     );

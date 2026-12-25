@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dayWindow, minuteWindow } from "../time/window";
-import { lastCoveredDay, layerCoverage, showsDates } from "./coverage";
+import { lastCoveredDay, layerCoverage as coverageAt, showsDates, type CoverageFacts } from "./coverage";
 import type { LayerConfig, LayerFallback, When } from "./types";
 
 const TCHP = "https://a.example/TCHP/ImageServer";
@@ -31,6 +31,8 @@ const taking = (l: LayerConfig): LayerConfig => {
     ...(l.fallbacks ? { fallbacks: l.fallbacks.map((f) => ({ ...f, source: wide(f.source) })) } : {}),
   };
 };
+const layerCoverage = (l: LayerConfig, facts: CoverageFacts, when: When) =>
+  coverageAt(l, facts, when, new Date("2026-12-23T12:00:00Z"));
 const own = { start: "2024-01-15", latest: "2026-12-13" };
 const removed = { state: "removed", since: "2026-12-16" } as const;
 

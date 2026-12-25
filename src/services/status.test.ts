@@ -19,6 +19,20 @@ describe("status bus", () => {
     b.clear(id);
     expect(fn).toHaveBeenCalledTimes(4);
   });
+  it("keeps a standing message apart: it takes nobody's place, and nobody takes its own", () => {
+    const b = createStatusBus(2);
+    const texts = () => b.list().map((e) => e.text);
+    b.push({ level: "error", text: "1" });
+    b.push({ level: "error", text: "2" });
+    b.push({ level: "info", text: "standing", uid: "s", standing: true });
+    expect(texts()).toEqual(["1", "2", "standing"]);
+    for (const text of ["3", "4", "5"]) b.push({ level: "error", text });
+    expect(texts()).toEqual(["standing", "4", "5"]);
+    b.push({ level: "info", text: "standing still", uid: "s", standing: true });
+    expect(texts()).toEqual(["4", "5", "standing still"]);
+    b.clearFor("s");
+    expect(texts()).toEqual(["4", "5"]);
+  });
   it("clears by layer", () => {
     const b = createStatusBus();
     b.push({ level: "error", text: "x", uid: "a" });

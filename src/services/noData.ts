@@ -4,6 +4,7 @@ import { lastCoveredDay } from "../core/coverage";
 import { instantAt } from "../core/dates";
 import type { AppState, Config, IsoDate, IsoInstant, LayerConfig, When } from "../core/types";
 import { endDay, whenText } from "../time/window";
+import type { ActiveSources } from "./activeSources";
 import type { CoverageIndex } from "./coverage";
 import { formatDay, formatLatest, type LatestDates } from "./latestDates";
 import type { StatusEntry } from "./status";
@@ -28,14 +29,18 @@ export interface NoDataNotice {
   explain: LayerConfig | null;
 }
 
-/** Where to jump from a window without data: the last day a working service has, before it when there is one. */
+/**
+ * Where to jump from a window without data: the last day a working service has, before it when there is one. `at` is the
+ * clock that the window was worked out with.
+ */
 export function jumpFrom(
   cfg: LayerConfig,
   coverage: CoverageIndex,
   latest: LatestDates,
   when: When,
+  at: Date,
 ): JumpTarget | null {
-  const c = coverage.of(cfg, when);
+  const c = coverage.of(cfg, when, at);
   const day = lastCoveredDay(c, endDay(c.when));
   if (!day) return null;
   // The layer's own newest day has a time of day when it is sub-daily.
@@ -52,6 +57,7 @@ export function noDataNotices(
   config: Config,
   latest: LatestDates,
   coverage: CoverageIndex,
+  active: Pick<ActiveSources, "clock">,
 ): NoDataNotice[] {
   const byLayer = new Map<string, StatusEntry>();
   for (const e of entries) {
@@ -69,8 +75,9 @@ export function noDataNotices(
     if (!inst) continue;
     const cfg = config.layers.get(nd.layerId);
     const title = cfg?.title ?? nd.layerId;
-    const none = cfg ? coverage.of(cfg, nd.when).none : false;
-    let jump = cfg && !inst.when ? jumpFrom(cfg, coverage, latest, nd.when) : null;
+    const at = active.clock(key);
+    const none = cfg ? coverage.of(cfg, nd.when, at).none : false;
+    let jump = cfg && !inst.when ? jumpFrom(cfg, coverage, latest, nd.when, at) : null;
     if (jump && (jump.end === nd.when.end || jump.end === endDay(nd.when))) jump = null;
     out.push({
       key,

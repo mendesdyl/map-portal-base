@@ -35,16 +35,17 @@ interface LayerMemory {
 
 /** What this session has learnt about each layer's services, by layer id. */
 export interface FallbackMemory {
-  /** Where to start for a window; a newly added layer always asks its own source first. */
-  startIndex(cfg: LayerConfig, when: When, added: boolean): number;
-  primaryFailed(cfg: LayerConfig, when: When, how: Failure): void;
+  /** Where to start for a window asked at `at`; a newly added layer always asks its own source first. */
+  startIndex(cfg: LayerConfig, when: When, at: Date, added: boolean): number;
+  primaryFailed(cfg: LayerConfig, when: When, at: Date, how: Failure): void;
   worked(id: string, index: number): void;
   /** True the first time only: a switch is announced once, not for every window. */
   announce(id: string, index: number): boolean;
 }
 
 /** What the layer's own source shows of the window that is asked for. */
-const ownWindow = (cfg: LayerConfig, when: When): When => layerWindow(timeTemplate(cfg.source), when).when;
+const ownWindow = (cfg: LayerConfig, when: When, at: Date): When =>
+  layerWindow(timeTemplate(cfg.source), when, at);
 
 /** One slot stands for its whole day here. A longer window on the same day may well have something. */
 const missKey = (w: When) => `${endDay(w)}/${lengthOf(w)} ${w.unit}`;
@@ -72,15 +73,15 @@ export function createFallbackMemory(now: () => number = () => Date.now()): Fall
     return m;
   };
   return {
-    startIndex(cfg, when, added) {
+    startIndex(cfg, when, at, added) {
       const m = of(cfg.id);
-      if (added || m.lastWorked === null || !skipOwnSource(m.failed, ownWindow(cfg, when))) return 0;
+      if (added || m.lastWorked === null || !skipOwnSource(m.failed, ownWindow(cfg, when, at))) return 0;
       if (now() - m.failedAt >= PRIMARY_RETRY_MS) return 0;
-      return covers(cfg, m.lastWorked, when) ? m.lastWorked : 0;
+      return covers(cfg, m.lastWorked, when, at) ? m.lastWorked : 0;
     },
-    primaryFailed(cfg, when, how) {
+    primaryFailed(cfg, when, at, how) {
       const m = of(cfg.id);
-      const own = ownWindow(cfg, when);
+      const own = ownWindow(cfg, when, at);
       m.failed.set(missKey(own), { when: own, how });
       m.failedAt = now();
     },
@@ -130,9 +131,11 @@ export interface ChainOptions {
   policy?: FallbackPolicy | undefined;
   /** The window the layer is asked for. Each service shows what it can of it. */
   when: When;
+  /** The clock when it was asked. */
+  at: Date;
   visible: boolean;
   /** The service at `index` is known to miss this window (it may answer with another day). */
-  lacks?: ((cfg: LayerConfig, index: number, when: When) => boolean) | undefined;
+  lacks?: ((cfg: LayerConfig, index: number, when: When, at: Date) => boolean) | undefined;
   hooks: ChainHooks;
 }
 
@@ -140,6 +143,7 @@ export class ChainRun {
   index = 0;
   status: SourceStatus = "trying";
   private when: When;
+  private at: Date;
   private visible: boolean;
   /** Tiles answered and refused since the last window, style or source change. */
   private ok = 0;
@@ -159,6 +163,7 @@ export class ChainRun {
 
   constructor(private readonly o: ChainOptions) {
     this.when = o.when;
+    this.at = o.at;
     this.visible = o.visible;
   }
 
@@ -171,9 +176,9 @@ export class ChainRun {
    * The window changed: begin the chain again. True when that replaced the handle; false when
    * the caller should update the current one.
    */
-  changeWhen(when: When): boolean {
+  changeWhen(when: When, at: Date): boolean {
     if (this.status === "failed") this.o.hooks.cleared();
-    this.when = when;
+    this.follow(when, at);
     this.tried.clear();
     this.noData = this.error = null;
     const next = this.startIndex(false);
@@ -187,8 +192,9 @@ export class ChainRun {
   }
 
   /** The window changed, but nothing that the layer shows did: only what is asked of other services moves along. */
-  follow(when: When): void {
+  follow(when: When, at: Date): void {
     this.when = when;
+    this.at = at;
   }
 
   /** Palette, range, scale or crop changed: the chain position stays, the counting starts again. */
@@ -213,12 +219,12 @@ export class ChainRun {
   }
 
   private startIndex(added: boolean): number {
-    const i = this.o.memory.startIndex(this.o.cfg, this.when, added);
+    const i = this.o.memory.startIndex(this.o.cfg, this.when, this.at, added);
     return i > 0 && this.lacks(i) ? 0 : i;
   }
 
   private lacks(index: number): boolean {
-    return this.o.lacks?.(this.o.cfg, index, this.when) ?? false;
+    return this.o.lacks?.(this.o.cfg, index, this.when, this.at) ?? false;
   }
 
   private resetCounts(): void {
@@ -339,8 +345,9 @@ export class ChainRun {
   private pick(): number | null {
     const { cfg } = this.o;
     for (const from of [this.index, 0]) {
-      let i = nextIndex(cfg, from, this.when);
-      while (i !== null && (this.tried.has(i) || this.lacks(i))) i = nextIndex(cfg, i, this.when);
+      const after = (i: number) => nextIndex(cfg, i, this.when, this.at);
+      let i = after(from);
+      while (i !== null && (this.tried.has(i) || this.lacks(i))) i = after(i);
       if (i !== null) return i;
     }
     // Started further down the chain (memory): the layer's own source has not been asked yet.
@@ -354,7 +361,7 @@ export class ChainRun {
     }
     this.disarm();
     this.stopHearingOut();
-    if (this.index === 0) this.o.memory.primaryFailed(this.o.cfg, this.when, how);
+    if (this.index === 0) this.o.memory.primaryFailed(this.o.cfg, this.when, this.at, how);
     this.tried.add(this.index);
     const next = this.pick();
     if (next === null) this.exhaust();

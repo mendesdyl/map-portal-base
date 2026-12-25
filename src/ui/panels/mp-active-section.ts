@@ -10,7 +10,7 @@ import { clearLayers, moveLayer, removeLayers, selectLayer, updateLayer } from "
 import { resolveUi } from "../../core/ui";
 import { formatLatest } from "../../services/latestDates";
 import { layerVia } from "../../core/sourceChain";
-import { whenText } from "../../time/window";
+import { shownText } from "../../services/windowNotices";
 import { renderVersionTag, versionTagStyles } from "../versionTag";
 import "../mp-date-tag";
 import { icon } from "../icons";
@@ -123,7 +123,8 @@ export class MpActiveSection extends UserDataElement {
     const titleId = `t-${inst.uid}`;
     const opId = `op-${inst.uid}`;
     const lt = this.ctx.latest.latestFor(inst.id);
-    const name = inst.when ? `${cfg.title} (${whenText(inst.when)})` : cfg.title;
+    const badge = shownText(cfg, inst, this.state, this.ctx.active);
+    const name = inst.when ? `${cfg.title} (${badge})` : cfg.title;
     const pct = Math.round(inst.opacity * 100);
     return html`<li data-uid=${inst.uid} class=${sel ? "sel" : ""}>
       <div class="head">
@@ -148,7 +149,7 @@ export class MpActiveSection extends UserDataElement {
           @click=${() => this.ctx.store.update((st) => selectLayer(st, inst.uid))}
           @keydown=${(e: KeyboardEvent) => this.onReorderKey(e, inst.uid, ".title")}
         >
-          ${cfg.title} ${inst.when ? html`<span class="badge">${whenText(inst.when)}</span>` : nothing}
+          ${cfg.title} ${badge ? html`<span class="badge">${badge}</span>` : nothing}
         </button>
         <button
           type="button"
@@ -176,7 +177,7 @@ export class MpActiveSection extends UserDataElement {
         <mp-date-tag
           .ctx=${this.ctx}
           .layer=${cfg}
-          .when=${inst.when}
+          .inst=${inst}
           .fallbackText=${lt ? `Latest: ${formatLatest(lt)}` : undefined}
         ></mp-date-tag>
         ${renderViaBadge(this.ctx, inst, cfg)}

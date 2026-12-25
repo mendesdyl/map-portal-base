@@ -205,21 +205,22 @@ const noticeKey = (uid: string) => `latest:${uid}`;
  * When the user turns on a layer that no service covers in the selected window, raise the "no data for this
  * date" notice (the UI offers the jump to a day with data). Never moves the window by itself. The message
  * follows the window while it stays uncovered, and clears when the layer is removed, the window is
- * covered, or a service draws it after all (a snapshot can be a few hours behind).
+ * covered, or a service draws it after all (a snapshot can be a few hours behind). Start it after the map, which
+ * works out first what each layer shows.
  */
 export function watchCoverageNotices(
   store: Store<AppState>,
   config: Config,
   coverage: CoverageIndex,
   status: Pick<StatusBus, "push" | "clearFor">,
-  active?: Pick<ActiveSources, "get" | "subscribe">,
+  active: Pick<ActiveSources, "get" | "clock" | "subscribe">,
 ): () => void {
   /** By layer uid: the notices that are up, and what they are about. */
   const open = new Map<string, When>();
   /** What the layer would show, when nothing has data for it; else null. */
-  const missing = (id: string, when: When): When | null => {
+  const missing = ({ id, uid }: LayerInstance, when: When): When | null => {
     const cfg = config.layers.get(id);
-    const c = cfg && coverage.of(cfg, when);
+    const c = cfg && coverage.of(cfg, when, active.clock(uid));
     return c && !c.covered ? c.when : null;
   };
   const close = (uid: string) => {
@@ -234,26 +235,26 @@ export function watchCoverageNotices(
       noData: { layerId: id, layerUid: uid, when },
     });
   };
-  const offActive = active?.subscribe((uid) => {
+  const offActive = active.subscribe((uid) => {
     if (active.get(uid).status === "ok") close(uid);
   });
   const offStore = store.subscribe((next, prev) => {
     if (next.layers === prev.layers && sameWhen(next.when, prev.when)) return;
     for (const [uid, about] of [...open]) {
       const inst = next.layers.find((l) => l.uid === uid);
-      const when = inst ? missing(inst.id, next.when) : null;
+      const when = inst ? missing(inst, next.when) : null;
       if (!inst || !when) close(uid);
       else if (!sameWhen(when, about)) announce(inst, when);
     }
     if (next.layers === prev.layers) return;
     const before = new Set(prev.layers.map((l) => l.uid));
     for (const inst of next.layers) {
-      const when = before.has(inst.uid) || inst.when ? null : missing(inst.id, next.when);
+      const when = before.has(inst.uid) || inst.when ? null : missing(inst, next.when);
       if (when) announce(inst, when);
     }
   });
   return () => {
     offStore();
-    offActive?.();
+    offActive();
   };
 }

@@ -198,8 +198,6 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     const status = createStatusBus(5, clean);
     const active = createActiveSources();
     undo.push(watchSubDailyTime(store, config, latest));
-    undo.push(watchCoverageNotices(store, config, coverage, status, active));
-    undo.push(watchWindowLengths(store, config, status, active));
 
     // The key dialog and the tools get the whole context, which is complete before the first layer asks.
     const askForKey = (service: ServiceConfig) =>
@@ -228,6 +226,9 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
       scope,
     );
     undo.push(() => map.destroy());
+    // After the map: they speak about what it has drawn.
+    undo.push(watchCoverageNotices(store, config, coverage, status, active));
+    undo.push(watchWindowLengths(store, config, status, active));
     // My data: the user's own layers (kept in the browser) and the drop target on the map.
     initUserData(map, { config, ...say, storage: storage.local });
 

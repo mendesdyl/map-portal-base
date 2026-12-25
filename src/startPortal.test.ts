@@ -8,12 +8,20 @@ import VectorLayer from "ol/layer/Vector";
 import XYZ from "ol/source/XYZ";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pinsFeature } from "./fixtures/pinsFeature";
+import { dayWindow, whenText } from "./time/window";
+import { MpDateTag } from "./ui/mp-date-tag";
+import { addDefaultToCart, linksFor } from "./ui/tools/dataAccessState";
+import { openInfo } from "./ui/tools/infoDialog";
+import type { MpPointPopup } from "./ui/tools/mp-point-popup";
+import { studyLayerTool } from "./ui/tools/studyLayer";
 import {
   addLayer,
+  answerOf,
   focusTiles,
   isCorsHost,
   layerTools,
   repaintedLayer,
+  setWhen,
   standardPanels,
   standardSources,
   startPortal,
@@ -654,6 +662,159 @@ describe("a feature whose parts break takes nothing else with it", () => {
     expect(statusOf(two.ctx)).toEqual([["error", "Pins stuck: boom"]]);
     const drawn = two.ctx.map.dataGroup.getLayers().getArray();
     expect(drawn.map((l) => l.getOpacity())).toEqual([0.25, 0.25]);
+  });
+});
+
+describe("the window that the map drew", () => {
+  const minute = { min: 60, max: 1440 };
+  const timed = (id: string, window: object) =>
+    pins(
+      id,
+      { downloads: [{ id: "d", label: "D", url: `https://files.test/${id}?{start}/{end}` }] },
+      { type: "timed", time: { step: "PT10M", window } },
+    );
+  const drawn = vi.fn();
+  /** The window that a click asked about, by layer. */
+  const clicked = new Map<string, string>();
+  /** Says which window it was asked about, wherever it is asked. */
+  const saysWhen: Feature = {
+    id: "says-when",
+    setup(api) {
+      api.source("timed", (cfg, _inst, when) => {
+        drawn(cfg.id, whenText(when));
+        return { layer: new VectorLayer(), update: (_i, next) => drawn(cfg.id, whenText(next)) };
+      });
+      api.legend("timed", ({ when }) => ({ caption: `legend ${whenText(when)}` }));
+      api.identify({
+        id: "when",
+        gives: "value",
+        applies: (cfg) => (cfg.source as { type: string }).type === "timed",
+        identify: ({ cfg, when }) => {
+          clicked.set(cfg.id, whenText(when));
+          return answerOf([{ value: 1 }]);
+        },
+      });
+    },
+  };
+  const spaces = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
+  const drawnAgain = async (el: Element) => {
+    for (let i = 0; i < 3; i++) {
+      await new Promise((done) => setTimeout(done));
+      await (el as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    }
+    return el.shadowRoot!;
+  };
+
+  /** Everything that says which window the map shows of a layer. */
+  async function everyone({ mount, ctx }: Awaited<ReturnType<typeof start>>, id: string) {
+    const cfg = ctx.config.layers.get(id)!;
+    const inst = ctx.store.get().layers.find((l) => l.id === id)!;
+    ctx.store.update((s) => ({ ...s, selected: inst.uid }));
+
+    const legend = shellRoot(mount).querySelector("mp-legend")!;
+    (await drawnAgain(legend)).querySelector<HTMLElement>('.toggle[aria-expanded="false"]')?.click();
+    const name = `.name[aria-controls="leg-${inst.uid}"][aria-expanded="false"]`;
+    (await drawnAgain(legend)).querySelector<HTMLElement>(name)?.click();
+    const scale = (await drawnAgain(legend)).querySelector(`#leg-${inst.uid}`)?.textContent;
+
+    const popup = shellRoot(mount).querySelector<MpPointPopup>("mp-point-popup")!;
+    await popup.open({ lonLat: [0, 0], source: "click", pixel: [5, 5], resolution: 1000 });
+    const rows = [...(await drawnAgain(popup)).querySelectorAll("li")].map((li) => spaces(li.textContent));
+
+    const tag = Object.assign(new MpDateTag(), { ctx, layer: cfg, inst });
+    mount.append(tag);
+    (await drawnAgain(tag)).querySelector<HTMLElement>("button.date-tag")!.click();
+    const why = (await drawnAgain(tag)).querySelector("#why")?.textContent;
+    tag.remove();
+
+    openInfo(ctx, cfg, inst.uid);
+    const info =
+      shellRoot(mount).querySelector("mp-info-dialog") ?? document.querySelector("mp-info-dialog")!;
+    const services = (await drawnAgain(info)).querySelector(".services")?.textContent;
+    info.remove();
+
+    const before = ctx.store.get();
+    studyLayerTool.run(ctx, inst, cfg, mount);
+    const copy = ctx.store.get().layers.find((l) => l.id === id && l.when)!;
+    ctx.store.update(() => before);
+    return {
+      legend: spaces(scale),
+      popup: rows.find((row) => row.includes(cfg.title)),
+      clicked: clicked.get(id),
+      dateTag: spaces(why),
+      info: spaces(services),
+      studyCopy: whenText(copy.when!),
+      download: linksFor(ctx, inst, cfg)[0]!.url,
+      cart: addDefaultToCart(ctx, inst, cfg),
+    };
+  }
+
+  beforeEach(() => {
+    drawn.mockClear();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-14T12:34:00Z") });
+    sites["one"] = site("One", [
+      timed("hours", { minute }),
+      timed("both", { minute, day: { min: 1, max: 9 } }),
+    ]);
+    // Both are said to have ended before, so that the dates have something to say.
+    const over = { start: "2020-01-01", latest: "2026-12-01" };
+    sites["one"]["snapshots/latest.json"] = { layers: { hours: over, both: over } };
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["a step", "2026-12-14T12:47:00Z", "2026-12-14 12:40 UTC"],
+    ["midnight UTC", "2026-12-15T00:10:00Z", null],
+    ["two days", "2026-12-16T12:00:00Z", "2026-12-14 23:59 UTC"],
+  ])("is the one that everybody means, also once the clock is %s further", async (_what, later, next) => {
+    window.history.replaceState(null, "", "/?l=hours&l=both&d=2026-12-14,3d");
+    const one = await start("one", { features: [...standard(), saysWhen] });
+    const [hours, both] = [await everyone(one, "hours"), await everyone(one, "both")];
+    const [last, day] = ["24 hours to 2026-12-14 12:30 UTC", "2026-12-12 to 2026-12-14"];
+    expect(drawn.mock.calls).toEqual(
+      expect.arrayContaining([
+        ["hours", last],
+        ["both", day],
+      ]),
+    );
+    expect(hours).toMatchObject({
+      legend: expect.stringContaining(`legend ${last}`),
+      popup: expect.stringContaining(last),
+      clicked: last,
+      dateTag: expect.stringContaining("24 hours to 14 Dec 2026 12:30 UTC"),
+      info: expect.stringContaining("24 hours to 14 Dec 2026 12:30 UTC"),
+      studyCopy: last,
+      download: "https://files.test/hours?2026-12-13T12:30Z/2026-12-14T12:30Z",
+      cart: expect.stringContaining(last),
+    });
+    expect(both).toMatchObject({
+      legend: expect.stringContaining(`legend ${day}`),
+      popup: expect.stringContaining(day),
+      clicked: day,
+      dateTag: expect.stringContaining("12 Dec 2026 to 14 Dec 2026"),
+      studyCopy: day,
+      download: "https://files.test/both?2026-12-12/2026-12-14",
+    });
+
+    vi.setSystemTime(new Date(later));
+    drawn.mockClear();
+    const cart = { cart: expect.any(String) }; // it has them already
+    expect(await everyone(one, "hours")).toEqual({ ...hours, ...cart });
+    expect(await everyone(one, "both")).toEqual({ ...both, ...cart });
+    expect(drawn.mock.calls.filter(([, when]) => when !== last && when !== day)).toEqual([]);
+
+    // Something else is asked for: the map draws the newest, and they all move along.
+    one.ctx.store.update((s) => setWhen(s, dayWindow("2026-12-14", 5)));
+    const now = drawn.mock.calls.findLast(([id]) => id === "hours")![1] as string;
+    if (next) expect(now).toBe(`24 hours to ${next}`);
+    expect(now).not.toBe(last);
+    expect(await everyone(one, "hours")).toMatchObject({
+      legend: expect.stringContaining(`legend ${now}`),
+      popup: expect.stringContaining(now),
+      clicked: now,
+      studyCopy: now,
+      cart: expect.stringContaining(now),
+    });
   });
 });
 

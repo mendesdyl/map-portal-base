@@ -22,18 +22,19 @@ export function fallbackAt(cfg: LayerConfig, index: number): LayerFallback | nul
 }
 
 /**
- * True when the service at `index` has a day of what it would show. The layer's own source is always worth asking.
+ * True when the service at `index` has a day of what it would show of `when`, asked at `at`. The layer's own source is
+ * always worth asking.
  */
-export function covers(cfg: LayerConfig, index: number, when: When): boolean {
+export function covers(cfg: LayerConfig, index: number, when: When, at: Date): boolean {
   const f = fallbackAt(cfg, index);
   if (!f) return index === 0;
-  const shown = layerWindow(timeTemplate(f.source), when).when;
+  const shown = layerWindow(timeTemplate(f.source), when, at);
   return (!f.start || endDay(shown) >= f.start) && (!f.end || firstDay(shown) <= f.end);
 }
 
 /** The next chain position after `index` that covers the window, or null when there is none. */
-export function nextIndex(cfg: LayerConfig, index: number, when: When): number | null {
-  for (let i = index + 1; i < chainLength(cfg); i++) if (covers(cfg, i, when)) return i;
+export function nextIndex(cfg: LayerConfig, index: number, when: When, at: Date): number | null {
+  for (let i = index + 1; i < chainLength(cfg); i++) if (covers(cfg, i, when, at)) return i;
   return null;
 }
 

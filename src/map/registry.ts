@@ -37,7 +37,7 @@ export interface LayerContext {
   /** Which service draws each layer; written by layerSync, read by the UI. */
   active?: ActiveSources;
   /** The service at `index` of a layer's chain is known to miss this window (services/coverage.ts). */
-  lacks?: (cfg: LayerConfig, index: number, when: When) => boolean;
+  lacks?: (cfg: LayerConfig, index: number, when: When, at: Date) => boolean;
   /** The data files shipped with the site (latest dates, times of day, mirrored files). */
   snapshots: SnapshotClient;
 }

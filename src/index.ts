@@ -66,8 +66,6 @@ export {
   toMinuteWindow,
   whenText,
 } from "./time/window";
-/** What one layer shows of a window, and whether it can do that length. */
-export { layerWindow, shownWindow, type LayerWindow } from "./time/layerWindow";
 /** Fills `{YYYY}`, `{start}`, `{days}` and the like in an address. */
 export { fillTimeTokens } from "./time/template";
 /** Its first and last epoch millisecond, for a service that asks for both. */

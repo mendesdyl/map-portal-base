@@ -84,18 +84,14 @@ const spanCovers = (s: Pick<ServiceSpan, "start" | "end" | "gaps">, date: IsoDat
 const pick = (values: (string | null)[], best: (a: string, b: string) => boolean): string | null =>
   values.reduce((a, b) => (a && b ? (best(a, b) ? a : b) : (a ?? b)), null);
 
-export function layerCoverage(
-  cfg: LayerConfig,
-  facts: CoverageFacts,
-  when: When,
-  now: Date = new Date(),
-): LayerCoverage {
+/** `when` is what is asked of the layer, and `at` the clock when it was: see `ActiveSources.clock`. */
+export function layerCoverage(cfg: LayerConfig, facts: CoverageFacts, when: When, at: Date): LayerCoverage {
   const published = (source: LayerConfig["source"]) => {
     const key = sourceKey(source);
     return key ? facts.sources?.[key] : undefined;
   };
   const spans: ServiceSpan[] = [];
-  const shownBy = (index: number) => layerWindow(timeTemplate(layerVia(cfg, index).source), when, now).when;
+  const shownBy = (index: number) => layerWindow(timeTemplate(layerVia(cfg, index).source), when, at);
   const add = (s: Omit<ServiceSpan, "covers" | "lacks">) => {
     const days = daysOf(shownBy(s.index));
     spans.push({

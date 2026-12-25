@@ -1,55 +1,55 @@
-// Says when a layer on the map cannot show the length of the window that is asked for, and what it shows instead.
-// One message for all of them: the status bar holds a few, and none of these may push an error off it.
-import { fallbackAt } from "../core/sourceChain";
+// Says when a layer on the map shows less than the window that is asked for, and what it shows instead: on its card
+// and in the legend for as long as that is so (`shownText`), and for a layer that takes a window also with a message
+// that offers the length it can show. One message for all of them, beside the ones about what went wrong.
 import { setWhen, updateLayer } from "../core/actions";
-import { isSubDaily, parseStep, timeTemplate } from "../core/steps";
+import { timeTemplate } from "../core/steps";
 import type { Store } from "../core/store";
-import type { AppState, Config, LayerConfig, LayerInstance, TimeTemplate, When } from "../core/types";
-import { layerWindow } from "../time/layerWindow";
-import { lengthOf, lengthText, MIN_MINUTES, resizeWindow, sameWhen } from "../time/window";
+import type { AppState, Config, LayerConfig, LayerInstance, When } from "../core/types";
+import { showsAll } from "../time/layerWindow";
+import { lengthOf, lengthText, resizeWindow, sameWhen, whenText } from "../time/window";
 import type { ActiveSources } from "./activeSources";
 import type { StatusBus } from "./status";
 
 const KEY = "window-length";
 
-/** What a service shows, as lengths: one day or one slot, unless its config has more. */
-function lengths(time: TimeTemplate | undefined): TimeTemplate {
-  if (time?.window) return time;
-  const step = time ? parseStep(time.step) : null;
-  const one = { min: 1, max: 1 };
-  const slot = { min: MIN_MINUTES, max: MIN_MINUTES };
-  return { step: "P1D", ...time, window: step && isSubDaily(step) ? { minute: slot } : { day: one } };
+type Shown = Pick<ActiveSources, "cfgFor" | "shown">;
+
+/** What a layer shows when that is less than it is asked for, or another length; else null. */
+function misfit(cfg: LayerConfig, inst: LayerInstance, state: AppState, active: Shown): When | null {
+  const shown = active.shown(cfg, inst, state);
+  const all = [cfg, active.cfgFor(cfg, inst)].every((c) =>
+    showsAll(timeTemplate(c.source), inst.when ?? state.when, shown),
+  );
+  return all ? null : shown;
 }
 
-interface Misfit {
-  inst: LayerInstance;
-  title: string;
-  asked: When;
-  shown: When;
+/** The window to put beside a layer's name: of a pinned one always, else only when it is not the portal's. */
+export function shownText(
+  cfg: LayerConfig,
+  inst: LayerInstance,
+  state: AppState,
+  active: Shown,
+): string | null {
+  const when = inst.when ? active.shown(cfg, inst, state) : misfit(cfg, inst, state, active);
+  return when && whenText(when);
 }
 
-/** What a layer shows when that is not the length asked for. A layer that takes no window has none to miss. */
-function misfit(cfg: LayerConfig, inst: LayerInstance, index: number, state: AppState): Misfit | null {
-  if (!inst.visible || !timeTemplate(cfg.source)?.window) return null;
-  const asked = inst.when ?? state.when;
-  const source = fallbackAt(cfg, index)?.source ?? cfg.source;
-  const { when: shown, exact } = layerWindow(lengths(timeTemplate(source)), asked);
-  return exact ? null : { inst, title: cfg.title, asked, shown };
-}
-
-/** Keeps the message up to date with the state and with the service that draws each layer. */
+/** Keeps the message up to date with the state and with what the map draws. Start it after the map. */
 export function watchWindowLengths(
   store: Store<AppState>,
   config: Config,
   status: Pick<StatusBus, "push" | "clearFor">,
-  active: Pick<ActiveSources, "get" | "subscribe">,
+  active: Shown & Pick<ActiveSources, "subscribe">,
 ): () => void {
   let said = "";
   const check = () => {
     const state = store.get();
     const all = state.layers.flatMap((inst) => {
       const cfg = config.layers.get(inst.id);
-      return (cfg && misfit(cfg, inst, active.get(inst.uid).index, state)) || [];
+      // A layer that takes no window has no length to choose.
+      if (!cfg || !inst.visible || !timeTemplate(cfg.source)?.window) return [];
+      const shown = misfit(cfg, inst, state, active);
+      return shown ? [{ inst, title: cfg.title, asked: inst.when ?? state.when, shown }] : [];
     });
     const text = all
       .map((m) => `${m.title} shows ${lengthText(m.shown)}, not ${lengthText(m.asked)}.`)
@@ -64,6 +64,7 @@ export function watchWindowLengths(
     status.push({
       level: "info",
       uid: KEY,
+      standing: true,
       text,
       action: {
         label: `Use ${lengthText(shown)}`,

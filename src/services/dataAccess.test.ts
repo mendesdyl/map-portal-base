@@ -31,6 +31,7 @@ const layer = (downloads?: LayerConfig["downloads"], step = "P1D") =>
     source: { type: "xyz-time", time: { step } },
     ...(downloads ? { downloads } : {}),
   }) as unknown as LayerConfig;
+const AT = new Date("2026-12-14T12:00:00Z");
 const BOX: Extent4326 = [-72.25, 35, -64.5, 41.5];
 
 describe("coordinates", () => {
@@ -48,7 +49,7 @@ describe("coordinates", () => {
 
 describe("downloadLinks", () => {
   it("fills the date and extent, in config order, and names the file", () => {
-    expect(downloadLinks(layer([file, subset]), dayWindow("2026-01-08"), BOX)).toEqual([
+    expect(downloadLinks(layer([file, subset]), dayWindow("2026-01-08"), BOX, AT)).toEqual([
       {
         id: "file",
         label: "Full file",
@@ -67,7 +68,7 @@ describe("downloadLinks", () => {
     ]);
   });
   it("asks for several days only where the address takes them; elsewhere for the last one, as on the map", () => {
-    const [whole, cut] = downloadLinks(layer([file, subset]), dayWindow("2026-01-11", 4), BOX);
+    const [whole, cut] = downloadLinks(layer([file, subset]), dayWindow("2026-01-11", 4), BOX, AT);
     expect(whole).toMatchObject({ when: "2026-01-11", filename: "202601110000-sst.nc" });
     expect(cut!.url).toContain("time=2026-01-08/2026-01-11");
     expect(cut!.when).toBe("2026-01-08 to 2026-01-11");
@@ -77,6 +78,7 @@ describe("downloadLinks", () => {
       layer([file, subset], "PT1H"),
       minuteWindow("2026-01-11T12:07Z", 1440),
       BOX,
+      AT,
     );
     expect(whole).toMatchObject({ when: "2026-01-11 12:00 UTC", filename: "202601111200-sst.nc" });
     expect(cut!.url).toContain("time=2026-01-10/2026-01-11");
@@ -84,27 +86,27 @@ describe("downloadLinks", () => {
   it("asks a layer that takes a window for exactly what it shows", () => {
     const time = { step: "PT10M", window: { minute: { min: 10, max: 720 } } };
     const cfg = { ...layer([subset]), source: { type: "xyz-time", time } } as unknown as LayerConfig;
-    const [cut] = downloadLinks(cfg, minuteWindow("2026-01-11T12:07Z", 1440), BOX);
+    const [cut] = downloadLinks(cfg, minuteWindow("2026-01-11T12:07Z", 1440), BOX, AT);
     expect(cut!.url).toContain("time=2026-01-11T00:07Z/2026-01-11T12:07Z");
     expect(cut!.when).toBe("12 hours to 2026-01-11 12:07 UTC");
   });
   it("clamps the extent", () => {
-    expect(downloadLinks(layer([subset]), dayWindow("2026-01-08"), [200, 95, -200, -95])[0]!.url).toContain(
-      "bbox=-90,-180,90,180",
-    );
+    expect(
+      downloadLinks(layer([subset]), dayWindow("2026-01-08"), [200, 95, -200, -95], AT)[0]!.url,
+    ).toContain("bbox=-90,-180,90,180");
   });
   it("asks a sub-daily product for one of its own slots", () => {
     const at = (step: string) =>
-      downloadLinks(layer([file], step), minuteWindow("2026-01-08T12:07Z"), BOX)[0]!.filename;
+      downloadLinks(layer([file], step), minuteWindow("2026-01-08T12:07Z"), BOX, AT)[0]!.filename;
     expect(at("PT1H")).toBe("202601081200-sst.nc");
     expect(at("PT5M")).toBe("202601081205-sst.nc");
   });
   it("falls back to the layer id when the URL has no file name", () => {
     const d = { id: "x", label: "X", url: "https://d.example/?d={start}" };
-    expect(downloadLinks(layer([d]), dayWindow("2026-01-08"), BOX)[0]!.filename).toBe("sst");
+    expect(downloadLinks(layer([d]), dayWindow("2026-01-08"), BOX, AT)[0]!.filename).toBe("sst");
   });
   it("offers nothing for a layer without downloads", () => {
-    expect(downloadLinks(layer(), dayWindow("2026-01-08"), BOX)).toEqual([]);
+    expect(downloadLinks(layer(), dayWindow("2026-01-08"), BOX, AT)).toEqual([]);
     expect(hasDownloads(layer())).toBe(false);
     expect(hasDownloads(layer([]))).toBe(false);
     expect(hasDownloads(layer([file]))).toBe(true);
@@ -113,7 +115,7 @@ describe("downloadLinks", () => {
 
 describe("defaultLink (the cart button)", () => {
   const pick = (downloads: LayerConfig["downloads"], mode: "global" | "view" | "box") =>
-    defaultLink(layer(downloads), dayWindow("2026-01-08"), mode, GLOBAL_EXTENT)?.id;
+    defaultLink(layer(downloads), dayWindow("2026-01-08"), mode, GLOBAL_EXTENT, AT)?.id;
   it("takes the whole file for the global extent, and a subset for the view or a box", () => {
     expect([usesExtent(file), usesExtent(subset)]).toEqual([false, true]);
     expect(pick([file, subset], "global")).toBe("file");

@@ -61,6 +61,7 @@ interface Reader {
 
 const LIMIT_MS = 100;
 const DAY = "2026-12-10";
+const AT = new Date(`${DAY}T12:00:00Z`);
 const text = (body: Body) => (typeof body === "string" ? body : JSON.stringify(body));
 const bytesOf = (body: Body): Uint8Array<ArrayBuffer> =>
   new Uint8Array(body instanceof Uint8Array ? body : new TextEncoder().encode(text(body)));
@@ -561,7 +562,9 @@ const SITE_FILES: Reader[] = [
     read: () =>
       soon(
         loadCoverage(client(), stopped).then((c) =>
-          c.of(dated, dayWindow(DAY)).covered && !c.lacks(dated, 1, dayWindow(DAY)) ? "unknown" : "none",
+          c.of(dated, dayWindow(DAY), AT).covered && !c.lacks(dated, 1, dayWindow(DAY), AT)
+            ? "unknown"
+            : "none",
         ),
       ),
   },
@@ -590,7 +593,7 @@ const SITE_FILES: Reader[] = [
     read: () =>
       soon(
         loadCoverage(client(), noLatestDates).then((c) =>
-          c.of(alone, dayWindow(DAY)).none ? "none" : "unknown",
+          c.of(alone, dayWindow(DAY), AT).none ? "none" : "unknown",
         ),
       ),
   },

@@ -20,7 +20,7 @@ import type {
 import { paletteFor } from "../../core/palettes";
 import { serviceOf } from "../../core/sourceChain";
 import { effectiveOutside } from "../../core/outsideRange";
-import { whenText } from "../../time/window";
+import { shownText } from "../../services/windowNotices";
 import { clampCrop, toCropMode, toStretchMode } from "../../core/crop";
 import { activeCrop, effectiveStyle } from "../../core/layerStyle";
 import type { AppContext } from "../context";
@@ -578,7 +578,8 @@ export class MpPaletteWindow extends MpElement {
     const units = this.cfg.style?.units;
     const choices = paletteChoices(this.ctx.config.palettes, st.palette);
     const k = kelvinRange(range, units);
-    const heading = `Palette: ${this.cfg.title}${inst.when ? ` (${whenText(inst.when)})` : ""}`;
+    const pin = this.pinOf(inst);
+    const heading = `Palette: ${this.cfg.title}${pin ? ` (${pin})` : ""}`;
     return html`<mp-float-window
       window-id="palette"
       .ctx=${this.ctx}
@@ -593,6 +594,11 @@ export class MpPaletteWindow extends MpElement {
     >
       ${canStyle(this.cfg, this.drawn, this.repainted) ? this.renderControls(g, inst, st.palette, choices, range, units, k, st.scale) : this.renderCannot()}
     </mp-float-window>`;
+  }
+
+  /** The window that a pinned layer shows. */
+  private pinOf(inst: LayerInstance): string | null {
+    return this.cfg && inst.when ? shownText(this.cfg, inst, this.state, this.ctx.active) : null;
   }
 
   private renderCannot() {
@@ -616,7 +622,7 @@ export class MpPaletteWindow extends MpElement {
       ${
         inst.when
           ? html`<p class="study muted">
-              Study copy pinned to <span class="badge">${whenText(inst.when)}</span>
+              Study copy pinned to <span class="badge">${this.pinOf(inst)}</span>
             </p>`
           : nothing
       }

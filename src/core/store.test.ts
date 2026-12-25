@@ -19,6 +19,35 @@ describe("createStore", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
+  it("tells everybody about a change that a listener makes after the one it answers", () => {
+    const s = createStore({ layer: "", time: "" });
+    s.subscribe((next) => s.update((x) => (next.layer && !x.time ? { ...x, time: "11:30" } : x)));
+    const heard = vi.fn();
+    s.subscribe(heard);
+    s.update((x) => ({ ...x, layer: "slots" }));
+    const [first, second] = [
+      { layer: "slots", time: "" },
+      { layer: "slots", time: "11:30" },
+    ];
+    expect(heard.mock.calls).toEqual([
+      [first, { layer: "", time: "" }],
+      [second, first],
+    ]);
+  });
+
+  it("goes on telling after a listener broke", () => {
+    const s = createStore({ n: 1 });
+    const off = s.subscribe(() => {
+      throw new Error("broken");
+    });
+    expect(() => s.update(() => ({ n: 2 }))).toThrow("broken");
+    off();
+    const heard = vi.fn();
+    s.subscribe(heard);
+    s.update(() => ({ n: 3 }));
+    expect(heard.mock.calls).toEqual([[{ n: 3 }, { n: 2 }]]);
+  });
+
   it("unsubscribes", () => {
     const s = createStore({ n: 1 });
     const fn = vi.fn();

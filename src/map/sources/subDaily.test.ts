@@ -5,7 +5,7 @@ import gridded from "../../../public/config/layers/gridded.json";
 import imagery from "../../../public/config/layers/imagery.json";
 import { isSubDaily, parseStep } from "../../core/steps";
 import type { LayerConfig, TimeTemplate, XyzTimeSource } from "../../core/types";
-import { shownWindow } from "../../time/layerWindow";
+import { layerWindow } from "../../time/layerWindow";
 import { dayWindow, minuteWindow } from "../../time/window";
 import { tileUrl } from "./xyzTimeParams";
 
@@ -29,10 +29,11 @@ describe("sub-daily inventory", () => {
   });
   it.each(Object.keys(INVENTORY))("%s asks for the tiles of the snapped slot", (id) => {
     const src = all.find((l) => l.id === id)!.source as XyzTimeSource;
-    const shown = shownWindow(src, {}, { when: minuteWindow("2026-12-14T23:47Z", 1440) }).when;
+    const at = new Date("2026-12-14T23:47:00Z");
+    const shown = layerWindow(src.time, minuteWindow("2026-12-14T23:47Z", 1440), at);
     expect(shown).toEqual(minuteWindow("2026-12-14T23:40Z"));
     expect(tileUrl(src, shown, [2, 1, 1])).toContain("/2026-12-14T23:40:00Z/");
-    const day = shownWindow(src, {}, { when: dayWindow("2026-12-14") }).when;
+    const day = layerWindow(src.time, dayWindow("2026-12-14"), at);
     expect(tileUrl(src, day, [2, 1, 1])).toContain("T00:00:00Z/");
   });
 });

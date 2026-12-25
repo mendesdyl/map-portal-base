@@ -15,9 +15,10 @@ export interface CoverageSnapshot {
 }
 
 export interface CoverageIndex {
-  of(cfg: LayerConfig, when: When): LayerCoverage;
+  /** `at` is the clock that what the layer shows was worked out with: `ActiveSources.clock`. */
+  of(cfg: LayerConfig, when: When, at: Date): LayerCoverage;
   /** The service at `index` of the layer's chain is known to miss everything it would show of this window. */
-  lacks(cfg: LayerConfig, index: number, when: When): boolean;
+  lacks(cfg: LayerConfig, index: number, when: When, at: Date): boolean;
 }
 
 const STATES: readonly string[] = ["removed", "empty", "error"];
@@ -44,9 +45,9 @@ export function createCoverage(latest: LatestDates, snap: CoverageSnapshot | nul
     return d && STATES.includes(d.state) ? d : null;
   };
   const sources = readSources(snap?.sources);
-  const of = (cfg: LayerConfig, when: When) =>
-    layerCoverage(cfg, { own: latest.latestFor(cfg.id), down: downOf(cfg.id), sources }, when);
-  return { of, lacks: (cfg, index, when) => of(cfg, when).spans[index]?.lacks ?? false };
+  const of = (cfg: LayerConfig, when: When, at: Date) =>
+    layerCoverage(cfg, { own: latest.latestFor(cfg.id), down: downOf(cfg.id), sources }, when, at);
+  return { of, lacks: (cfg, index, when, at) => of(cfg, when, at).spans[index]?.lacks ?? false };
 }
 
 export async function loadCoverage(
