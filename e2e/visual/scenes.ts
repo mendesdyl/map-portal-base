@@ -1,0 +1,287 @@
+// The portal with fixed data, clock and backdrop, and every surface of it brought on screen, for the tests here.
+import { expect, type Page } from "@playwright/test";
+import type { LookConfig } from "../../src/core/types";
+import type { AppContext } from "../../src/index";
+import { editConfig, expandLegend, mockCoverage, prepare, waitForRender } from "../helpers";
+import { makePng } from "../png";
+
+const CORS = { "access-control-allow-origin": "*" };
+const solid = (v: number) => makePng(256, () => [v, v, v, 255]);
+/** Blocks of 64, 16 and 4 px in strong colours, black and white: harder on glass than any imagery. */
+const COLOURS = [
+  [255, 255, 255],
+  [0, 0, 0],
+  [214, 40, 20],
+  [255, 226, 60],
+  [16, 74, 158],
+  [30, 140, 60],
+  [150, 210, 255],
+  [120, 70, 30],
+] as const;
+const busy = makePng(256, (x, y) => {
+  const cell = [64, 16, 4][((x >> 6) + (y >> 6)) % 3]!;
+  const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)];
+  return [...COLOURS[(cx * 3 + cy * 5 + ((cx * cy) % 7)) % COLOURS.length]!, 255];
+});
+const BACKDROPS = { black: solid(0), white: solid(255), busy };
+export type Backdrop = keyof typeof BACKDROPS;
+export const backdrops = Object.keys(BACKDROPS) as Backdrop[];
+const clear = makePng(256, () => [0, 0, 0, 0]);
+
+/** Two accents that a portal might set: the base's own blue, and a warm orange with a tint of its own. */
+export const LOOKS: Record<"base" | "warm", LookConfig | undefined> = {
+  base: undefined,
+  warm: {
+    accent: { light: "#a63c00", dark: "#ff9d4d" },
+    tint: { light: "#fdfaf6", dark: "#1a1512" },
+  },
+};
+export type Look = keyof typeof LOOKS;
+
+type Window_ = { __mp: AppContext };
+
+const shown = new WeakMap<Page, Backdrop>();
+
+export interface Scene {
+  look?: Look;
+  /** Size of the portal in the page; without it, it fills the page. */
+  box?: [width: number, height: number];
+  /** Address fields for the layers. */
+  layers?: string;
+  /** Text that differs from the demo's: a notice, for one. */
+  notices?: object[];
+}
+
+export async function openScene(page: Page, { look = "base", box, layers = "", notices }: Scene = {}) {
+  await prepare(page);
+  await mockCoverage(page.context());
+  shown.set(page, shown.get(page) ?? "busy");
+  // Everything that draws a map is the backdrop, or clear: the data layers stay in the list and the legend.
+  await page.route(/^https?:\/\/(?!localhost)\S*\/\d+\/\d+\/\d+(\.\w+)?$/, (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      headers: CORS,
+      body: /arcgisonline/.test(route.request().url()) ? BACKDROPS[shown.get(page)!] : clear,
+    }),
+  );
+  await editConfig<{ ui: { look?: LookConfig } }>(page, "app.json", (doc) => {
+    if (LOOKS[look]) doc.ui.look = LOOKS[look];
+  });
+  if (notices) await page.route("**/config/notices.json", (r) => r.fulfill({ json: { notices } }));
+  await page.emulateMedia({ reducedMotion: "reduce" }); // everything is measured where it comes to rest
+  await page.clock.install({ time: new Date("2026-12-14T12:00:00Z") });
+  await page.goto(
+    `/e2e/pages/look.html?v=-68,23,3&d=2026-12-10${layers}${box ? `#box=${box.join("x")}` : ""}`,
+  );
+  await page.waitForFunction(() => Boolean((window as unknown as Partial<Window_>).__mp));
+  await waitForRender(page);
+}
+
+/** Put another picture under the portal, without loading the page again. */
+export async function setBackdrop(page: Page, backdrop: Backdrop) {
+  if (shown.get(page) === backdrop) return;
+  shown.set(page, backdrop);
+  await page.evaluate(() => {
+    const { map } = (window as unknown as Window_).__mp.map;
+    for (const layer of map.getAllLayers()) {
+      const source = layer.getSource() as { getUrls?(): string[] | null; refresh(): void } | null;
+      if (source?.getUrls?.()?.some((u) => u.includes("arcgisonline"))) source.refresh(); // the basemap
+    }
+  });
+  await waitForRender(page);
+}
+
+export type Surface = "glass" | "solid" | "contrast";
+/** Choose the mode as the Display settings do. Chromium cannot pretend to a system that wants solid panels. */
+export async function setMode(page: Page, theme: "light" | "dark", surface: Surface) {
+  await page.evaluate(
+    ([colours, surfaces]) =>
+      (window as unknown as Window_).__mp.display.choose({ colours, surfaces, motion: "still" }),
+    [theme, surface] as const,
+  );
+  await expect(page.locator(".mp-portal")).toHaveAttribute("data-surface", surface);
+}
+
+/** Say something on the page, as a layer would. */
+export const status = (page: Page, message: object) =>
+  page.evaluate((m) => {
+    const ctx = (window as unknown as Window_).__mp;
+    ctx.status.push({
+      ...m,
+      ...("action" in m ? { action: { label: "Try again", run: () => undefined } } : {}),
+    } as never);
+  }, message);
+
+/** Say that the layer "Sea level anomaly" has nothing for the selected day. */
+export const noData = async (page: Page) => {
+  await page.evaluate(() => {
+    const { status, store } = (window as unknown as Window_).__mp;
+    const { date, layers } = store.get();
+    const { uid } = layers.find((l) => l.id === "level")!;
+    status.push({
+      level: "info",
+      text: `Sea level anomaly has no data for ${date}.`,
+      uid: `${uid}:look`,
+      noData: { layerId: "level", date, layerUid: uid },
+    });
+  });
+  await expect(page.locator("mp-nodata-notice .notice")).toBeVisible();
+};
+
+export const openPanel = async (page: Page, name: string) => {
+  const button = page
+    .locator("mp-app .rail")
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .first();
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+};
+const clickMap = async (page: Page) => {
+  await page.locator(".mp-map").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("mp-point-popup").getByRole("dialog")).toBeVisible();
+};
+
+const DATA = "&l=sst-mur&l=level&l=cities";
+const NOTICE = {
+  id: "work",
+  severity: "warning",
+  title: "Maintenance on Tuesday",
+  text: "Some layers may answer slowly.",
+  links: [{ text: "Read more", url: "https://docs.example/work" }],
+  dismissible: true,
+};
+const FIRST_VISIT = () => localStorage.removeItem("mp.tour.v1");
+
+export interface View extends Scene {
+  /** Brings the surfaces on screen. */
+  show?: (page: Page) => Promise<void>;
+  /** Surfaces to picture one by one; the whole view is measured either way. */
+  surfaces: Record<string, string>;
+  firstVisit?: boolean;
+}
+
+/** Between them these show every surface there is. */
+export const VIEWS: Record<string, View> = {
+  layers: {
+    layers: `${DATA}&l=hourly&t=06:00Z`,
+    notices: [NOTICE],
+    firstVisit: true,
+    show: async (page) => {
+      await page
+        .locator("mp-active-section")
+        .getByRole("button", { name: /^On the map/ })
+        .click();
+      await expandLegend(page);
+      await status(page, {
+        level: "error",
+        text: "World cities: the service did not answer (HTTP 503).",
+        action: 1,
+      });
+      await status(page, { level: "busy", text: "Loading Sea level anomaly" });
+    },
+    surfaces: {
+      rail: "mp-app .rail",
+      drawer: "mp-app .drawer",
+      "date-bar": "mp-datebar .bar",
+      legend: "mp-legend section.legend",
+      status: "mp-status",
+      notices: "mp-notices",
+      "map-tools": "mp-map-tools .tools",
+      zoom: ".ol-zoom",
+      coordinates: "mp-readout",
+      credits: "mp-attribution",
+    },
+  },
+  toolkit: {
+    layers: DATA,
+    show: async (page) => {
+      await openPanel(page, "Toolkit");
+      await noData(page);
+      await page.getByRole("button", { name: /^(Hide|Collapse|Retract).*date/i }).click();
+    },
+    surfaces: { drawer: "mp-app .drawer", "no-data": "mp-nodata-notice", "date-pill": "mp-datebar .pill" },
+  },
+  popup: {
+    layers: DATA,
+    show: async (page) => {
+      await openPanel(page, "Basemaps");
+      await clickMap(page);
+    },
+    surfaces: { drawer: "mp-app .drawer", popup: "mp-point-popup .popup" },
+  },
+  help: {
+    layers: DATA,
+    show: (page) => openPanel(page, "Help"),
+    surfaces: { drawer: "mp-app .drawer" },
+  },
+  "my-data": {
+    layers: DATA,
+    show: (page) => openPanel(page, "My data"),
+    surfaces: { drawer: "mp-app .drawer" },
+  },
+  download: {
+    layers: DATA,
+    show: async (page) => {
+      await openPanel(page, "Download");
+      await page.keyboard.press("Escape");
+      await openPanel(page, "Layers");
+      await page
+        .locator("mp-active-section")
+        .getByRole("button", { name: /^On the map/ })
+        .click();
+      await page
+        .locator("mp-active-section")
+        .getByRole("button", { name: /^Download data/ })
+        .first()
+        .click();
+      await expect(page.locator("mp-data-menu")).toBeAttached();
+    },
+    surfaces: { menu: "mp-data-menu .menu" },
+  },
+  description: {
+    layers: DATA,
+    show: async (page) => {
+      await openPanel(page, "Layers");
+      await page
+        .locator("mp-layers-panel")
+        .getByRole("button", { name: /^Layer description/ })
+        .first()
+        .click();
+      await expect(page.locator("dialog[open]")).toBeVisible();
+    },
+    surfaces: { dialog: "dialog[open]" },
+  },
+  palette: {
+    layers: DATA,
+    show: async (page) => {
+      await openPanel(page, "Layers");
+      await page
+        .locator("mp-active-section")
+        .getByRole("button", { name: /^On the map/ })
+        .click();
+      await page
+        .locator("mp-active-section")
+        .getByRole("button", { name: /^Edit palette/ })
+        .first()
+        .click();
+      await expect(page.locator("mp-palette-window")).toBeAttached();
+    },
+    surfaces: { window: "mp-float-window .window" },
+  },
+  tour: {
+    layers: DATA,
+    show: async (page) => {
+      await openPanel(page, "Help");
+      await page.getByRole("button", { name: "Take the tour" }).click();
+      await expect(page.locator("mp-tour").getByRole("dialog")).toBeVisible();
+    },
+    surfaces: { card: "mp-tour [role=dialog]" },
+  },
+};
+
+export async function openView(page: Page, view: View) {
+  if (view.firstVisit) await page.addInitScript(FIRST_VISIT);
+  await openScene(page, view);
+  await view.show?.(page);
+}

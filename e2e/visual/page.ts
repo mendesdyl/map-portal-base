@@ -1,0 +1,185 @@
+// What the tests here ask of the page itself. Each function runs in the browser, so it holds all that it needs.
+import type { Page } from "@playwright/test";
+import type { Box } from "./pixels";
+
+export interface Mark extends Box {
+  /** Where it is and what it says, for the message of a failure. */
+  name: string;
+  /** The least contrast that WCAG 2.1 AA asks for. */
+  least: number;
+}
+
+/**
+ * The page without its writing and icons, or without focus rings, so that what lies behind them can be measured.
+ * "" puts them back.
+ */
+export const strip = (page: Page, what: "" | "ink" | "rings") =>
+  page.evaluate((hide) => {
+    const RULES = {
+      "": "",
+      ink: `*, *::before, *::after, *::placeholder { -webkit-text-fill-color: transparent !important;
+              text-decoration-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; }
+            svg { visibility: hidden !important; }`,
+      rings: "* { outline-color: transparent !important; } *:focus-visible { box-shadow: none !important; }",
+    };
+    const w = window as unknown as { __strip?: CSSStyleSheet };
+    const sheet = (w.__strip ??= new CSSStyleSheet());
+    sheet.replaceSync(RULES[hide]);
+    const dress = (root: Document | ShadowRoot) => {
+      if (!root.adoptedStyleSheets.includes(sheet))
+        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      for (const el of root.querySelectorAll("*")) if (el.shadowRoot) dress(el.shadowRoot);
+    };
+    dress(document);
+  }, what);
+
+/** Every line of text and every icon that is on screen, but for those of disabled controls, which WCAG leaves out. */
+export const marks = (page: Page): Promise<Mark[]> =>
+  page.evaluate(() => {
+    const out: Mark[] = [];
+    const deep = (x: number, y: number) => {
+      let el = document.elementFromPoint(x, y);
+      while (el?.shadowRoot) {
+        const inner: Element | null = el.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === el) break;
+        el = inner;
+      }
+      return el;
+    };
+    const parent = (n: Node): Node | null => n.parentNode ?? (n as ShadowRoot).host ?? null;
+    const onTop = (el: Element, r: DOMRect) => {
+      if (getComputedStyle(el).pointerEvents === "none") return true;
+      const hit = deep(r.x + r.width / 2, r.y + r.height / 2);
+      for (let n: Node | null = hit; n; n = parent(n)) if (n === el) return true;
+      return Boolean(hit && el.contains(hit));
+    };
+    const host = (el: Element) => (el.getRootNode() as Partial<ShadowRoot>).host?.localName ?? "page";
+    const add = (el: Element, r: DOMRect, what: string, least: number) => {
+      if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0) return;
+      if (r.top > innerHeight || r.left > innerWidth || !onTop(el, r)) return;
+      out.push({ name: `${host(el)}: ${what}`, least, x: r.x, y: r.y, width: r.width, height: r.height });
+    };
+    const walk = (root: ParentNode) => {
+      for (const el of root.querySelectorAll<HTMLElement>("*")) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        if (el.closest(":disabled, [aria-disabled=true], option, script, style")) continue;
+        const style = getComputedStyle(el);
+        const size = parseFloat(style.fontSize);
+        const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+        if (el.matches("svg"))
+          add(el, el.getBoundingClientRect(), `icon in ${el.parentElement?.className ?? ""}`, 3);
+        else if (el.matches("select, input:not([type=range], [type=checkbox], [type=radio], [type=color])"))
+          add(el, el.getBoundingClientRect(), `<${el.localName}> ${el.id}`, large ? 3 : 4.5);
+        else
+          for (const node of el.childNodes) {
+            if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const r of range.getClientRects())
+              add(el, r, `"${node.textContent.trim().slice(0, 40)}"`, large ? 3 : 4.5);
+          }
+      }
+    };
+    walk(document);
+    return out;
+  });
+
+export interface Control extends Box {
+  name: string;
+  /** What lies on top of its middle, if it is something else. */
+  coveredBy: string | null;
+  /** How far it sticks out of the portal, in px. */
+  outside: number;
+}
+
+/** Every button, link and field that is on screen (not scrolled out of view), and what covers it. */
+export const controls = (page: Page): Promise<Control[]> =>
+  page.evaluate(() => {
+    const parent = (n: Node): Element | null => {
+      const slot = (n as Element).assignedSlot;
+      if (slot) return slot;
+      const p = n.parentNode;
+      return p instanceof ShadowRoot ? p.host : p instanceof Element ? p : null;
+    };
+    const label = (el: Element) =>
+      `${(el.getRootNode() as Partial<ShadowRoot>).host?.localName ?? "map"} ${el.localName} "${(
+        el.getAttribute("aria-label") ??
+        el.textContent ??
+        ""
+      )
+        .trim()
+        .replace(/\s+/g, " ")
+        .slice(0, 40)}"`;
+    const deep = (x: number, y: number) => {
+      let el = document.elementFromPoint(x, y);
+      while (el?.shadowRoot) {
+        const inner: Element | null = el.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === el) break;
+        el = inner;
+      }
+      return el;
+    };
+    const portal = document.querySelector(".mp-portal")!.getBoundingClientRect();
+    const out: Control[] = [];
+    const walk = (root: ParentNode) => {
+      for (const el of root.querySelectorAll<HTMLElement>("*")) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+        if (!el.matches("button, a[href], input, select, textarea, summary, [role=button]")) continue;
+        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        // The part of it that the boxes round it let through.
+        let [x0, y0, x1, y1] = [r.left, r.top, r.right, r.bottom];
+        for (let p = parent(el); p; p = parent(p)) {
+          const { overflowX, overflowY, position } = getComputedStyle(p);
+          const b = p.getBoundingClientRect();
+          if (overflowX !== "visible") [x0, x1] = [Math.max(x0, b.left), Math.min(x1, b.right)];
+          if (overflowY !== "visible") [y0, y1] = [Math.max(y0, b.top), Math.min(y1, b.bottom)];
+          if (position === "fixed") break;
+        }
+        if ((x1 - x0) * (y1 - y0) < r.width * r.height * 0.75) continue; // scrolled out of view
+        const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2];
+        const hit = deep(x, y);
+        let covered = true;
+        for (let n: Node | null = hit; n && covered; n = parent(n)) covered = n !== el;
+        // In a narrow portal the icons scroll under a chevron that says so (small-screens.spec.ts).
+        if (covered && hit?.closest("[data-rail-more]") && el.closest(".rail")) continue;
+        // The label of a field may be what is hit.
+        if (covered && hit?.closest("label")?.contains(el)) covered = false;
+        out.push({
+          name: label(el),
+          coveredBy: covered ? (hit ? label(hit) : "nothing") : null,
+          outside: Math.round(
+            Math.max(
+              0,
+              portal.left - r.left,
+              portal.top - r.top,
+              r.right - portal.right,
+              r.bottom - portal.bottom,
+            ),
+          ),
+          x: x0,
+          y: y0,
+          width: x1 - x0,
+          height: y1 - y0,
+        });
+      }
+    };
+    walk(document);
+    return out;
+  });
+
+/** What floats on the map, by selector: each one's box, if it is on screen. */
+export const boxes = async (page: Page, selectors: readonly string[]): Promise<Record<string, Box>> => {
+  const out: Record<string, Box> = {};
+  for (const selector of selectors) {
+    const all = await page.locator(selector).all();
+    for (const [i, el] of all.entries()) {
+      const box = (await el.isVisible()) ? await el.boundingBox() : null;
+      if (box && box.width > 1 && box.height > 1)
+        out[all.length > 1 ? `${selector} (${i + 1})` : selector] = box;
+    }
+  }
+  return out;
+};

@@ -20,7 +20,8 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    // The tests of the look set the size of the portal themselves.
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: "visual/**" },
   ],
   webServer: {
     command: `pnpm build && pnpm preview --port ${port} --strictPort`,
