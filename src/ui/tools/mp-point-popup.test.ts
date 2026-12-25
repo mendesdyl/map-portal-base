@@ -1,0 +1,319 @@
+// @vitest-environment happy-dom
+// What the popup says about every service it asked, whatever they answer and in whatever order.
+import OlMap from "ol/Map";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { answerOf, failed, type Answer } from "../../core/answer";
+import { createStore } from "../../core/store";
+import type { AppConfig, AppState, Config, LayerConfig, ServiceConfig } from "../../core/types";
+import type { HitFeature } from "../../map/featureHits";
+import type { FeatureProvider, IdentifyRequest, PointValue, ValueProvider } from "../../map/identify";
+import type { PointEvent } from "../../map/pointQuery";
+import { createActiveSources } from "../../services/activeSources";
+import { createScope } from "../../services/scope";
+import { createServiceKeys } from "../../services/serviceKeys";
+import type { AppContext } from "../context";
+import { createRegistry, type PortalApi } from "../registry";
+import { MpPointPopup } from "./mp-point-popup";
+
+const WAIT_MS = 3000;
+const LIMIT_MS = 15_000;
+const at: PointEvent = { lonLat: [10, 20], source: "click", pixel: [5, 5], resolution: 1000 };
+const layer = (id: string, over: Partial<LayerConfig> = {}): LayerConfig =>
+  ({
+    id,
+    title: id.toUpperCase(),
+    source: { type: "test", url: "https://open.test/x" },
+    popup: { title: ["{name}"] },
+    ...over,
+  }) as unknown as LayerConfig;
+const named = (name: string): Answer<HitFeature> =>
+  answerOf([{ id: name, props: { name }, olGeometry: null } as unknown as HitFeature]);
+
+/** Answers that come when the test says so, by layer id. */
+function byHand() {
+  const waiting = new Map<string, { give(a: unknown): void; fail(e: unknown): void }>();
+  const asked: IdentifyRequest[] = [];
+  const provider: FeatureProvider = {
+    id: "service",
+    gives: "features",
+    applies: (cfg) => cfg.source.type === "test",
+    identify(request) {
+      asked.push(request);
+      return new Promise((give, fail) => waiting.set(request.cfg.id, { give: give as never, fail }));
+    },
+  };
+  const of = (id: string) => waiting.get(id)!;
+  return { provider, asked, of };
+}
+
+let abort: AbortController;
+beforeEach(() => {
+  vi.useFakeTimers();
+  abort = new AbortController();
+});
+afterEach(() => {
+  abort.abort();
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function popupWith(
+  setup: (api: PortalApi) => void,
+  layers: LayerConfig[],
+  { hidden = [], services = [] }: { hidden?: string[]; services?: ServiceConfig[] } = {},
+) {
+  const root = document.createElement("div");
+  document.body.append(root);
+  const config = {
+    app: { hosts: {}, ui: { featurePopup: { queryWaitMs: WAIT_MS } } } as unknown as AppConfig,
+    layers: new Map(layers.map((l) => [l.id, l])),
+    services: new Map(services.map((s) => [s.id, s])),
+  } as unknown as Config;
+  // Drawn bottom to top, so the first of the list is the top one.
+  const instances = [...layers].reverse().map(({ id }) => ({
+    uid: id,
+    id,
+    opacity: 1,
+    visible: !hidden.includes(id),
+  }));
+  const keys = createServiceKeys(null);
+  const ctx = {
+    config,
+    store: createStore({ date: "2026-12-10", time: null, layers: instances } as unknown as AppState),
+    registry: createRegistry([{ id: "test", setup }]),
+    active: createActiveSources(),
+    keys,
+    map: { map: new OlMap({ target: root.appendChild(document.createElement("div")) }) },
+    scope: createScope(root, abort.signal),
+  } as unknown as AppContext;
+  const popup = new MpPointPopup();
+  popup.ctx = ctx;
+  root.append(popup);
+  await popup.updateComplete;
+  /** The lines and items on show; "" when it is closed. */
+  const text = async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    await popup.updateComplete;
+    const parts = popup.shadowRoot!.querySelectorAll(".popup p, .popup li");
+    return [...parts].map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()).join(" | ");
+  };
+  void popup.open(at);
+  return { popup, text, ctx, keys };
+}
+
+describe("what the popup says about each service", () => {
+  it("lists all of them from the start, then what each one answered", async () => {
+    const { provider, of } = byHand();
+    const drawn: FeatureProvider = {
+      id: "drawn",
+      gives: "features",
+      applies: (cfg) => cfg.id === "drawn",
+      identify: () => named("Alpha"),
+    };
+    const { text } = await popupWith(
+      (api) => {
+        api.identify(provider);
+        api.identify(drawn);
+      },
+      [layer("a"), layer("b"), layer("c"), layer("drawn", { source: { type: "other" } as never })],
+    );
+    expect(await text()).toBe("Checking A, B, C… | DRAWN Alpha");
+    of("b").give({ kind: "none" });
+    expect(await text()).toBe("Checking A, C… | Nothing here: B | DRAWN Alpha");
+    of("c").fail(new Error("HTTP 503"));
+    expect(await text()).toBe(
+      "Checking A… | Nothing here: B | C: the service did not answer (HTTP 503) | DRAWN Alpha",
+    );
+    await vi.advanceTimersByTimeAsync(LIMIT_MS);
+    expect(await text()).toBe(
+      "Nothing here: B | A: the service did not answer (nothing within 15 s) | " +
+        "C: the service did not answer (HTTP 503) | DRAWN Alpha",
+    );
+  });
+
+  it("a late answer that opens it does not make the others look like nothing here", async () => {
+    const { provider, of } = byHand();
+    const { text } = await popupWith((api) => api.identify(provider), [layer("a"), layer("b"), layer("c")]);
+    of("c").give({ kind: "none" });
+    expect(await text()).toBe(""); // nothing to say yet
+    of("a").give(named("Alpha"));
+    expect(await text()).toContain("Checking B… | Nothing here: C");
+    expect(await text()).toContain("A Alpha");
+    await vi.advanceTimersByTimeAsync(LIMIT_MS);
+    expect(await text()).toContain("B: the service did not answer (nothing within 15 s)");
+  });
+
+  it("opens after the wait when no service has answered, and says how it ends", async () => {
+    const { provider, of } = byHand();
+    const { text } = await popupWith((api) => api.identify(provider), [layer("a"), layer("b")]);
+    await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+    expect(await text()).toBe("");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await text()).toBe("Checking A, B…");
+    of("a").give({ kind: "none" });
+    of("b").give({ kind: "none" });
+    expect(await text()).toBe("Nothing here: A, B");
+  });
+
+  it("opens nothing when all say soon that there is nothing", async () => {
+    const { provider, of } = byHand();
+    const { text } = await popupWith((api) => api.identify(provider), [layer("a"), layer("b")]);
+    of("a").give({ kind: "none" });
+    of("b").give({ kind: "none" });
+    await vi.advanceTimersByTimeAsync(LIMIT_MS);
+    expect(await text()).toBe("");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives a value that never comes the same end, and leaves no clock running once closed", async () => {
+    const silent: ValueProvider = {
+      id: "value",
+      gives: "value",
+      applies: () => true,
+      identify: () => new Promise<Answer<PointValue>>(() => {}),
+    };
+    const { popup, text } = await popupWith((api) => api.identify(silent), [layer("a")]);
+    expect(await text()).toContain("Loading…");
+    await vi.advanceTimersByTimeAsync(LIMIT_MS);
+    expect(await text()).toContain("the service did not answer (nothing within 15 s)");
+    void popup.open(at);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    popup.close(false);
+    await vi.advanceTimersByTimeAsync(100); // the map draws once more
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not say there is nothing where the layer has another answer", async () => {
+    const { provider, of } = byHand();
+    const value: ValueProvider = {
+      id: "value",
+      gives: "value",
+      applies: () => true,
+      identify: () => answerOf<PointValue>([{ value: 7 }]),
+    };
+    const { text } = await popupWith(
+      (api) => {
+        api.identify(provider);
+        api.identify(value);
+      },
+      [layer("a")],
+    );
+    of("a").give({ kind: "none" });
+    expect(await text()).toBe("A 7 From open.test");
+  });
+});
+
+describe("a provider that breaks", () => {
+  const good: FeatureProvider = {
+    id: "good",
+    gives: "features",
+    applies: () => true,
+    identify: () => named("Alpha"),
+  };
+  const boom = (): never => {
+    throw new Error("boom");
+  };
+
+  it.each<[string, FeatureProvider | ValueProvider]>([
+    ["asking whether it applies", { ...good, id: "bad", applies: boom }],
+    ["asking for a value", { id: "bad", gives: "value", applies: boom, identify: boom }],
+    ["answering", { ...good, id: "bad", identify: boom }],
+    ["with an answer that is none", { ...good, id: "bad", identify: () => undefined as never }],
+    ["with a value that is none", { ...good, id: "bad", gives: "value", identify: () => ({}) as never }],
+    [
+      "with features that are none",
+      { ...good, id: "bad", identify: () => ({ kind: "ok", items: [null] }) as never },
+    ],
+  ])("fails for itself alone: %s", async (_what, bad) => {
+    const { popup, text } = await popupWith(
+      (api) => {
+        api.identify(bad);
+        api.identify(good);
+      },
+      [layer("a")],
+    );
+    expect(await text()).toContain("Alpha");
+    const later = () => popup.shadowRoot!.querySelector<HTMLElement>('[aria-label="Next item"]');
+    later()?.click(); // values are the last page
+    expect(await text()).toContain("the service did not answer");
+  });
+
+  it("an address that is relative to the site names no service, and breaks nothing", async () => {
+    const value: ValueProvider = {
+      id: "value",
+      gives: "value",
+      applies: () => true,
+      identify: () => answerOf<PointValue>([{ value: 7 }]),
+    };
+    const { text } = await popupWith(
+      (api) => api.identify(value),
+      [layer("own", { source: { type: "test", url: "/tiles/{z}/{x}/{y}.png" } as never })],
+    );
+    expect(await text()).toBe("OWN 7");
+  });
+});
+
+describe("who is asked", () => {
+  it("not a hidden layer, and not for features when its popup is off", async () => {
+    const { provider, asked } = byHand();
+    await popupWith((api) => api.identify(provider), [layer("a"), layer("b"), layer("c", { popup: false })], {
+      hidden: ["b"],
+    });
+    expect(asked.map((r) => r.cfg.id)).toEqual(["a"]);
+  });
+
+  it("a reason never shows the user's key", async () => {
+    const service = {
+      id: "keyed",
+      name: "Keyed",
+      key: { in: "query", name: "token", hosts: ["open.test"] },
+    } as unknown as ServiceConfig;
+    const { provider, of } = byHand();
+    const { popup, text, keys } = await popupWith(
+      (api) => api.identify(provider),
+      [layer("a", { service: "keyed" }), layer("b")],
+      { services: [service] },
+    );
+    keys.set(service, "the-users-key");
+    void popup.open(at);
+    of("a").give(failed("no answer from https://open.test/x?token=the-users-key"));
+    expect(await text()).toContain("A: no answer from https://open.test/x?token=");
+    expect(await text()).not.toContain("the-users-key");
+  });
+});
+
+describe("the latest reading", () => {
+  const live = { live: { url: "https://readings.test/{name}", parser: "own" } };
+  const withLive = (setup: (api: PortalApi) => void) => {
+    const provider: FeatureProvider = {
+      id: "drawn",
+      gives: "features",
+      applies: () => true,
+      identify: () => named("Alpha"),
+    };
+    return popupWith(
+      (api) => {
+        api.identify(provider);
+        setup(api);
+      },
+      [layer("a", { popup: { title: ["{name}"], ...live } as never })],
+    );
+  };
+
+  it("says when the service did not answer, which is not the same as no recent reading", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    const down = await withLive((api) => api.liveReader("own", () => []));
+    expect(await down.text()).toContain("Latest reading: the service did not answer (HTTP 503)");
+    vi.stubGlobal("fetch", async () => Response.json({}));
+    const quiet = await withLive((api) => api.liveReader("own", () => []));
+    expect(await quiet.text()).toContain("No recent reading");
+    expect(await quiet.text()).not.toContain("did not answer");
+  });
+
+  it("names a reader that no feature brought", async () => {
+    const { text } = await withLive(() => {});
+    expect(await text()).toContain('Latest reading: this portal has no reader called "own"');
+  });
+});

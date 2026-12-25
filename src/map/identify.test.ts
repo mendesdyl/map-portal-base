@@ -1,10 +1,17 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerOf, failed } from "../core/answer";
 import type { AppConfig, LayerConfig, LayerInstance } from "../core/types";
+import { whyNoAnswer } from "../services/request";
 import { NoKey } from "../services/serviceKeys";
 import { mapServerQuery } from "./arcgisQuery";
-import { ask, whyNoAnswer, type IdentifyRequest } from "./identify";
+import {
+  ask,
+  providersFor,
+  type FeatureProvider,
+  type IdentifyProvider,
+  type IdentifyRequest,
+} from "./identify";
 import { gibsValue } from "./serviceValue";
 
 const url = "https://open.test/arcgis/rest/services/zones/MapServer";
@@ -51,6 +58,56 @@ describe("ask", () => {
     ];
     const answers = await Promise.all(providers.map((p) => ask(p as never, request())));
     expect(answers.map((a) => a.kind)).toEqual(["failed", "ok", "none"]);
+  });
+});
+
+describe("ask, with a service that stays silent", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  it("ends the request at the limit, as a failure", async () => {
+    let signal: AbortSignal | undefined;
+    const silent = { identify: (r: IdentifyRequest) => ((signal = r.signal), new Promise<never>(() => {})) };
+    const answer = ask(silent, request(), 2000);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await answer).toEqual(failed("the service did not answer (nothing within 2 s)"));
+    expect(signal?.aborted).toBe(true);
+  });
+  it("leaves no clock running after an answer, or when nobody waits any more", async () => {
+    void ask({ identify: () => ({ kind: "none" }) }, request());
+    await ask({ identify: async () => ({ kind: "none" }) }, request());
+    expect(vi.getTimerCount()).toBe(0);
+    const abort = new AbortController();
+    void ask({ identify: () => new Promise<never>(() => {}) }, request({ signal: abort.signal }));
+    abort.abort();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("providersFor", () => {
+  const provider = (id: string, over: Partial<IdentifyProvider> = {}) =>
+    ({
+      id,
+      gives: "features",
+      applies: () => true,
+      identify: () => ({ kind: "none" }),
+      ...over,
+    }) as IdentifyProvider;
+  it("gives those that apply, and no features where the popup is off", () => {
+    const all = [provider("a"), provider("b", { applies: () => false }), provider("c", { gives: "value" })];
+    expect(providersFor(all, zones, {}).map((p) => p.id)).toEqual(["a", "c"]);
+    expect(providersFor(all, { ...zones, popup: false }, {}).map((p) => p.id)).toEqual(["c"]);
+  });
+  it("one that cannot say whether it applies is asked, and fails", async () => {
+    const bad = provider("bad", {
+      applies: () => {
+        throw new Error("boom");
+      },
+    });
+    const [first, second] = providersFor([bad, provider("good")], zones, {});
+    expect(await ask(first as FeatureProvider, request())).toEqual(
+      failed("the service did not answer (boom)"),
+    );
+    expect(await ask(second as FeatureProvider, request())).toEqual({ kind: "none" });
   });
 });
 

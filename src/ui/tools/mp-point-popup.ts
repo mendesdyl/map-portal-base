@@ -2,8 +2,9 @@
 // identify providers are asked (map/identify.ts), and a small popup shows what they found, plus lat/lon.
 // Values (gridded layers) are rows with units and the service that answered. Features (KML placemarks, ArcGIS
 // features, snapshot points) get a section, in draw order: name, fields, a live reading, the layer's HTML
-// description (sanitised) and links, laid out by its `popup` config (services/featurePopup.ts). A layer with
-// nothing here is left out; one that could not be asked says so, so it never reads as "nothing here".
+// description (sanitised) and links, laid out by its `popup` config (services/featurePopup.ts).
+// Every service asked is accounted for above the pages while the box is open: still being checked, nothing here,
+// or no answer and why. A service that is slow or down so never reads as "nothing here".
 // The box shows one page at a time: every feature card is a page (layers in draw order, top first), and all the
 // gridded rows together are the last page, "Values". With more than one page the header has a stepper
 // (previous / "2 of 5" / next, also Left/Right while focus is in the box). The page's feature is outlined on the map.
@@ -17,7 +18,7 @@ import type { LayerConfig, LonLat, PopupConfig } from "../../core/types";
 import type { HitFeature } from "../../map/featureHits";
 import {
   ask,
-  whyNoAnswer,
+  providersFor,
   type FeatureProvider,
   type IdentifyRequest,
   type PointValue,
@@ -26,6 +27,7 @@ import {
 import { pointQuery, type PointEvent, type PointQuery } from "../../map/pointQuery";
 import { formatValue, valueDate } from "../../map/pointValue";
 import { serviceOf, sourceUrl } from "../../core/sourceChain";
+import { REQUEST_LIMIT_MS, whyNoAnswer } from "../../services/request";
 import { applyKey, NoKey } from "../../services/serviceKeys";
 import { fetchLive } from "../../services/featureLive";
 import { DEFAULT_TITLE, effectivePopup, resolveCard, type FeatureCard } from "../../services/featurePopup";
@@ -33,7 +35,15 @@ import { plainTextHtml, sanitizeHtml } from "../../services/sanitizeHtml";
 import { formatCoord } from "../../services/dataAccess";
 import { icon } from "../icons";
 import type { Geometry } from "ol/geom";
-import { currentPageIndex, pageCount, pageKey, popupPages, stepForKey, type PopupPage } from "./popupPages";
+import {
+  accountFor,
+  currentPageIndex,
+  pageCount,
+  pageKey,
+  popupPages,
+  stepForKey,
+  type PopupPage,
+} from "./popupPages";
 import { renderUnits, unitStyles } from "../tooltip";
 
 type Row = {
@@ -58,8 +68,8 @@ type Row = {
 type Card = FeatureCard & {
   /** Sanitised description markup; the description is not shown until this is set. */
   descHtml?: string;
-  /** undefined: no live reading configured; "loading"; null: the fetch failed (the line is left out). */
-  liveState?: "loading" | string[] | null;
+  /** Undefined when no live reading is configured. */
+  liveState?: "loading" | Answer<string>;
 };
 
 /** One layer's features at the click, from one provider. */
@@ -69,7 +79,7 @@ type Section = {
   layer: string;
   order: number;
   title: string;
-  state: "loading" | "ready" | "failed";
+  state: "loading" | "ready" | "none" | "failed";
   /** Why there is no answer. */
   reason?: string;
   cards: Card[];
@@ -83,12 +93,15 @@ export function coordLabel(lon: number, lat: number): string {
   return `${formatCoord(Math.abs(lat))}°${lat < 0 ? "S" : "N"}, ${formatCoord(Math.abs(lon))}°${lon < 0 ? "W" : "E"}`;
 }
 
-/** Who answered: the configured service, else the kind of service. */
+/** Who answered: the configured service, else the host. Empty for a path on this site. */
 function serviceName(config: Parameters<typeof serviceOf>[0], cfg: LayerConfig): string {
   const s = serviceOf(config, cfg);
   if (s) return s.shortName ?? s.name;
-  const url = sourceUrl(cfg.source);
-  return url ? new URL(url).host : "";
+  try {
+    return new URL(sourceUrl(cfg.source) ?? "").host;
+  } catch {
+    return "";
+  }
 }
 
 export class MpPointPopup extends MpElement {
@@ -232,9 +245,7 @@ export class MpPointPopup extends MpElement {
         signal,
         keyed: (url) => this.keyed(cfg, url),
       };
-      for (const provider of registry.identify()) {
-        if (provider.gives === "features" && cfg.popup === false) continue;
-        if (!provider.applies(cfg, traits)) continue;
+      for (const provider of providersFor(registry.identify(), cfg, traits)) {
         const key = `${inst.uid}/${provider.id}`;
         if (provider.gives === "value") values.push({ provider, request, order, key });
         else features.push({ provider, request, order, key });
@@ -252,32 +263,31 @@ export class MpPointPopup extends MpElement {
   }
 
   /**
-   * Ask about the point of `e`: one row per value and one section per layer with features there. It opens at
-   * once when a value is on its way or features are already on the map. With only services to go on it waits
-   * `queryWaitMs` for a first answer, and opens nothing when they all say there is nothing.
+   * Ask about the point of `e`: one row per value and one section per provider of features. It opens at once when
+   * a value is on its way or something is known already. With only services to go on it opens with the first one
+   * that has something to say, or after `queryWaitMs` with those still being checked; when all say before that
+   * that there is nothing, it stays closed.
    */
   async open(e: PointEvent): Promise<void> {
     const { config } = this.ctx;
     const abort = new AbortController();
     const { values, features } = this.asked(e, abort.signal);
+    const limitMs = config.app.fallback?.timeoutMs ?? REQUEST_LIMIT_MS;
     const geoms = new Map<string, Geometry | null>();
     const late: { asked: Asked<FeatureProvider>; answer: Promise<Answer<HitFeature>> }[] = [];
-    const ready: Section[] = [];
-    for (const asked of features) {
-      const answer = ask(asked.provider, asked.request);
-      if (answer instanceof Promise) late.push({ asked, answer });
-      else {
-        const section = this.section(asked, answer, geoms);
-        if (section) ready.push(section);
-      }
-    }
-    const atOnce = values.length > 0 || ready.length > 0;
+    const sections = features.map((asked) => {
+      const answer = ask(asked.provider, asked.request, limitMs);
+      if (!(answer instanceof Promise)) return this.section(asked, answer, geoms);
+      late.push({ asked, answer });
+      return this.emptySection(asked, "loading");
+    });
+    const saysSomething = (s: Section) => s.state === "ready" || s.state === "failed";
+    const atOnce = values.length > 0 || sections.some(saysSomething);
     // Nothing here, or nothing yet: the old popup would sit at the wrong place.
     if (!atOnce && this.point) this.close(false);
     this.abort?.abort();
     this.abort = abort;
     if (!atOnce && !late.length) return;
-    const inOrder = (l: Section[]) => l.sort((a, b) => a.order - b.order);
     const rows = values.map(({ request: { cfg, inst, state }, order, key }): Row => ({
       key,
       uid: inst.uid,
@@ -288,6 +298,7 @@ export class MpPointPopup extends MpElement {
       from: serviceName(config, cfg),
       state: "loading",
     }));
+    this.sections = sections;
     let opened = false;
     const show = () => {
       opened = true;
@@ -301,39 +312,26 @@ export class MpPointPopup extends MpElement {
       document.addEventListener("keydown", this.onKey, true);
       void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".popup")?.focus());
     };
-    if (atOnce) {
-      this.sections = inOrder([...ready, ...late.map(({ asked }) => this.emptySection(asked, "loading"))]);
-      show();
-    }
-    for (const x of ready) for (const card of x.cards) this.enrich(x.uid, card, abort.signal);
+    const enrich = (s: Section) => s.cards.forEach((card) => this.enrich(s.uid, card, abort.signal, limitMs));
+    if (atOnce) show();
+    sections.forEach(enrich);
 
-    /** Put a late answer in its place; null leaves the layer out. */
-    const settle = (key: string, section: Section | null) => {
-      if (!opened && !section) return;
-      const rest = this.sections.filter((x) => x.uid !== key);
-      this.sections = inOrder(section ? [...rest, section] : rest);
-      if (!opened) show();
-      for (const card of section?.cards ?? []) this.enrich(key, card, abort.signal);
-    };
-    const waiting = new Set(late.map(({ asked }) => asked));
-    const { queryWaitMs } = resolveFeaturePopup(config.app);
     const timer = setTimeout(() => {
-      if (opened) return;
-      abort.abort(); // a popup long after the click would surprise, so this is the last word
-      const reason = whyNoAnswer(`not within ${queryWaitMs / 1000} s`);
-      for (const asked of waiting) settle(asked.key, this.emptySection(asked, "failed", reason));
-    }, queryWaitMs);
+      if (!opened) show();
+    }, resolveFeaturePopup(config.app).queryWaitMs);
     abort.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
     await Promise.all([
       ...values.map(async ({ provider, request, key }) => {
-        const answer = await ask(provider, request);
+        const answer = await ask(provider, request, limitMs);
         if (abort.signal.aborted) return;
         this.rows = this.rows.map((x) => (x.key === key ? { ...x, ...this.valueText(answer) } : x));
       }),
       ...late.map(async ({ asked, answer }) => {
         const section = this.section(asked, await answer, geoms);
-        waiting.delete(asked);
-        if (!abort.signal.aborted) settle(asked.key, section);
+        if (abort.signal.aborted) return;
+        this.sections = this.sections.map((x) => (x.uid === section.uid ? section : x));
+        if (!opened && saysSomething(section)) show();
+        enrich(section);
       }),
     ]);
     clearTimeout(timer);
@@ -348,38 +346,47 @@ export class MpPointPopup extends MpElement {
     return { uid: key, layer: inst.uid, order, title, state, cards: [], ...(reason ? { reason } : {}) };
   }
 
-  /** What an answer shows; null when there is nothing here. Remembers where the features are. */
+  /** What an answer shows. Remembers where the features are. An answer that makes no sense is a failure. */
   private section(
     asked: Asked<FeatureProvider>,
     answer: Answer<HitFeature>,
     geoms: Map<string, Geometry | null>,
-  ): Section | null {
-    if (answer.kind === "none") return null;
-    if (answer.kind === "failed") return this.emptySection(asked, "failed", this.clean(answer.reason));
-    const { cfg } = asked.request;
-    const popup: PopupConfig = effectivePopup(cfg, this.ctx.registry.traits(cfg.source.type)) ?? {
-      title: DEFAULT_TITLE,
-    };
-    const section = this.emptySection(asked, "ready");
-    answer.items.forEach((f, i) => {
-      const card = resolveCard(popup, f, section.title, i);
-      if (!card) return;
-      section.cards.push(card);
-      const k = pageKey(section.uid, card.key);
-      if (!geoms.has(k)) geoms.set(k, f.olGeometry);
-    });
-    return section.cards.length ? section : null;
+  ): Section {
+    try {
+      if (answer.kind === "none") return this.emptySection(asked, "none");
+      if (answer.kind === "failed") return this.emptySection(asked, "failed", this.clean(answer.reason));
+      const { cfg } = asked.request;
+      const popup: PopupConfig = effectivePopup(cfg, this.ctx.registry.traits(cfg.source.type)) ?? {
+        title: DEFAULT_TITLE,
+      };
+      const section = this.emptySection(asked, "ready");
+      answer.items.forEach((f, i) => {
+        const card = resolveCard(popup, f, section.title, i);
+        if (!card) return;
+        section.cards.push(card);
+        const k = pageKey(section.uid, card.key);
+        if (!geoms.has(k)) geoms.set(k, f.olGeometry);
+      });
+      return section.cards.length ? section : this.emptySection(asked, "none");
+    } catch (e) {
+      return this.emptySection(asked, "failed", this.clean(whyNoAnswer(e)));
+    }
   }
 
+  /** What an answer puts in the row. One that makes no sense is a failure, never "no data". */
   private valueText(answer: Answer<PointValue>): Pick<Row, "state" | "text" | "interval"> {
-    if (answer.kind === "failed") return { state: "failed", text: this.clean(answer.reason) };
-    const found = answer.kind === "ok" ? answer.items[0] : undefined;
-    if (!found) return { state: "nodata" };
-    if (!found.interval) return { state: "value", text: formatValue(found.value) };
-    // One more digit than a value, or a narrow class in kelvin would read as a point.
-    const [lo, hi] = found.interval.map((n) => (n === null ? null : String(Number(n.toPrecision(5)))));
-    const interval = lo === null ? `below ${hi}` : hi === null ? `${lo} or more` : `${lo} to ${hi}`;
-    return { state: "value", text: `about ${formatValue(found.value)}`, interval };
+    try {
+      if (answer.kind === "failed") return { state: "failed", text: this.clean(answer.reason) };
+      const found = answer.kind === "none" ? undefined : answer.items[0];
+      if (!found) return { state: "nodata" };
+      if (!found.interval) return { state: "value", text: formatValue(found.value) };
+      // One more digit than a value, or a narrow class in kelvin would read as a point.
+      const [lo, hi] = found.interval.map((n) => (n === null ? null : String(Number(n.toPrecision(5)))));
+      const interval = lo === null ? `below ${hi}` : hi === null ? `${lo} or more` : `${lo} to ${hi}`;
+      return { state: "value", text: `about ${formatValue(found.value)}`, interval };
+    } catch (e) {
+      return { state: "failed", text: this.clean(whyNoAnswer(e)) };
+    }
   }
 
   /** A reason can quote an address: the user's key must not show. */
@@ -394,7 +401,7 @@ export class MpPointPopup extends MpElement {
   }
 
   /** Starts what a card fills in later: the sanitised description and the live reading. */
-  private enrich(uid: string, card: Card, signal: AbortSignal): void {
+  private enrich(uid: string, card: Card, signal: AbortSignal, limitMs: number): void {
     if (card.description) {
       const d = card.description;
       if (d.mode === "text") this.patchCard(uid, card.key, { descHtml: plainTextHtml(d.raw) });
@@ -408,8 +415,9 @@ export class MpPointPopup extends MpElement {
     }
     if (card.live) {
       this.patchCard(uid, card.key, { liveState: "loading" });
-      void fetchLive(this.ctx.registry.liveReader(card.live.parser), card.live, signal).then((lines) => {
-        if (!signal.aborted) this.patchCard(uid, card.key, { liveState: lines });
+      const reader = this.ctx.registry.liveReader(card.live.parser);
+      void fetchLive(reader, card.live, signal, Date.now(), limitMs).then((liveState) => {
+        if (!signal.aborted) this.patchCard(uid, card.key, { liveState });
       });
     }
   }
@@ -463,8 +471,16 @@ export class MpPointPopup extends MpElement {
     },
   };
 
+  private liveView(live: Card["liveState"]) {
+    if (!live) return nothing;
+    if (live === "loading") return html`<div class="live muted">Loading reading…</div>`;
+    if (live.kind === "none") return html`<div class="live">No recent reading</div>`;
+    if (live.kind === "failed")
+      return html`<div class="live err">Latest reading: ${this.clean(live.reason)}</div>`;
+    return live.items.map((line) => html`<div class="live">${line}</div>`);
+  }
+
   private cardView(c: Card) {
-    const live = c.liveState;
     return html`<div class="card" data-key=${c.key}>
       <div class="ftitle">${c.title}</div>
       ${
@@ -478,8 +494,7 @@ export class MpPointPopup extends MpElement {
             </dl>`
           : nothing
       }
-      ${live === "loading" ? html`<div class="live muted">Loading reading…</div>` : nothing}
-      ${Array.isArray(live) ? live.map((line) => html`<div class="live">${line}</div>`) : nothing}
+      ${this.liveView(c.liveState)}
       ${
         c.descHtml
           ? html`<div class="desc" @error=${this.imageError}>${unsafeHTML(c.descHtml)}</div>`
@@ -538,10 +553,9 @@ export class MpPointPopup extends MpElement {
     const [lon, lat] = this.point;
     const label = coordLabel(lon, lat);
     const { config } = this.ctx;
-    const width = this.sections.length ? resolveFeaturePopup(config.app).width : 0;
+    const width = this.sections.some((s) => s.state !== "none") ? resolveFeaturePopup(config.app).width : 0;
     const cur = this.pages[this.pageIdx];
-    const pending = this.sections.filter((s) => s.state === "loading");
-    const failed = this.sections.filter((s) => s.state === "failed");
+    const { checking, nothingHere, failed } = accountFor(this.sections, this.rows);
     const rows = [...this.rows].sort((a, b) => a.order - b.order);
     return html`<div
       class="popup"
@@ -564,20 +578,15 @@ export class MpPointPopup extends MpElement {
           ${icon("close")}
         </button>
       </header>
-      ${
-        pending.length
-          ? html`<div class="pending muted">
-              ${pending.length === 1 ? `Checking ${pending[0]?.title}…` : `Checking ${pending.length} more layers…`}
-            </div>`
-          : nothing
-      }
-      ${
-        failed.length
-          ? html`<div class="failed" role="status">
-              ${failed.map((s) => html`<p class="err" data-uid=${s.layer}>${s.title}: ${s.reason}</p>`)}
-            </div>`
-          : nothing
-      }
+      <div role="status">
+        ${checking.length ? html`<p class="account muted">Checking ${checking.join(", ")}…</p>` : nothing}
+        ${
+          nothingHere.length
+            ? html`<p class="account muted">Nothing here: ${nothingHere.join(", ")}</p>`
+            : nothing
+        }
+        ${failed.map((s) => html`<p class="failed err" data-uid=${s.layer}>${s.title}: ${s.reason}</p>`)}
+      </div>
       <ul aria-live="polite">
         ${cur?.kind === "feature" ? this.featureView(cur) : rows.map((r) => this.rowView(r))}
       </ul>
@@ -650,7 +659,12 @@ export class MpPointPopup extends MpElement {
       header .icon-btn {
         flex: none;
       }
-      .pending {
+      .account,
+      .failed {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .account {
         font-size: 12px;
         padding-block-end: 4px;
       }
@@ -680,8 +694,7 @@ export class MpPointPopup extends MpElement {
       .err {
         color: var(--mp-error);
       }
-      .failed p {
-        margin: 0;
+      .failed {
         padding-block-end: 8px;
       }
       .link {

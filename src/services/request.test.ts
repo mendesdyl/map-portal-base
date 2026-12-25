@@ -14,7 +14,7 @@ describe("within", () => {
   it("ends work that stays silent, and tells it to stop", async () => {
     let signal: AbortSignal | undefined;
     const result = within(1000, undefined, (s) => ((signal = s), never()));
-    const seen = expect(result).rejects.toThrow("no answer within 1 s");
+    const seen = expect(result).rejects.toThrow("nothing within 1 s");
     await vi.advanceTimersByTimeAsync(1000);
     await seen;
     expect(signal?.aborted).toBe(true);

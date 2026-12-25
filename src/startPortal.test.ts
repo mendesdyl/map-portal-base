@@ -432,7 +432,7 @@ describe("starting", () => {
       held.add("/one/config/palettes.json");
       const mount = newMount();
       const seen = expect(start("one", { mount })).rejects.toThrow(
-        /config\/palettes\.json: no answer within 15 s/,
+        /config\/palettes\.json: nothing within 15 s/,
       );
       await vi.advanceTimersByTimeAsync(15_000);
       await seen;

@@ -12,14 +12,14 @@ export type { PanelCount, PanelDef, PanelElement } from "./ui/panels";
 export type { IconName, IconShape } from "./ui/icons";
 export type { AppContext, Shell } from "./ui/context";
 export type { LayerContext, LayerFactory, LayerHandle } from "./map/registry";
-export {
-  whyNoAnswer,
-  type FeatureProvider,
-  type IdentifyProvider,
-  type IdentifyRequest,
-  type PointValue,
-  type ValueProvider,
+export type {
+  FeatureProvider,
+  IdentifyProvider,
+  IdentifyRequest,
+  PointValue,
+  ValueProvider,
 } from "./map/identify";
+export { whyNoAnswer } from "./services/request";
 export type { HitFeature } from "./map/featureHits";
 export type { Legend, LegendBuilder, LegendRequest } from "./services/legend";
 export type { AvailabilityEnv, AvailabilityProvider } from "./services/availability";

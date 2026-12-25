@@ -3,7 +3,7 @@
 import type OlMap from "ol/Map";
 import { failed, type Answer } from "../core/answer";
 import type { AppConfig, AppState, LayerConfig, LayerInstance, LonLat, SourceTraits } from "../core/types";
-import { NoKey } from "../services/serviceKeys";
+import { REQUEST_LIMIT_MS, startLimit, whyNoAnswer } from "../services/request";
 import type { HitFeature } from "./featureHits";
 
 export interface IdentifyRequest {
@@ -48,22 +48,37 @@ export type ValueProvider = ProviderBase<PointValue> & { gives: "value" };
 export type FeatureProvider = ProviderBase<HitFeature> & { gives: "features" };
 export type IdentifyProvider = ValueProvider | FeatureProvider;
 
-/** Why there is no answer, in words that follow the layer's name. */
-export function whyNoAnswer(e: unknown): string {
-  if (e instanceof NoKey) return "the service needs your own key";
-  const detail = e instanceof Error ? e.message : String(e ?? "");
-  return `the service did not answer${detail ? ` (${detail})` : ""}`;
+/** The providers to ask about a layer. One that breaks on the question is asked all the same, and fails. */
+export function providersFor(
+  all: readonly IdentifyProvider[],
+  cfg: LayerConfig,
+  traits: SourceTraits,
+): IdentifyProvider[] {
+  return all.flatMap((provider): IdentifyProvider[] => {
+    if (provider.gives === "features" && cfg.popup === false) return [];
+    try {
+      return provider.applies(cfg, traits) ? [provider] : [];
+    } catch (e) {
+      const identify = () => failed(whyNoAnswer(e));
+      return [{ ...provider, identify }];
+    }
+  });
 }
 
-/** Asks one provider. Never throws and never rejects. */
+/** Asks one provider. Never throws, never rejects, and never stays silent: that is a failure after `limitMs`. */
 export function ask<T>(
   provider: Pick<ProviderBase<T>, "identify">,
   request: IdentifyRequest,
+  limitMs = REQUEST_LIMIT_MS,
 ): Answer<T> | Promise<Answer<T>> {
+  const limit = startLimit(limitMs, request.signal);
   try {
-    const answer = provider.identify(request);
-    return answer instanceof Promise ? answer.catch((e: unknown) => failed(whyNoAnswer(e))) : answer;
+    const answer = provider.identify({ ...request, signal: limit.signal });
+    if (answer instanceof Promise) return limit.race(answer).catch((e: unknown) => failed(whyNoAnswer(e)));
+    limit.end();
+    return answer;
   } catch (e) {
+    limit.end();
     return failed(whyNoAnswer(e));
   }
 }

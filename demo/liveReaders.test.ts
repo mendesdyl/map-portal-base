@@ -40,7 +40,7 @@ describe("parsers", () => {
       { label: "Streamflow", value: 1230, units: "ft³/s", time: Date.UTC(2026, 11, 15, 14, 30) },
       { label: "Gage height", value: 0.86, units: "ft", time: Date.UTC(2026, 11, 15, 14, 30) },
     ]);
-    expect(parseUsgsIv({})).toEqual([]);
+    expect(parseUsgsIv({ value: { timeSeries: [] } })).toEqual([]);
   });
   it("reads the CO-OPS latest value as GMT", () => {
     expect(parseCoopsLatest(coops, "°C")).toEqual([
@@ -48,5 +48,12 @@ describe("parsers", () => {
     ]);
     expect(parseCoopsLatest({ error: { message: "No data was found" } }, "°C")).toEqual([]);
     expect(parseCoopsLatest({ data: [{ t: "2026-12-16 01:42", v: "" }] }, "°C")).toEqual([]);
+  });
+  it("throws on anything that is not an answer with readings", () => {
+    expect(() => parseUsgsIv({})).toThrow("no time series");
+    expect(() => parseCoopsLatest({}, "°C")).toThrow("no data");
+    expect(() => parseCoopsLatest({ error: { message: "Wrong Station ID" } }, "°C")).toThrow(
+      "Wrong Station ID",
+    );
   });
 });

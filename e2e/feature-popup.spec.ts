@@ -174,17 +174,18 @@ test.describe("feature popups", () => {
     expect(await axe(page)).toEqual([]);
   });
 
-  test("a failed live reading leaves the line out; a click with no gauge nearby opens nothing", async ({
-    page,
-  }) => {
+  test("a failed live reading says so; a click with no gauge nearby opens nothing", async ({ page }) => {
     await stubGauges(page);
     await page.unroute("**/readings.test/iv/**");
-    await page.route("**/readings.test/iv/**", (r) => r.fulfill({ status: 500, body: "" }));
+    await page.route("**/readings.test/iv/**", (r) =>
+      r.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "" }),
+    );
     await openApp(page, `${VIEW}&l=time-zones`);
     await clickMapCentre(page);
     const popup = popupOf(page);
     await expect(popup).toContainText("CYR CREEK");
-    await expect(popup.locator(".live")).toHaveCount(0);
+    await expect(popup.locator(".live")).toHaveText("Latest reading: the service did not answer (HTTP 503)");
+    expect(await axe(page)).toEqual([]);
     await page.keyboard.press("Escape");
 
     await page.unroute(QUERY);
@@ -221,18 +222,26 @@ test.describe("feature popups", () => {
     await expect(popup.locator(".failed")).toHaveText("Time zones: the service did not answer (HTTP 503)");
   });
 
-  test("a service that takes too long is reported once the wait is over", async ({ page }) => {
+  test("a service that takes too long is said to be checked, then to have failed", async ({ page }) => {
     await stubGauges(page);
-    await editConfig<{ ui: Record<string, unknown> }>(page, "app.json", (doc) => {
-      doc.ui["featurePopup"] = { width: 420, queryWaitMs: 500 };
-    });
+    await editConfig<{ ui: Record<string, unknown>; fallback: { timeoutMs: number } }>(
+      page,
+      "app.json",
+      (doc) => {
+        doc.ui["featurePopup"] = { width: 420, queryWaitMs: 500 };
+        doc.fallback.timeoutMs = 3000;
+      },
+    );
     await page.unroute(QUERY);
     await page.route(QUERY, () => {}); // never answered
     await openApp(page, `${VIEW}&l=time-zones`);
     await clickMapCentre(page);
-    await expect(popupOf(page).locator(".failed")).toHaveText(
-      "Time zones: the service did not answer (not within 0.5 s)",
+    const popup = popupOf(page);
+    await expect(popup).toContainText("Checking Time zones…");
+    await expect(popup.locator(".failed")).toHaveText(
+      "Time zones: the service did not answer (nothing within 3 s)",
     );
+    await expect(popup).not.toContainText("Checking");
   });
 
   test("a layer with values alone is a single page with no stepper", async ({ page }) => {
@@ -334,6 +343,7 @@ test.describe("feature popups", () => {
     // The gauge layer is on top, so its page sits before the one on show; the user stays on Alpha.
     await expect(popup).toContainText("Track Alpha");
     await expect(popup.getByText(/Checking /)).toHaveCount(0);
+    await expect(popup.getByText(/Nothing here/)).toHaveCount(0);
     await popup.getByRole("button", { name: "Previous item" }).click();
     await expect(popup).toContainText("CYR CREEK");
     // The gauge came from the service query, not the map: its point is outlined all the same.

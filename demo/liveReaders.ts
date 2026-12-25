@@ -7,10 +7,13 @@ interface UsgsSeries {
   values?: Array<{ value?: Array<{ value?: unknown; dateTime?: unknown }> }>;
 }
 
-/** Readings from a USGS `nwis/iv` JSON answer (the newest value of each series with one). */
+/**
+ * Readings from a USGS `nwis/iv` JSON answer (the newest value of each series with one). A site without any has
+ * an empty list of series.
+ */
 export function parseUsgsIv(json: unknown): Reading[] {
   const series = (json as { value?: { timeSeries?: unknown } } | null)?.value?.timeSeries;
-  if (!Array.isArray(series)) return [];
+  if (!Array.isArray(series)) throw new Error("no time series in the answer");
   const out: Reading[] = [];
   for (const ts of series as UsgsSeries[]) {
     const nodata = Number(ts.variable?.noDataValue);
@@ -30,10 +33,20 @@ export function parseUsgsIv(json: unknown): Reading[] {
   return out;
 }
 
+interface CoopsAnswer {
+  data?: Array<{ t?: unknown; v?: unknown }>;
+  /** Sent with status 200. */
+  error?: { message?: unknown };
+}
+
 /** The reading from a CO-OPS `datagetter` answer (`date=latest`, GMT). `units` comes from config. */
 export function parseCoopsLatest(json: unknown, units: string): Reading[] {
-  const d = (json as { data?: Array<{ t?: unknown; v?: unknown }> } | null)?.data;
-  const last = Array.isArray(d) ? d[d.length - 1] : undefined;
+  const { data, error } = (json ?? {}) as CoopsAnswer;
+  const message = String(error?.message ?? "");
+  if (/^\s*No data was found/i.test(message)) return []; // a station that has nothing, not a failure
+  if (error) throw new Error(message || "an error without a message");
+  if (!Array.isArray(data)) throw new Error("no data in the answer");
+  const last = data[data.length - 1];
   const value = Number(last?.v);
   const time = Date.parse(`${String(last?.t ?? "").replace(" ", "T")}Z`);
   if (!last || String(last.v ?? "").trim() === "" || !Number.isFinite(value) || !Number.isFinite(time))

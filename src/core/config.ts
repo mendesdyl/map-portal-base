@@ -127,10 +127,14 @@ export function legacyIndex(config: Config): Map<string, string> {
   return m;
 }
 
-/** True when images from this URL's host may be requested with crossOrigin="anonymous". */
+/**
+ * Whether the browser lets us read what is at this address: its pixels (crossOrigin="anonymous") or its data.
+ * True for a host that app.json marks `cors: true`, and for a path on the site itself ("/tiles/…", "./…").
+ */
 export function isCorsHost(app: AppConfig, url: string): boolean {
+  if (/^\.{0,2}\/(?!\/)/.test(url)) return true;
   try {
-    return app.hosts[new URL(url).host]?.cors === true;
+    return app.hosts[new URL(url.replace(/^\/\//, "https://")).host]?.cors === true;
   } catch {
     return false;
   }

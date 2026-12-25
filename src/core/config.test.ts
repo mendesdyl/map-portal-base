@@ -111,6 +111,11 @@ describe("config", () => {
     expect(isCorsHost(app, "https://closed.example/wms")).toBe(false);
     expect(isCorsHost(app, "https://unknown.example/x")).toBe(false);
     expect(isCorsHost(app, "not a url")).toBe(false);
+    expect(isCorsHost(app, "//open.example/a.png")).toBe(true);
+    expect(isCorsHost(app, "//closed.example/a.png")).toBe(false);
+    // The site's own files: a page may always read those.
+    for (const own of ["/tiles/{z}/{x}/{y}.png", "./tiles/1.png", "../tiles/1.png"])
+      expect(isCorsHost(app, own), own).toBe(true);
   });
   it("flattens tree layer ids in order", () => {
     expect(
