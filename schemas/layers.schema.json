@@ -368,7 +368,7 @@
               "type": true,
               "file": {
                 "type": "string",
-                "description": "Path under public/snapshots/ written by the scheduled Action."
+                "description": "Path under public/snapshots/."
               },
               "format": {
                 "enum": ["kml", "kmz", "geojson"]
@@ -402,7 +402,7 @@
               },
               "records": {
                 "type": "string",
-                "description": "Key of the array in that file (e.g. estuaries)."
+                "description": "Key of the array in that file (e.g. stations)."
               },
               "idField": {
                 "type": "string"

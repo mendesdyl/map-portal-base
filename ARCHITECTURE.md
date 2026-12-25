@@ -1,6 +1,6 @@
 # Architecture
 
-A static site: no server of our own. The browser loads JSON config, builds one state object, and keeps the
+The base of a static map site: no server of our own, and no data provider in the code. The browser loads JSON config, builds one state object, and keeps the
 URL, the map and the UI in step with it. About a ten minute read.
 
 ## Code layers
@@ -8,15 +8,16 @@ URL, the map and the UI in step with it. About a ten minute read.
 ```
 src/
   core/      store, actions, config loading, shared types   (no DOM, no OL, no Lit)
-  time/      pure engine: date -> dated file URL            (no DOM, no OL, no Lit)
+  time/      pure: date and time -> dated URL, UTC calendar (no DOM, no OL, no Lit)
   url/       pure codec: state <-> query string             (no DOM, no OL, no Lit)
-  services/  relay, snapshots, ERDDAP/THREDDS URL builders, URL sync, legends, data access
+  services/  snapshots, coverage, service requests, URL sync, legends, downloads, user data
   map/       OpenLayers: map, one factory per source.type, layer sync
   ui/        Lit web components: shell, drawer, date bar, legend, panels
   main.ts    bootstrap
 ```
 
 Dependencies point one way. `core`, `time` and `url` must never import `ol`, `lit` or the DOM, so they unit-test in Node.
+`scripts/boundary.test.mjs` fails when they do, and when a data provider's name appears in `src/`.
 
 ```mermaid
 flowchart LR
@@ -43,7 +44,7 @@ defaults in `src/core/initialState.ts`). State changes are pure functions in `sr
 The URL is the serialization of the state. `src/url/codec.ts` encodes and decodes the query string
 (`?v=lon,lat,zoom&d=date&bm=basemap&l=layer:field=value`). Per-layer fields (opacity, palette, range, pinned date)
 are registered in `src/url/layerFields.ts`, so the codec is generic: a layer added in config is addressable with no
-code change. Legacy CoastWatch permalinks are still decoded. `src/services/urlSync.ts` handles history (push versus
+code change. Query strings of an older portal that used `layer*` keys are still decoded through `legacyId`. `src/services/urlSync.ts` handles history (push versus
 replace, debounce, back button).
 
 ```mermaid
@@ -60,7 +61,8 @@ flowchart LR
 ## From config to the map
 
 1. `src/core/config.ts` loads `public/config/app.json` and the files it names, then `layers/*.json`.
-2. A layer entry has a `source` with a `type` (for example `thredds-wms`, `xyz-time`, `arcgis`, `snapshot-vector`).
+2. A layer entry has a `source` with a `type` (`gibs-wmts`, `xyz-time`, `arcgis-image`, `arcgis-mapserver`,
+   `arcgis-featureserver`, `kml`, `snapshot-vector`, `snapshot-points`).
 3. `src/map/registry.ts` maps each `source.type` to a factory (`registerLayerFactory`). The factories are in
    `src/map/sources/` and are imported for their side effect by `src/map/sources/index.ts`.
 4. `src/map/layerSync.ts` watches `state.layers` and creates, updates, reorders and disposes OL layers. A factory only
@@ -71,26 +73,27 @@ Adding a layer is JSON. Adding a new family means a new factory file. Never bran
 
 ## Time
 
-`src/time/` is a pure port of the original portal's `createFilename()`. A layer has a time template whose `code`
-(`d`, `t`, `h`, `T`, ...) selects the rule, and `buildDatedPart` returns the file path and request params for a date.
-`src/time/engine.ts` and `src/time/template.ts` hold the rules; `src/time/datedUrl.ts` joins them to a source base.
-Everything is UTC calendar arithmetic. The date bar steps at the finest step among active layers, and sub-daily
-layers snap to their slots. Tests compare against fixtures produced by running the original code; see
-[src/time/CLAUDE.md](src/time/CLAUDE.md) for the rules and the original's bugs.
+A layer's URL carries its own date tokens (`{YYYY}-{MM}-{DD}`, `{DOY}`, `{HH}{mm}`, ...); `src/time/template.ts` fills
+them. A layer's `time.step` (`P1D`, `PT1H`, `PT10M`) says how often it has data. Everything is UTC calendar arithmetic.
+The date bar steps at the finest step among the active layers, and sub-daily layers snap to their slots. See
+[src/time/CLAUDE.md](src/time/CLAUDE.md).
 
-## Snapshots and the optional relay
+## Services, fallbacks and coverage
 
-Many NOAA hosts (THREDDS, ERDDAP, the CGIs, NDBC, NHC) send no CORS headers, so the browser cannot read them. Two ways round it:
+A layer can name `fallbacks`: other services with the same or a similar product. `src/map/fallback.ts` decides when to
+move on, `src/map/layerSync.ts` swaps the map layer, and `src/services/activeSources.ts` records which service is
+drawing, so the legend, credit, version tag and description always speak about what is on the map. `gibs-wmts` tiles are
+read, turned back into values with the service's colour map and painted in the layer's own palette, which is what makes the
+palette editor, crop and values on click work ([src/map/CLAUDE.md](src/map/CLAUDE.md)).
 
-- **Snapshots** (`public/snapshots/`): the deploy job (`.github/workflows/deploy.yml`, `pnpm snapshot`,
-  code in `scripts/snapshot/`) fetches those sources server-side every 3 hours and on each deploy, and writes static JSON, GeoJSON and
-  KMZ files: latest dates per layer, high-resolution sector lists, buoys, storms, fire, estuary and pond graphs.
-  The app reads them through `src/services/snapshots.ts`. A failed source keeps its previous file; the files committed
-  in the repo are the fallback and what dev and e2e use.
-- **Relay** (`relay/`, optional): a Cloudflare Worker that proxies a short allow-list of NOAA hosts and adds CORS
-  headers. It is off by default (`app.json` `relay.url` is `null`) and is used through `src/services/relay.ts`.
-  It enables point values on click and interactive time-series charts. Without it those features show links and
-  ERDDAP's own PNG graphs.
+`src/core/coverage.ts` works out which dates each service has, from config and from the files below.
+
+## Data files shipped with the site
+
+Some hosts send no CORS headers, so a browser cannot read them, and some facts (the newest date of a layer) are not worth
+asking for on every visit. `public/snapshots/` holds such things as static files: first and newest dates, gaps, times of
+day, and vector and point layers. The app reads them through `src/services/snapshots.ts` and copes when one is missing. The demo's are written
+by hand; a site that needs fresh ones adds a job that writes them ([formats](public/snapshots/README.md)).
 
 ## UI and extension points
 
@@ -98,18 +101,20 @@ Components extend `MpElement` (`src/ui/base.ts`), receive the shared context (`s
 map, status) and re-render when `watches(next, prev)` says their state slice changed. Extension points keep each feature in its own file:
 
 - **Panels**: `registerPanel()` in `src/ui/panels.ts` adds a rail button and drawer panel; panels live in `src/ui/panels/` and are imported by `src/ui/panels/index.ts`.
-- **Layer tools**: `registerLayerButton()` and `registerLayerEditor()` in `src/ui/layerTools.ts` add per-layer buttons and editors to the Active Layers panel (info, download, style editor). Their code is in `src/ui/tools/`.
-- **Legends**: `registerLegendBuilder()` in `src/services/legend.ts`, one builder per source type, rendered by `src/ui/mp-legend.ts`.
+- **Layer tools**: `registerLayerButton()` in `src/ui/layerTools.ts` adds a per-layer button (description, download, study copy) to the layer's row and card. Their code is in `src/ui/tools/`.
+- **Legends**: layers we paint ourselves get their scale from their palette; others show `legend.url`. `registerLegendBuilder()` and `registerLegendCaption()` in `src/services/legend.ts` let a source type make its own.
+- **Availability**: `registerAvailability()` in `src/services/availability.ts` tells the layer list that a source type's layer cannot be shown, and why.
+- **URL fields**: `registerLayerField()` in `src/url/layerFields.ts` adds a per-layer value to the link.
 - **Movable windows**: `src/ui/mp-float-window.ts` is a generic non-modal dialog (drag, keyboard move and resize, Esc, bottom sheet on phones). Geometry is in `src/ui/floatMath.ts`; sizes come from `app.json` `ui.windows.<id>`, never from components.
 
 Colours come from the tokens in `src/theme.css`. Details and accessibility rules: [src/ui/CLAUDE.md](src/ui/CLAUDE.md).
 
 ## Config and schemas
 
-All content lives in `public/config/` (`app.json`, `layertree.json`, `palettes.json`, `toolkit.json`, `userdata.json`,
-`l2search.json`, `layers/*.json`). Each file names its JSON Schema in `schemas/`, and `pnpm validate:config`
-(`scripts/validate-config.mjs`) checks schemas plus cross-file rules. `pnpm build` runs it first. `gridded.json` and
-`swaths.json` are generated from `research/catalog/` by `pnpm gen:config`; hand edits go in `scripts/config-overrides.json`.
+All content lives in `public/config/`: `app.json`, the files it names (`layertree.json`, `palettes.json`, `services.json`,
+`units.json`, `toolkit.json`, `userdata.json`, `tour.json`, `notices.json`) and `layers/*.json`. Each file names its JSON
+Schema in `schemas/`, and `pnpm validate:config` (`scripts/validate-config.mjs`) checks schemas plus cross-file rules.
+`pnpm build` runs it first. The site's name, description, contact and the text about it in Help come from `app.json` too.
 See [public/config/CLAUDE.md](public/config/CLAUDE.md).
 
 ## Build and deploy
@@ -118,16 +123,17 @@ Vite builds `dist/` (`pnpm build`: validate config, type-check, bundle). `vite.c
 site can be served from a sub-path. `.github/workflows/ci.yml` runs the `check` job (config, format, types, lint,
 unit tests, e2e) on pull requests. `.github/workflows/deploy.yml` publishes to GitHub Pages.
 
-The deploy runs on a published release, on every push to `main`, every 3 hours and by hand:
+The deploy starts by hand only (`workflow_dispatch`), so nothing is published until someone runs it:
 
-- The site root serves the latest GitHub release (`vX.Y.Z`), built from its tag; `/next/` is a `noindex` preview of
-  `main`. `APP_CHANNEL` (`release`, `next`, otherwise `dev`) is baked in by `vite.config.ts`; Help shows the version.
-- Snapshots are fetched at deploy time and copied into both builds, so a deploy carries fresh data without
-  committing to the protected `main`.
-- Google Tag Manager is injected into the release build only (`app.json` `analytics.gtmId`, `build/gtm.ts`).
+- The site root serves the latest GitHub release (`vX.Y.Z`), built from its tag, or `main` when there is none; `/next/`
+  is a `noindex` preview of `main`. `APP_CHANNEL` (`release`, `next`, otherwise `dev`) is baked in by `vite.config.ts`;
+  Help shows the version.
+- Google Tag Manager is added to the release build only, and only when `app.json` `analytics.gtmId` is set (`build/gtm.ts`).
+  It is `null` here.
 
 ## Testing
 
-- **Unit** (Vitest, `pnpm test`): next to the code as `foo.test.ts`, and `scripts/**/*.test.mjs` and `relay/**/*.test.ts`. The pure layers (`core`, `time`, `url`) are tested in Node; fixtures from the original portal pin the time engine and data-access URLs.
-- **End to end** (Playwright, `pnpm test:e2e`): runs against the production build in `desktop` and `phone` (Pixel 7) projects. Tests drive the UI by role and label, check map pixels after `rendercomplete`, and run an axe scan on new panels. See [e2e/CLAUDE.md](e2e/CLAUDE.md).
-- **Live checks** (opt-in, `LIVE=1` or the `check:*-live` and `smoke:*` scripts): hit real NOAA services and write reports to `reports/`. They are not part of CI.
+- **Unit** (Vitest, `pnpm test`): next to the code as `foo.test.ts`, and `scripts/**/*.test.mjs`. The pure layers (`core`, `time`, `url`) are tested in Node.
+- **Boundaries** (`scripts/boundary.test.mjs`): no provider names in the code; `core`, `time` and `url` stay pure.
+- **End to end** (Playwright, `pnpm test:e2e`): runs against the production build in `desktop` and `phone` (Pixel 7) projects. Map services are answered from fixtures and everything else is refused, so no network is needed. Tests drive the UI by role and label, check map pixels after `rendercomplete`, and run an axe scan on new panels. See [e2e/CLAUDE.md](e2e/CLAUDE.md).
+- **Live** (opt-in, `LIVE=1 pnpm test`): `src/services/serviceRequests.live.test.ts` asks the real NASA GIBS. Not part of CI.

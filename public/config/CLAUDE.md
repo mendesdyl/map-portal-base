@@ -1,55 +1,64 @@
 # public/config: the app's data
 
-Everything the app shows is defined here; `src/` has no layer ids.
+Everything the app shows is defined here; `src/` has no layer ids and no provider names. The files in this repository are a
+small neutral demo that uses every source type once; a site replaces them.
 
-- `app.json`: view, basemaps, featured layers, relay URL (`null` = off), host CORS table, layer
-  files to load, modules on/off.
-- `app.json` `ui.windows.<id>`: size (`width`, `height`, `minWidth`, `minHeight`), `phoneHeight` and first `anchor`/`x`/`y` of the movable windows (`timeseries`, `l2results`).
-- `app.json` `ui.maxPanelHeight` (fraction of window height, 0.3 to 1, default 0.6): tallest the left drawer may be on desktop (never below 240px; phones use the full sheet). `ui.legend.startCollapsed` (default true): the legend loads showing only its Legend (N) toggle and close button; phones always do.
-- `app.json` `ui.dateBar.collapseBelowHeight`: viewport height (CSS px, default 420, 0 = off) below which the date bar retracts to its pill.
-- `layertree.json`: drawer groups → ordered layer ids.
-- `palettes.json`: palette ids, labels and swatch colours. `stops` are the portal's original colours (used to repaint
-  stand-in services); `hostStops.<host>` are what that server draws for the same name, where it differs clearly. Both come
-  from `scripts/gen-palette-stops.mjs`; read them through `paletteFor()` (`src/core/palettes.ts`).
-- `layers/*.json`: `{ "layers": [LayerConfig, ...] }`. Shapes are in `src/core/types.ts` and
-  `schemas/`. `gridded.json` and `swaths.json` are **generated** by `pnpm gen:config` from
-  `research/catalog/`; hand edits go in `scripts/config-overrides.json`, or they're lost on regeneration.
-- `version` (number only, no `v`) and `dataType` (`NRT`|`STD`) on a layer or fallback make the version tag; leave out
-  what the provider does not state. Generated layers get them from `scripts/config-versions.json`; keep the version out
-  of the title when the tag carries it.
-- `erddap-picture` sources (servers without CORS) carry their grid, colour bar and time of day here: see `src/map/CLAUDE.md`.
-- Every file names its schema in `"$schema"`. `pnpm validate:config` checks the schemas plus the
-  cross-file rules (unique ids and legacyIds, tree ids exist, palettes exist, default basemap exists).
-- Adding a layer = adding JSON. If it needs a new `source.type`, that's a code change in
-  `src/map/sources/`.
-- `hosts.<host>.outsideRange: true` means the host's WMS honours BELOWMINCOLOR/ABOVEMAXCOLOR (verified in `reports/palette-params-live.md`); the "outside the range" control is hidden for other hosts. A layer's `style.outside` (`below`/`above`: `default`|`extend`|`transparent`) sets its default.
-- Hosts: add any new host to `app.json` `hosts` with `cors: true` only after checking for an
-  `Access-Control-Allow-Origin` response header.
-- `layers/imagery.json` is **hand-curated** (10 entries, not generated): the OCView and GOES true-colour
-  layers (`legacyId` = the portal's old radio id). The special imagery (DNB, NNVL) lives in generated
-  `gridded.json` and is set through `scripts/config-overrides.json`. Imagery layers stack like any other:
-  unlike the portal's radio groups, they set no `exclusiveGroup`.
-- `xyz-time` URL tokens: `{z}` (grid level + `grid.zoomOffset`), `{x}`, `{y}` (row from the top), `{-y}`
-  (TMS row from the bottom), and time tokens `{YYYY} {MM} {DD} {YYYYMMDD} {DOY} {HH} {mm}`. Level z has
-  tiles of `180/2^z` degrees and resolution `180/tileSize/2^z`. `time.code` is informational for these;
-  `time.step` drives the date bar (`PT10M` shows the time input), `time.lagMinutes` sets the default slot.
-- `layers/reference.json` is **hand-written** (the catalog has no reference layers). `snapshot-vector` layers name a file under `public/snapshots/`; if it is missing the layer list disables the layer with a reason.
-- **Credits (`attribution`)**: shown in the map's "Source:" line, in draw order after the basemap's, de-duplicated. Gridded and swath
-  credits are derived by the generator (`CREDIT_RULES` and `SWATH_CREDIT_RULES` in `scripts/gen-config.mjs`: serving host first, then
-  product family from the portal id; fallback "NOAA CoastWatch"). Change a single layer through `config-overrides.json`
-  (`"attribution": "..."`). Hand-written layers (imagery, reference) carry their own. Keep credits short; no trailing full stop.
-- **Toolkit** (`toolkit.json`, schema `toolkit.schema.json`, named by `app.json` → `toolkitFile`; panel hidden when `modules.toolkit` is false): modules of type
-  `services` (layers to add), `links`, `info` and `points`. A `points` module names a `snapshot-points` layer and a series snapshot
-  (`epa-series.json`, `sdd-series.json`, written by `scripts/snapshot`) and defines its graphs. The layers it names live in `layers/toolkit.json`
-  (hand-written, group `toolkit`, also listed in `layertree.json`). `snapshot-points` layers may carry `classes` (a class-break renderer whose labels
-  also make the legend in the panel).
-- `userdata.json` (schema `userdata.schema.json`, named by `app.json` `userDataFile`): My data limits, the 30 marker icons (24x24 SVG path data, optional `anchor`) and colours. `modules.userData` turns the panel off.
-- `tour.json` (schema `tour.schema.json`, `app.json` `tourFile`) and `notices.json` (schema `notices.schema.json`, `noticesFile`): see `src/ui/CLAUDE.md`. A tour step's `target` is a path of CSS selectors, each inside the shadow root of the previous match (`fallback` lists other paths); a step whose target is missing or hidden is skipped. `notices.json` ships empty; `start`/`end` are ISO dates (whole UTC days, `end` inclusive), critical notices are also listed in Help.
-- **Feature popups (`popup` on a layer, `app.json` `ui.featurePopup`).** `kml` and `snapshot-vector` layers show `{name}`/`{@id}` and their sanitised description with no config; other families show nothing until `popup` is set; `popup: false` turns a layer off. Keys: `title` (templates, first non-blank wins), `fields` (`format`, `units`, `split`), `description` (`html`|`fields`|`text`|false), `hide`, `links` (a template that is a single `{field}` is used unencoded), `linksField`, `skip`, `query` (arcgis-mapserver: `layer`, `tolerancePx`, `maxRecords`), `live` (`usgs-iv`|`coops-latest`). Services read by `query`/`live` need their host in `hosts` with `cors: true` (checked for `Access-Control-Allow-Origin`). Swath and EEZ popups are set in `scripts/config-overrides.json` (merged into the generated files).
+- Every file names its schema in `"$schema"`. `pnpm validate:config` checks the schemas plus the cross-file rules (unique ids and
+  legacyIds, tree ids exist, palettes, units and services exist, default basemap exists).
+- Adding a layer = adding JSON: an entry in `layers/*.json` and its id in `layertree.json`. A new `source.type` is a code change
+  in `src/map/sources/`.
+
+## app.json
+
+- `title`, `shortTitle`, `description` (page metadata), `about` (the text in Help), `contact` (who gets the email about missing
+  data), `links`: everything that says whose site this is.
+- `view`, `basemaps`, `defaultBasemap`, `featuredLayers` (one is picked at random for a first visit without a link).
+- `layerFiles`, the other files by name (`toolkitFile`, `servicesFile`, ...), and `modules` to turn a panel off.
+- `hosts.<host>`: `cors: true` only after you have seen an `Access-Control-Allow-Origin` response header; `service` ties its layers
+  to an entry of `services.json`; `maxConnections` only for HTTP/1.1 hosts (see `src/map/CLAUDE.md`).
+- `fallback`: when a layer moves on to its next service (`failures`, `timeoutMs`).
+- `ui.windows.<id>`: size (`width`, `height`, `minWidth`, `minHeight`), `phoneHeight` and first `anchor`/`x`/`y` of a movable window (`palette`).
+- `ui.maxPanelHeight` (fraction of window height, 0.3 to 1, default 0.6): tallest the left drawer may be on desktop (never below 240px; phones use the full sheet). `ui.legend.startCollapsed` (default true): the legend loads showing only its Legend (N) toggle and close button; phones always do.
+- `ui.dateBar.collapseBelowHeight`: viewport height (CSS px, default 420, 0 = off) below which the date bar retracts to its pill.
+- `analytics.gtmId`: a Google Tag Manager id, or `null` for none (`build/gtm.ts`).
+
+## Layers
+
+Shapes are in `src/core/types.ts` and `schemas/layers.schema.json`.
+
+- `version` (number only, no `v`) and `dataType` (`NRT`|`STD`) on a layer or fallback make the version tag; leave out what the
+  provider does not state, and keep the version out of the title when the tag carries it.
+- `status: "ended"` with a `statusNote` ("No data after 2020-04-04") for a product that stopped. `snapshots/latest.json` gives its first and last date.
+- URL tokens: `{z}` (grid level + `grid.zoomOffset`), `{x}`, `{y}` (row from the top), `{-y}` (TMS row from the bottom), and
+  time tokens `{YYYY} {MM} {DD} {YYYYMMDD} {DOY} {HH} {mm}`. For an EPSG:4326 `grid`, level z has tiles of `180/2^z`
+  degrees and resolution `180/tileSize/2^z`. `time.step` drives the date bar (`PT10M` shows the time input), `time.lagMinutes`
+  sets the default slot.
+- `gibs-wmts`: tiles whose colours we turn back into values. `colormap` is the service's colour map, `units` (`scale`, `offset`)
+  converts its values to the layer's `style.units`.
+- `style.outside` (`below`/`above`: `default`|`extend`|`transparent`): how values outside the range are drawn at first. `style.bands`: a few colour bands
+  instead of a smooth palette.
+- `fallbacks`: `{ service, source, product, differs, ... }`, tried in order when the layer's own source does not answer. Say in `differs` what a
+  user should know about the stand-in.
+- `downloads`: `{ id, label, help?, url, filename? }`. URL and file name take the time tokens, `{start}`, `{end}` (the To date) and `{west} {south}
+{east} {north}`; a URL with the extent tokens counts as a subset.
+- `legend.url`: a picture of the scale, for a layer whose service paints it. Layers we paint get their scale from their palette.
+- `snapshot-vector` and `snapshot-points` name a file under `public/snapshots/`; if it is missing the layer list disables the layer with a reason.
+  `snapshot-points` may carry `classes`, whose labels also make the legend.
+- `attribution`: shown in the map's "Source:" line, in draw order after the basemap's, de-duplicated. Keep it short; no trailing full stop.
+- `popup` (and `app.json` `ui.featurePopup`): `kml` and `snapshot-vector` layers show `{name}`/`{@id}` and their sanitised description with no config; other families show nothing until `popup` is set; `popup: false` turns a layer off. Keys: `title` (templates, first non-blank wins), `fields` (`format`, `units`, `split`), `description` (`html`|`fields`|`text`|false), `hide`, `links` (a template that is a single `{field}` is used unencoded), `linksField`, `skip`, `query` (arcgis-mapserver: `layer`, `tolerancePx`, `maxRecords`), `live` (`usgs-iv`|`coops-latest`). Services read by `query`/`live` need their host in `hosts` with `cors: true`.
+
+## Other files
+
+- `layertree.json`: groups → ordered layer ids. `units.json`: the full names behind unit tooltips.
+- `palettes.json`: palette ids, labels and colours (`stops`); read them through `paletteFor()` (`src/core/palettes.ts`).
+- `services.json`: who serves the layers; name, link, credit, licence, and the key it needs, if any.
+- `toolkit.json`: modules of type `services` (layers to switch on), `links` and `info`. The panel is hidden when `modules.toolkit` is false.
+- `userdata.json`: My data limits, the marker icons (24x24 SVG path data, optional `anchor`) and colours. `modules.userData` turns the panel off.
+- `tour.json` and `notices.json`: see `src/ui/CLAUDE.md`. A tour step's `target` is a path of CSS selectors, each inside the shadow root of the previous match (`fallback` lists other paths); a step whose target is missing or hidden is skipped. `notices.json` ships empty; `start`/`end` are ISO dates (whole UTC days, `end` inclusive), critical notices are also listed in Help.
 
 ## Services that need a key
 
-Some data services may one day answer only requests that carry a key. Each visitor uses **their own**: they paste it once, it stays in their browser, and it is never part of the repository, the build, the URL or a snapshot. As of 2026-12-24 NASA GIBS, Copernicus Marine WMTS, West Coast ERDDAP, NNVL and CoastWatch THREDDS answered without a key, so no service in config has one and no key interface shows.
+Some data services may one day answer only requests that carry a key. Each visitor uses **their own**: they paste it once, it stays in their browser, and it is never part of the repository, the build, the URL or a snapshot. No service in the demo needs one, so no key interface shows.
 
 **Never put a key in config, in a source URL or in the repository.** Adding a key requirement is JSON only:
 
@@ -74,7 +83,7 @@ Some data services may one day answer only requests that carry a key. Each visit
    ```
 
    - `in: "query"` adds `name=<key>` to the request. `in: "token"` replaces `{key}` where you wrote it in a source URL (for example `https://tiles.example.org/{key}/{z}/{y}/{x}.png`); `name` is not needed.
-   - `hosts`: the only hosts that receive the key, over https only. List hosts exactly (no scheme or path; add `:port` only if it is not 443). A request to any other host goes without it, so a relay never gets it.
+   - `hosts`: the only hosts that receive the key, over https only. List hosts exactly (no scheme or path; add `:port` only if it is not 443). A request to any other host goes without it.
    - `pattern` (optional): anchored regular expression that catches paste mistakes.
 
 2. `app.json` → `hosts`: add each host, with `cors: true` only after checking the header, and `"service": "example-data"` so its layers are tied to the service (or set `"service"` on the layer or fallback).

@@ -58,7 +58,7 @@ export async function failTiles(page: Page, part: string, status = 404): Promise
 
 /**
  * Answer coverage.json (which sources are gone, other services' dates) with `body`, empty by default, so no
- * test depends on what the last snapshot run found. Routed on the page when a test calls it, which wins.
+ * test depends on the demo's own file. Routed on the page when a test calls it, which wins.
  */
 export async function mockCoverage(
   on: Page | ReturnType<Page["context"]>,

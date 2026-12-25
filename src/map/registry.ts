@@ -39,7 +39,7 @@ export interface LayerContext {
   active?: ActiveSources;
   /** The service at `index` of a layer's chain is known to miss this day (services/coverage.ts). */
   lacks?: (cfg: LayerConfig, index: number, date: IsoDate) => boolean;
-  /** Data the scheduled Action collected (latest dates, sector lists, mirrored files). */
+  /** The data files shipped with the site (latest dates, times of day, mirrored files). */
   snapshots: SnapshotClient;
 }
 

@@ -12,10 +12,10 @@ import { applySymbol, fetchBytes, layerLabel, symbolStyle } from "./vectorShared
 
 type SnapCfg = LayerConfig & { source: SnapshotVectorSource };
 
-export const MISSING = "The scheduled snapshot for this feed has not been generated yet.";
+export const MISSING = "The data file of this layer is missing.";
 
 /**
- * Null when the snapshot file is listed in snapshots/index.json (written by the scheduled Action), MISSING when
+ * Null when the snapshot file is listed in snapshots/index.json, MISSING when
  * the index is there and does not list it. One cached read of the index serves every snapshot layer, so there
  * are no per-file HEAD requests. When the index itself cannot be read the answer is "assume available"; the
  * layer's loader still reports a missing file when the layer is switched on.

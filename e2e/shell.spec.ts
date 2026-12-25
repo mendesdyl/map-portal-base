@@ -65,7 +65,7 @@ test.describe("app shell", () => {
 
   test("steps the date with buttons and [ ] keys", async ({ page }) => {
     await openApp(page);
-    // Opens two days back (data lag), like the original portal.
+    // Opens two days back (data arrives late).
     const opened = (await state(page)).date;
     await page.getByRole("button", { name: "Today" }).click();
     const today = (await state(page)).date;

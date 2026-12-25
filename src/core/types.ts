@@ -291,7 +291,7 @@ export interface KmlSource {
   type: "kml";
   /** URL with {YYYYMMDD} for dated files, or a static URL. */
   url: string;
-  /** URL served for today's date (portal `today` files), cache-busted on load. */
+  /** URL served for today's date (some services keep it under a fixed name), cache-busted on load. */
   todayUrl?: string;
   format: "kml" | "kmz";
   /** True when the host blocks CORS and the file is read from public/snapshots instead. */
