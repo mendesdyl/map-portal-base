@@ -4,7 +4,6 @@ import type { Config, IsoDate, LayerConfig, LayerFallback, LayerSource, ServiceC
 
 /** URL that identifies a source's host, whatever the source family calls it. */
 export function sourceUrl(source: LayerSource): string | null {
-  if ("base" in source) return source.base;
   if ("url" in source) return source.url;
   return "origin" in source ? (source.origin ?? null) : null;
 }
@@ -14,11 +13,7 @@ export function sourceUrl(source: LayerSource): string | null {
  * crop and out-of-range controls all work whatever the server supports.
  */
 export function isRepainted(source: LayerSource): boolean {
-  return (
-    source.type === "gibs-wmts" ||
-    source.type === "erddap-image" ||
-    (source.type === "cmems-wmts" && !source.vector)
-  );
+  return source.type === "gibs-wmts";
 }
 
 /** Number of services that can draw the layer (at least 1). */

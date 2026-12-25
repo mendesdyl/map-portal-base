@@ -1,22 +1,22 @@
-import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openApp, state } from "./helpers";
+import { editLayer, openApp, prepare, state } from "./helpers";
+import { makePng } from "./png";
 
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
-const ID = "ghrsst-blended-ospo";
-const TITLE = "Blended 5km Night (2016-present)";
+const tile = makePng(120, () => [30, 90, 160, 255]);
+const ID = "sst-mur";
+const TITLE = "Sea surface temperature, daily 1 km";
 
 async function openActive(page: Page) {
   const rail = page.getByRole("button", { name: "Active layers" });
   if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
-  return page.locator("cw-active-section");
+  return page.locator("mp-active-section");
 }
 
 /** Layer uids ordered by map z-index, top first. */
 async function drawOrder(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+    const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
     return map
       .getAllLayers()
       .filter((l) => l.get("uid"))
@@ -44,12 +44,12 @@ test.describe("study layers", () => {
     expect((await state(page)).layers).toHaveLength(2);
     // The pinned instance loads from the URL.
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     expect((await state(page)).layers).toHaveLength(2);
   });
 
   test("keyboard and drag reorder change draw order and the URL", async ({ page }) => {
-    await openApp(page, `?l=${ID}&l=sla:d=2026-12-01&d=2026-12-10`);
+    await openApp(page, `?l=${ID}&l=level:d=2026-12-01&d=2026-12-10`);
     const panel = await openActive(page);
     const before = (await state(page)).layers.map((l) => l.id);
     expect(before.length).toBe(2);
@@ -79,7 +79,16 @@ test.describe("study layers", () => {
 
 test.describe("info dialog", () => {
   test("opens with product fields, traps focus, closes with Esc and fits the screen", async ({ page }) => {
-    await page.route("**/cw/sites/default/files/**", (r) =>
+    await prepare(page);
+    await editLayer(page, "gridded", ID, (layer) => {
+      layer.info = {
+        url: "https://docs.example/product",
+        metadataUrl: "https://docs.example/iso.xml",
+        coverageUrl: "https://docs.example/coverage",
+        sampleImage: "https://docs.example/sample.png",
+      };
+    });
+    await page.route("https://docs.example/sample.png", (r) =>
       r.fulfill({ status: 200, contentType: "image/png", body: tile }),
     );
     await openApp(page, `?l=${ID}`);
@@ -90,7 +99,7 @@ test.describe("info dialog", () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Time step")).toBeVisible();
     await expect(dialog.getByRole("link", { name: /Product page/ })).toHaveAttribute("href", /^https:/);
-    await expect(dialog.getByRole("link", { name: /ISO metadata/ })).toBeVisible();
+    await expect(dialog.getByRole("link", { name: /Metadata/ })).toBeVisible();
     await expect(dialog.getByRole("link", { name: /Coverage/ })).toBeVisible();
     await expect(dialog.getByRole("img", { name: /Sample image/ })).toHaveAttribute("src", /^https:/);
     await expect(dialog.getByRole("img")).not.toHaveAttribute("crossorigin", /.*/);
@@ -98,15 +107,15 @@ test.describe("info dialog", () => {
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press("Tab");
       expect(
-        await page.evaluate(() => document.activeElement === document.querySelector("cw-info-dialog")),
+        await page.evaluate(() => document.activeElement === document.querySelector("mp-info-dialog")),
       ).toBe(true);
     }
-    const box = (await page.locator("cw-info-dialog dialog").boundingBox())!;
+    const box = (await page.locator("mp-info-dialog dialog").boundingBox())!;
     const vp = page.viewportSize()!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
     expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
-    const axe = await new AxeBuilder({ page }).include("cw-info-dialog").analyze();
+    const axe = await new AxeBuilder({ page }).include("mp-info-dialog").analyze();
     expect(axe.violations).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

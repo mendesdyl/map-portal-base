@@ -2,30 +2,49 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "toolkit.schema.json",
   "title": "Toolkit modules",
-  "description": "Mirrors ToolkitConfig in src/core/types.ts. Layers named here live in layers/toolkit.json.",
+  "description": "Mirrors ToolkitConfig in src/core/types.ts.",
   "type": "object",
   "additionalProperties": false,
   "required": ["modules"],
   "properties": {
-    "$schema": { "type": "string" },
-    "$comment": { "type": "string" },
+    "$schema": {
+      "type": "string"
+    },
+    "$comment": {
+      "type": "string"
+    },
     "modules": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/module" }
+      "items": {
+        "$ref": "#/$defs/module"
+      }
     }
   },
   "$defs": {
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-    "url": { "type": "string", "pattern": "^https?://" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https?://"
+    },
     "link": {
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "url"],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "url": { "$ref": "#/$defs/url" },
-        "description": { "type": "string" }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "description": {
+          "type": "string"
+        }
       }
     },
     "layerRef": {
@@ -33,28 +52,12 @@
       "additionalProperties": false,
       "required": ["layer"],
       "properties": {
-        "layer": { "$ref": "#/$defs/id" },
-        "note": { "type": "string" }
-      }
-    },
-    "graph": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["id", "label", "rows", "title"],
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "label": { "type": "string", "minLength": 1 },
-        "rows": { "enum": ["annual", "monthly"] },
-        "title": {
-          "type": "string",
-          "description": "Chart title; {name} and the other record fields, and {month}, are filled in."
+        "layer": {
+          "$ref": "#/$defs/id"
         },
-        "pickMonth": {
-          "type": "boolean",
-          "description": "Offer a month selector and keep only that month's rows."
-        },
-        "trend": { "type": "boolean", "description": "Offer a linear-regression trend line." },
-        "lines": { "type": "boolean", "description": "Join the points with a line (default true)." }
+        "note": {
+          "type": "string"
+        }
       }
     },
     "module": {
@@ -62,81 +65,70 @@
       "additionalProperties": false,
       "required": ["id", "type", "title"],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
         "type": {
-          "enum": ["services", "links", "info", "points"],
-          "description": "services: layers to add; links: directory links; info: text and links; points: a point layer with per-point graphs."
+          "enum": ["services", "links", "info"],
+          "description": "services: layers to add; links: directory links; info: text and links."
         },
-        "title": { "type": "string", "minLength": 1 },
-        "summary": { "type": "string", "description": "One line shown in the module picker." },
-        "paragraphs": { "type": "array", "items": { "type": "string" } },
-        "links": { "type": "array", "items": { "$ref": "#/$defs/link" } },
-        "layers": { "type": "array", "items": { "$ref": "#/$defs/layerRef" } },
-        "layer": { "$ref": "#/$defs/id" },
-        "noun": { "type": "string" },
-        "labelTemplate": { "type": "string" },
-        "listTemplate": { "type": "string" },
-        "satellite": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["paragraphs", "layers"],
-          "properties": {
-            "paragraphs": { "type": "array", "items": { "type": "string" } },
-            "layers": { "type": "array", "items": { "$ref": "#/$defs/layerRef" } }
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One line shown in the module picker."
+        },
+        "paragraphs": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         },
-        "extent": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["url"],
-          "properties": {
-            "url": {
-              "$ref": "#/$defs/url",
-              "description": "Esri polyline JSON ({paths}) per record; {id} is filled in."
-            },
-            "stroke": { "type": "string" },
-            "strokeWidth": { "type": "number" }
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
           }
         },
-        "series": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["file", "valueColumn", "axisLabel", "valueLabel", "graphs"],
-          "properties": {
-            "file": {
-              "type": "string",
-              "description": "Snapshot file written by scripts/snapshot (series[id] = {annual, monthly})."
-            },
-            "origin": {
-              "$ref": "#/$defs/url",
-              "description": "The source CSV, linked when the snapshot is missing."
-            },
-            "valueColumn": { "type": "string" },
-            "errorColumn": { "type": "string" },
-            "axisLabel": { "type": "string" },
-            "valueLabel": { "type": "string" },
-            "unit": { "type": "string" },
-            "yMin": { "type": "number" },
-            "yMax": { "type": "number" },
-            "graphs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/graph" } }
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layerRef"
           }
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "type": { "const": "points" } } },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "services"
+              }
+            }
+          },
           "then": {
-            "required": ["layer", "labelTemplate", "listTemplate", "series"],
-            "properties": { "layer": true, "labelTemplate": true, "listTemplate": true, "series": true }
+            "required": ["layers"],
+            "properties": {
+              "layers": true
+            }
           }
         },
         {
-          "if": { "properties": { "type": { "const": "services" } } },
-          "then": { "required": ["layers"], "properties": { "layers": true } }
-        },
-        {
-          "if": { "properties": { "type": { "const": "links" } } },
-          "then": { "required": ["links"], "properties": { "links": true } }
+          "if": {
+            "properties": {
+              "type": {
+                "const": "links"
+              }
+            }
+          },
+          "then": {
+            "required": ["links"],
+            "properties": {
+              "links": true
+            }
+          }
         }
       ]
     }

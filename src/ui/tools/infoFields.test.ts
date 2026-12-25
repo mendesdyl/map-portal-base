@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { AppConfig, Config, LayerConfig, LayerFallback, ServiceConfig } from "../../core/types";
 import {
   coverageFacts,
-  coverageFrames,
   describeStep,
   doiPieces,
   doiUrl,
-  erddapPage,
   formatArea,
   infoContent,
   serviceRows,
@@ -25,18 +23,15 @@ const cfg: LayerConfig = {
     doi: "doi.org/10.1/abc",
     sampleImage: "https://example.test/x.png",
     metadataUrl: "https://example.test/iso",
-    coverageUrl: "https://example.test/wcs?request=GetCapabilities",
+    coverageUrl: "https://example.test/coverage.xml",
   },
   source: {
-    type: "thredds-wms",
-    base: "https://example.test/wms/",
-    layer: "v",
+    type: "arcgis-image",
+    url: "https://example.test/exportImage",
     params: {},
-    styleSyntax: "boxfill",
-    time: { code: "d", step: "P1D" },
+    time: { step: "P1D" },
   },
   style: { palette: "p", min: 0, max: 1, scale: "linear", sliderMin: 0, sliderMax: 1, units: "degC" },
-  data: { erddapSubset: "https://example.test/erddap/griddap/abc123.nc?v%5B(S)%5D" },
 };
 
 describe("info content", () => {
@@ -57,37 +52,28 @@ describe("info content", () => {
       { label: "Latest available", value: "Dec 13, 2026" },
       { label: "Units", value: "degC", kind: "units" },
     ]);
-    expect(c.links.map((l) => l.label)).toEqual([
-      "Product page",
-      "DOI",
-      "ERDDAP dataset",
-      "ISO metadata",
-      "Coverage (THREDDS WCS GetCapabilities)",
-    ]);
+    expect(c.links.map((l) => l.label)).toEqual(["Product page", "DOI", "Metadata", "Coverage document"]);
     expect(c.links[1]!.url).toBe("https://doi.org/10.1/abc");
-    expect(c.links[2]!.url).toBe("https://example.test/erddap/griddap/abc123.html");
     expect(c.coverageDoc).toBe(true);
   });
   it("omits what config lacks", () => {
-    const c = infoContent({ ...cfg, info: undefined, data: undefined, description: undefined });
+    const c = infoContent({ ...cfg, info: undefined, description: undefined });
     expect(c.links).toEqual([]);
     expect(c.sampleImage).toBeUndefined();
     expect(c.coverageDoc).toBe(false);
   });
-  it("normalises DOIs, steps and ERDDAP urls", () => {
+  it("normalises DOIs and steps", () => {
     expect(doiUrl("http://dx.doi.org/10.1/x")).toBe("https://dx.doi.org/10.1/x");
     expect(doiUrl("10.1016/j.rse")).toBe("https://doi.org/10.1016/j.rse");
     expect(describeStep("PT10M")).toBe("10-minute");
     expect(describeStep("P8D")).toBe("8-day");
     expect(describeStep("P1M")).toBe("Monthly");
     expect(describeStep("junk")).toBeUndefined();
-    expect(erddapPage({ ...cfg, data: {} })).toBeUndefined();
   });
 });
 
 const app = {
-  hosts: { "example.test": { cors: false, service: "own", frame: true } },
-  erddapBase: "https://example.test/erddap/griddap/",
+  hosts: { "example.test": { cors: false, service: "own" } },
 } as unknown as AppConfig;
 const services = new Map<string, ServiceConfig>([
   ["own", { id: "own", name: "Own server", url: "https://own.test/" }],
@@ -132,7 +118,7 @@ describe("service rows", () => {
     expect(r.via).toEqual({ name: "example.test", url: "https://example.test/" });
   });
   it("uses the replacement's time step and drops the usual source's latest date", () => {
-    const labels = infoContent({ ...cfg, attribution: "NOAA" }, "today", spare).facts;
+    const labels = infoContent({ ...cfg, attribution: "Data Office" }, "today", spare).facts;
     expect(labels).toContainEqual({ label: "Time step", value: "Monthly" });
     expect(labels.map((f) => f.label)).not.toContain("Latest available");
     expect(labels.map((f) => f.label)).not.toContain("Source");
@@ -171,16 +157,5 @@ describe("coverage", () => {
     expect(coverageFacts({ end: "2020-01-02" })[0]!.value).toBe("up to 2 Jan 2020");
     expect(coverageFacts({}, undefined)).toEqual([]);
     expect(formatArea([-70.254, 10, -60, 20])).toBe("70.25°W to 60°W, 10°N to 20°N");
-  });
-  it("frames ERDDAP's table only for frameable hosts", () => {
-    const f = coverageFrames(app, cfg)!;
-    expect(f.frames).toHaveLength(3);
-    expect(f.frames[0]!.url).toBe(
-      "https://example.test/erddap/tabledap/allDatasets.htmlTable?minTime,maxTime&datasetID=%22abc123%22",
-    );
-    expect(f.page).toContain("?datasetID,minTime");
-    expect(coverageFrames(app, { ...cfg, data: { erddapId: "zz" } })?.page).toContain("%22zz%22");
-    expect(coverageFrames({ ...app, hosts: {} }, cfg)).toBeNull();
-    expect(coverageFrames(app, { ...cfg, data: undefined })).toBeNull();
   });
 });

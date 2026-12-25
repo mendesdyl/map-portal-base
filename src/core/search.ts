@@ -40,7 +40,7 @@ export function searchLayers(
         l.group,
         ...(groups.get(l.id) ?? []),
         l.description,
-        l.data?.erddapId,
+        "layer" in l.source ? l.source.layer : "", // the data set's id at the service
         l.version && `v${l.version}`,
         l.dataType,
       ]

@@ -1,6 +1,5 @@
 // Per-layer tool buttons, shown in the shared tool row (`layerCardTools.ts`) of the layer tree rows
-// and the "On the map" cards. Milestones register buttons here (info, ERDDAP, download, cart, time
-// series, study layer); palette editing has its own window (`tools/paletteEditor.ts`).
+// and the "On the map" cards. Tools register their buttons here (info, download, cart, study layer); palette editing has its own window (`tools/paletteEditor.ts`).
 import type { LayerConfig, LayerInstance } from "../core/types";
 import type { AppContext } from "./context";
 import type { IconName } from "./icons";

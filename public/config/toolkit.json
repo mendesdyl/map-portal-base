@@ -1,163 +1,70 @@
 {
   "$schema": "../../schemas/toolkit.schema.json",
-  "$comment": "Toolkit modules, from the original portal's toolList.js. Layers are in layers/toolkit.json (and gridded.json for TurtleWatch). Series files are written by scripts/snapshot (series source).",
+  "$comment": "Toolkit modules: themed sets of layers, links and text.",
   "modules": [
     {
-      "id": "water",
+      "id": "places",
       "type": "services",
-      "title": "Water",
-      "summary": "Lakes, stream gauges and water temperature stations",
+      "title": "Places",
+      "summary": "Cities, summits and time zones",
+      "paragraphs": ["Layers that do not follow the date bar."],
+      "layers": [
+        {
+          "layer": "cities"
+        },
+        {
+          "layer": "summits",
+          "note": "Coloured by height; the legend lists the classes."
+        },
+        {
+          "layer": "time-zones"
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "type": "links",
+      "title": "Map services",
+      "summary": "Where the demo layers come from",
+      "paragraphs": ["Directories of public map services. Read the provider's terms before you use one."],
+      "links": [
+        {
+          "name": "NASA GIBS",
+          "url": "https://nasa-gibs.github.io/gibs-api-docs/",
+          "description": "Daily satellite imagery"
+        },
+        {
+          "name": "NASA Worldview",
+          "url": "https://worldview.earthdata.nasa.gov/"
+        },
+        {
+          "name": "Esri sample server",
+          "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services"
+        }
+      ]
+    },
+    {
+      "id": "sea-temperature",
+      "type": "info",
+      "title": "Sea surface temperature",
+      "summary": "What the two temperature layers show",
       "paragraphs": [
-        "GIS services from other providers that you can add to the map. They do not follow the date bar: check the provider for what time each layer shows."
+        "Both layers blend measurements from many satellites into one picture a day without gaps. The 1 km layer is still updated; the 25 km layer ended in 2020 but starts in 1981."
+      ],
+      "links": [
+        {
+          "name": "Product page",
+          "url": "https://doi.org/10.5067/GHGMR-4FJ04"
+        }
       ],
       "layers": [
-        { "layer": "tk-world-lakes" },
-        { "layer": "tk-nwm-lakes" },
-        { "layer": "tk-usgs-gauges" },
-        { "layer": "tk-coops-water-temp" }
-      ]
-    },
-    {
-      "id": "estuaries",
-      "type": "points",
-      "title": "Estuaries",
-      "summary": "EPA estuaries: satellite sea surface temperature graphs",
-      "layer": "tk-epa-estuaries",
-      "noun": "estuary",
-      "labelTemplate": "{name}, {state}",
-      "listTemplate": "{state} - {name}",
-      "paragraphs": [
-        "Estuary temperature (SST) time series based on JPL MUR SST, 2007 to 2023. Select an estuary on the map, or pick one from the list."
-      ],
-      "extent": {
-        "url": "https://www.star.nesdis.noaa.gov/data/pub0015/coastwatch/epa/sst/wkt/{id}.json",
-        "stroke": "#ffd34d",
-        "strokeWidth": 2
-      },
-      "series": {
-        "file": "epa-series.json",
-        "origin": "https://coastwatch.noaa.gov/cw_html/EPA_estuary_SST_all.csv",
-        "valueColumn": "sst",
-        "errorColumn": "sd",
-        "axisLabel": "Sea surface temperature (°C)",
-        "valueLabel": "Sea surface temperature",
-        "unit": "°C",
-        "graphs": [
-          {
-            "id": "annual",
-            "label": "Annual",
-            "rows": "annual",
-            "title": "Annual mean SST for {name}, {state}",
-            "trend": true
-          },
-          {
-            "id": "monthly",
-            "label": "Monthly",
-            "rows": "monthly",
-            "title": "Monthly mean SST for {name}, {state}",
-            "trend": true
-          },
-          {
-            "id": "by-month",
-            "label": "By month",
-            "rows": "monthly",
-            "title": "Mean SST in {month} for {name}, {state}",
-            "pickMonth": true,
-            "trend": true
-          }
-        ]
-      },
-      "satellite": {
-        "paragraphs": [
-          "The satellite sea surface temperature is the Multi-scale Ultra-high Resolution (MUR) SST from NASA JPL, averaged over each estuary. Add a temporal average to the map, then set the date in the date bar."
-        ],
-        "layers": [{ "layer": "murssteez-d" }, { "layer": "murssteez-o" }, { "layer": "murssteez-v" }]
-      },
-      "links": [
         {
-          "name": "Explore these data on ERDDAP",
-          "url": "https://coastwatch.noaa.gov/erddap/search/index.html?page=1&itemsPerPage=1000&searchFor=noaacwecn%2CMURERDDAP"
+          "layer": "sst-mur"
         },
-        { "name": "EPA EnviroMapper ArcGIS services", "url": "https://geopub.epa.gov/arcgis/rest/services" },
         {
-          "name": "USGS National Map ArcGIS services",
-          "url": "https://hydro.nationalmap.gov/arcgis/rest/services"
+          "layer": "sst-oi"
         }
       ]
-    },
-    {
-      "id": "ponds",
-      "type": "points",
-      "title": "Cape Cod Ponds",
-      "summary": "Secchi disk depth of Cape Cod ponds from satellite data",
-      "layer": "tk-sdd-ponds",
-      "noun": "pond",
-      "labelTemplate": "{name}, {town}",
-      "listTemplate": "{town} - {name}",
-      "paragraphs": [
-        "Secchi disk depth (SDD) time series based on satellite data. Select a pond on the map, or pick one from the list. The colours show the suitability class of each pond's latest depth."
-      ],
-      "extent": {
-        "url": "https://www.star.nesdis.noaa.gov/data/pub0015/coastwatch/sdd/wkt/{id}.json",
-        "stroke": "#ffd34d",
-        "strokeWidth": 2
-      },
-      "series": {
-        "file": "sdd-series.json",
-        "origin": "https://coastwatch.noaa.gov/cw_html/ssd/NOAA_ponds3.csv",
-        "valueColumn": "sdd",
-        "axisLabel": "Secchi disk depth (m)",
-        "valueLabel": "Secchi disk depth",
-        "unit": "m",
-        "yMin": 0,
-        "graphs": [
-          {
-            "id": "annual",
-            "label": "Annual",
-            "rows": "annual",
-            "title": "Annual mean SDD for {name}, {town}"
-          },
-          {
-            "id": "monthly",
-            "label": "Monthly",
-            "rows": "monthly",
-            "title": "Monthly mean SDD for {name}, {town}",
-            "lines": false
-          }
-        ]
-      }
-    },
-    {
-      "id": "gis",
-      "type": "links",
-      "title": "GIS Services",
-      "summary": "Directories of ArcGIS REST services",
-      "paragraphs": [
-        "These directories list ArcGIS REST services from other providers. Open one in a new tab to find a service. Dates in this portal are not adjusted to match the service's data: read the provider's documentation first."
-      ],
-      "links": [
-        { "name": "NOAA NWS Reference", "url": "https://mapservices.weather.noaa.gov/static/rest/services/" },
-        { "name": "NOAA NCEI", "url": "https://gis.ngdc.noaa.gov/arcgis/rest/services/" },
-        { "name": "NOAA Response Imagery", "url": "https://disasters.geoplatform.gov/image/rest/services" },
-        { "name": "EPA EnviroMapper", "url": "https://geopub.epa.gov/arcgis/rest/services" },
-        {
-          "name": "USGS National Map (hydro)",
-          "url": "https://hydro.nationalmap.gov/arcgis/rest/services"
-        }
-      ]
-    },
-    {
-      "id": "turtlewatch",
-      "type": "info",
-      "title": "TurtleWatch",
-      "summary": "Thermal habitat of loggerhead sea turtles near Hawaii",
-      "paragraphs": [
-        "The NOAA TurtleWatch product is a map providing up-to-date information about the thermal habitat of loggerhead sea turtles in the Pacific Ocean north of the Hawaiian Islands. It was created as an experimental product by the Pacific Islands Fisheries Science Center to help reduce inadvertent interactions between Hawaii-based longline fishing vessels and sea turtles. Derived from the best available scientific information, the TurtleWatch map displays sea surface temperature and the predicted location of waters preferred by the turtles."
-      ],
-      "links": [
-        { "name": "NOAA TurtleWatch (PIFSC)", "url": "https://oceanwatch.pifsc.noaa.gov/turtlewatch.html" }
-      ],
-      "layers": [{ "layer": "turtle-watch" }]
     }
   ]
 }

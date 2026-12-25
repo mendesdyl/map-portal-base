@@ -1,34 +1,49 @@
-# CoastWatch Data Portal
+# Map Portal Base
 
-An open-source, static map viewer for NOAA CoastWatch satellite ocean data: sea surface temperature, ocean colour, winds, altimetry, sea ice, satellite imagery and more. It is rebuilt with OpenLayers and has no backend. It is modelled on the NOAA CoastWatch Data Portal.
+A static map portal for dated satellite imagery and map layers. Everything a site shows (layers, palettes, basemaps, text) is JSON; the code names no data provider. It has no backend: build it and serve the files.
 
-This is not an official NOAA product. It is not affiliated with or endorsed by NOAA.
+This repository is a starting point for other map sites. The configuration in it is a small demo of public NASA GIBS and Esri layers.
 
-**Live site: https://mendesdyl.github.io/coastwatch-data-portal/**
+This is not an official product of NOAA, NASA or Esri. It is not affiliated with or endorsed by any of them.
 
-<!-- screenshot: add once the display is final -->
+## What it does
 
-## Data and credits
-
-- Satellite data is from NOAA CoastWatch / OceanWatch and the other providers credited on the map for each layer.
-- When a NOAA server does not answer, some layers are drawn by NASA GIBS, the Copernicus Marine Service or another NOAA server instead; the app says which.
-- Some layers are generated using E.U. Copernicus Marine Service Information.
-- Basemaps are from Esri and NASA GIBS.
-- Attribution for every layer is shown in the app. The terms and credits of each provider are in [`DATA-LICENSES.md`](DATA-LICENSES.md).
-
-If a data service ever needs a key, the portal asks you for your own and keeps it in your browser only; you can change or remove it under Help. No service needs one today.
+- Layers in groups with search, a layer description, and a legend; order, opacity, study copies pinned to a date.
+- A date bar with a day strip, date ranges, and hours and minutes for layers that have them.
+- A palette editor: palette, range, linear or logarithmic scale, colours outside the range, crop.
+- Values and features on click, with several features on pages.
+- Fallback services: a layer moves on to its next service when its own does not answer.
+- Notices when a layer has no data for a date, with a jump to the last day that has some.
+- My data: draw, or add KML, GeoJSON, CSV and ArcGIS layers, kept in the browser.
+- A download cart, a guided tour, site notices, and a link that restores the whole view.
+- Keyboard use throughout, and WCAG 2.1 AA contrast in light and dark.
 
 ## Development
 
+You need Node 24 or newer; pnpm is pinned in `package.json`.
+
 ```sh
+corepack enable
 pnpm install
-pnpm dev     # local dev server
-pnpm build   # validate config, type-check, build to dist/
-pnpm test    # unit tests
+pnpm dev        # local dev server
+pnpm check      # format, types, lint, unit tests
+pnpm test:e2e   # browser tests on the production build, no network needed
+pnpm build      # validate config, type-check, build to dist/
 ```
 
-See `CLAUDE.md`, `PLAN.md` and `RESEARCH.md` for architecture, status and how the portal works, and `PARITY.md` for how this site differs from the original.
+## Making it your own
+
+1. `public/config/app.json`: title, description, contact, first view, basemaps, the hosts your data comes from.
+2. `public/config/layers/*.json` and `layertree.json`: your layers and their groups.
+3. `public/config/services.json`: who serves them.
+4. `pnpm validate:config`.
+
+The formats are described in [`public/config/CLAUDE.md`](public/config/CLAUDE.md). [`ARCHITECTURE.md`](ARCHITECTURE.md) explains the code, [`CONTRIBUTING.md`](CONTRIBUTING.md) the way of working.
+
+## Data
+
+Maps and data are not part of this project and have their own terms. Each layer's credit is shown on the map and in its description. If a service needs a key, the portal asks each visitor for their own and keeps it in their browser only; no service in the demo needs one.
 
 ## Licence
 
-The code is Apache-2.0: see `LICENSE` and `NOTICE`. Maps and data have their own terms: see [`DATA-LICENSES.md`](DATA-LICENSES.md).
+Apache-2.0: see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Derived from the CoastWatch Data Portal project.

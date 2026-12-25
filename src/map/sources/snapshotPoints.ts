@@ -1,7 +1,6 @@
-// "snapshot-points": point records from a JSON snapshot (EPA estuaries, Cape Cod ponds) whose origin CSV
-// sends no CORS headers. Drawn with a plain symbol or, when the config has `classes`, one colour per class
-// (a class-break renderer). Features carry every record field as a property, and the layer is marked
-// pickable (`pickLayerId`) so a click can select a record (map/featurePick.ts). Never fetches the origin.
+// "snapshot-points": point records from a JSON file shipped with the site, for data whose origin sends no
+// CORS headers. Drawn with a plain symbol or, when the config has `classes`, one colour per class (a
+// class-break renderer). Features carry every record field as a property. Never fetches the origin.
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
 import VectorLayer from "ol/layer/Vector";
@@ -10,7 +9,7 @@ import { fromLonLat } from "ol/proj";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import type { LayerConfig, SnapshotPointsSource, VectorSymbol } from "../../core/types";
 import { registerAvailability } from "../../services/availability";
-import { colorFor } from "../../services/toolkit";
+import { colorFor } from "../../services/pointClasses";
 import { registerLayerFactory } from "../registry";
 import { layerLabel, looksLikeHtml } from "./vectorShared";
 import { MISSING, snapshotMissing } from "./snapshotVector";
@@ -71,7 +70,6 @@ registerLayerFactory("snapshot-points", (cfg, inst, _state, ctx) => {
   const layer = new VectorLayer({
     source,
     style: pointStyle(src),
-    properties: { pickLayerId: c.id },
     ...(c.minZoom != null ? { minZoom: c.minZoom } : {}),
     ...(c.maxZoom != null ? { maxZoom: c.maxZoom } : {}),
   });

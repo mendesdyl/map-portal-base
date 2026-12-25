@@ -9,7 +9,7 @@ import { fallbackAt, chainLength } from "./sourceChain";
 import { sourceKey } from "./sourceKey";
 import type { IsoDate, LayerConfig } from "./types";
 
-/** Why a layer's own source has nothing to show (see scripts/snapshot/sources/coverage.mjs). */
+/** Why a layer's own source has nothing to show. */
 export interface SourceDown {
   state: "removed" | "empty" | "error";
   /** What the server answered, e.g. "HTTP 404". */

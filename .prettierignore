@@ -1,14 +1,10 @@
 dist
-research
 public/config/layers
 pnpm-lock.yaml
-RESEARCH.md
-scripts/extract-catalog.mjs
 public/config/palettes.json
 playwright-report
 test-results
 .claude
 src/time/fixtures
-reports
 public/snapshots
 src/services/fixtures

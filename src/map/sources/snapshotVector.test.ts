@@ -10,8 +10,13 @@ import "./index";
 import { MISSING } from "./snapshotVector";
 
 const appCfg = app as unknown as AppConfig;
-const snaps = reference.layers.filter((l) => l.source.type === "snapshot-vector") as unknown as LayerConfig[];
-const ndbc = snaps.find((l) => l.id === "ref-ndbc")!;
+const antennas = (reference.layers as unknown as LayerConfig[]).find((l) => l.id === "antennas")!;
+const buoys = {
+  ...antennas,
+  id: "buoys",
+  source: { ...antennas.source, file: "buoys.geojson" },
+} as LayerConfig;
+const snaps = [antennas, buoys];
 const snapshots = { url: (f: string) => `http://localhost/snapshots/${f}` } as never;
 const ctx = (): LayerContext => ({ app: appCfg, status: vi.fn(), clearStatus: vi.fn(), snapshots }) as never;
 const mk = (id: string): LayerInstance => ({ uid: `u-${id}`, id, opacity: 1, visible: true });
@@ -29,10 +34,6 @@ const GEOJSON = JSON.stringify({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("snapshot-vector factory", () => {
-  it("the three non-CORS feeds are snapshot layers and never name their origin as a fetch target", () => {
-    expect(snaps.map((l) => l.id).sort()).toEqual(["ref-goes-fire", "ref-ndbc", "ref-storms"]);
-  });
-
   it("loads the snapshot file, not the origin", async () => {
     const urls: string[] = [];
     vi.stubGlobal("fetch", (u: string) => {
@@ -40,20 +41,20 @@ describe("snapshot-vector factory", () => {
       return Promise.resolve(new Response(GEOJSON));
     });
     const c = ctx();
-    const h = getLayerFactory("snapshot-vector")!(ndbc, mk(ndbc.id), {} as AppState, c);
+    const h = getLayerFactory("snapshot-vector")!(antennas, mk(antennas.id), {} as AppState, c);
     await vi.waitFor(() =>
       expect(
         (h.layer as unknown as { getSource(): import("ol/source/Vector").default }).getSource().getFeatures(),
       ).toHaveLength(1),
     );
-    expect(urls).toEqual(["http://localhost/snapshots/ndbc-buoys.geojson"]);
+    expect(urls).toEqual(["http://localhost/snapshots/antennas.geojson"]);
     expect(c.status).not.toHaveBeenCalledWith(expect.objectContaining({ level: "error" }));
   });
 
   it("says 'unavailable' when the snapshot is a 404", async () => {
     vi.stubGlobal("fetch", () => Promise.resolve(new Response("", { status: 404 })));
     const c = ctx();
-    getLayerFactory("snapshot-vector")!(ndbc, mk(ndbc.id), {} as AppState, c);
+    getLayerFactory("snapshot-vector")!(antennas, mk(antennas.id), {} as AppState, c);
     await vi.waitFor(() =>
       expect(c.status).toHaveBeenCalledWith(
         expect.objectContaining({ level: "error", text: expect.stringContaining("unavailable") }),
@@ -64,7 +65,7 @@ describe("snapshot-vector factory", () => {
   it("treats an HTML fallback page as missing", async () => {
     vi.stubGlobal("fetch", () => Promise.resolve(new Response("<!doctype html><html></html>")));
     const c = ctx();
-    getLayerFactory("snapshot-vector")!(ndbc, mk(ndbc.id), {} as AppState, c);
+    getLayerFactory("snapshot-vector")!(antennas, mk(antennas.id), {} as AppState, c);
     await vi.waitFor(() =>
       expect(c.status).toHaveBeenCalledWith(expect.objectContaining({ level: "error" })),
     );
@@ -82,14 +83,14 @@ describe("snapshot-vector factory", () => {
           return Promise.resolve(files ? { generated: "x", files } : null);
         },
       }) as never;
-    const listed = { "ndbc-buoys.geojson": { generated: "x", ok: true } };
+    const listed = { "antennas.geojson": { generated: "x", ok: true } };
     const snaps1 = withIndex(listed);
-    expect(await checkAvailability(ndbc, { app: appCfg, snapshots: snaps1 })).toBeNull();
+    expect(await checkAvailability(antennas, { app: appCfg, snapshots: snaps1 })).toBeNull();
     expect(reads).toBe(1);
     // A file the index does not list is missing.
-    expect(await checkAvailability(ndbc, { app: appCfg, snapshots: withIndex({}) })).toBe(MISSING);
+    expect(await checkAvailability(antennas, { app: appCfg, snapshots: withIndex({}) })).toBe(MISSING);
     // No readable index: assume available (the loader reports a missing file when switched on).
-    expect(await checkAvailability(ndbc, { app: appCfg, snapshots: withIndex(null) })).toBeNull();
+    expect(await checkAvailability(antennas, { app: appCfg, snapshots: withIndex(null) })).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -97,7 +98,7 @@ describe("snapshot-vector factory", () => {
     const urls: string[] = [];
     const client = createSnapshotClient("/", "snapshots/", (u) => {
       urls.push(u);
-      return Promise.resolve(Response.json({ files: { "ndbc-buoys.geojson": { ok: true } } }));
+      return Promise.resolve(Response.json({ files: { "antennas.geojson": { ok: true } } }));
     });
     const env = { app: appCfg, snapshots: client };
     const results = await Promise.all(snaps.map((l) => checkAvailability(l, env)));

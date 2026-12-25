@@ -5,20 +5,20 @@ import { contactMail } from "./contactMail";
 import { finding, serviceLines, tagText, whyNoData } from "./coverageText";
 
 const config = {
-  app: { hosts: { "noaa.example": { service: "own" } } },
+  app: { hosts: { "own.example": { service: "own" } } },
   services: new Map([
-    ["own", { id: "own", name: "NOAA data server", shortName: "NOAA THREDDS", url: "https://noaa.example/" }],
+    ["own", { id: "own", name: "Own data server", shortName: "Own Server", url: "https://own.example/" }],
     [
-      "nnvl",
-      { id: "nnvl", name: "NNVL image service", shortName: "NOAA NNVL", url: "https://nnvl.example/" },
+      "backup",
+      { id: "backup", name: "Backup map service", shortName: "Backup Maps", url: "https://backup.example/" },
     ],
     ["gibs", { id: "gibs", name: "NASA GIBS", url: "https://gibs.example/" }],
   ]),
 } as unknown as Pick<Config, "app" | "services">;
-const nnvl = {
-  service: "nnvl",
+const backup = {
+  service: "backup",
   product: "Weekly heat potential",
-  source: { type: "arcgis-image", url: "https://nnvl.example/T/ImageServer/exportImage" },
+  source: { type: "arcgis-image", url: "https://backup.example/T/ImageServer/exportImage" },
   start: "1993-01-04",
   end: "2026-09-06",
 };
@@ -27,7 +27,7 @@ const layer = (over: object = {}) =>
     id: "heat",
     title: "Heat content",
     status: "active",
-    source: { type: "thredds-wms", base: "https://noaa.example/thredds/wms/OHC/" },
+    source: { type: "arcgis-image", url: "https://own.example/OHC/exportImage" },
     ...over,
   }) as unknown as LayerConfig;
 const own = { start: "2024-01-15", latest: "2026-12-13" };
@@ -37,12 +37,12 @@ const say = (l: LayerConfig, facts: CoverageFacts, date = "2026-12-22") =>
 
 describe("finding", () => {
   it("names the service that is out and the backup that is left", () => {
-    expect(say(layer({ fallbacks: [nnvl] }), { down })).toBe(
-      "NOAA THREDDS is unavailable for this layer at the moment. Only the backup NOAA NNVL has data. No data for 22 Dec 2026.",
+    expect(say(layer({ fallbacks: [backup] }), { down })).toBe(
+      "Own Server is unavailable for this layer at the moment. Only the backup Backup Maps has data. No data for 22 Dec 2026.",
     );
-    const two = layer({ fallbacks: [nnvl, { ...nnvl, service: "gibs" }] });
+    const two = layer({ fallbacks: [backup, { ...backup, service: "gibs" }] });
     expect(say(two, { down }, "2020-01-01")).toBe(
-      "NOAA THREDDS is unavailable for this layer at the moment. Only the backups NOAA NNVL and NASA GIBS have data.",
+      "Own Server is unavailable for this layer at the moment. Only the backups Backup Maps and NASA GIBS have data.",
     );
   });
   it("only mentions the day when every service works", () => {
@@ -51,7 +51,7 @@ describe("finding", () => {
   });
   it("says when nothing is left", () => {
     expect(say(layer(), { down })).toBe(
-      "NOAA THREDDS is unavailable for this layer at the moment, and no other service has its data.",
+      "Own Server is unavailable for this layer at the moment, and no other service has its data.",
     );
   });
 });
@@ -75,12 +75,12 @@ describe("tagText", () => {
 
 describe("serviceLines", () => {
   it("lists every service with its dates and whether it has the day", () => {
-    const l = layer({ fallbacks: [nnvl] });
+    const l = layer({ fallbacks: [backup] });
     expect(serviceLines(config, l, layerCoverage(l, { down }, "2026-09-01"), "2026-09-01")).toEqual([
-      { index: 0, name: "NOAA THREDDS", dates: "Unavailable at the last check", down: true, covers: false },
+      { index: 0, name: "Own Server", dates: "Unavailable at the last check", down: true, covers: false },
       {
         index: 1,
-        name: "NOAA NNVL",
+        name: "Backup Maps",
         product: "Weekly heat potential",
         dates: "1993-01-04 to 2026-09-06",
         down: false,
@@ -98,7 +98,7 @@ describe("whyNoData", () => {
   };
   it("says what the server answered and since when", () => {
     expect(why("removed", "HTTP 404")[0]).toBe(
-      'NOAA THREDDS no longer has this layer\'s folder: it answers "not found" (HTTP 404). The site first saw this on 16 Dec 2026.',
+      'Own Server no longer has this layer\'s folder: it answers "not found" (HTTP 404). The site first saw this on 16 Dec 2026.',
     );
     expect(why("error", "HTTP 500")[0]).toContain("answers every request for a map with an error (HTTP 500)");
     expect(why("empty")[0]).toContain("no data files in it");
@@ -112,28 +112,26 @@ describe("whyNoData", () => {
 
 describe("contactMail", () => {
   const contact = {
-    name: "NOAA CoastWatch",
-    email: "help@noaa.example",
-    url: "https://noaa.example/contact",
+    name: "the data desk",
+    email: "help@own.example",
+    url: "https://own.example/contact",
   };
   it("fills in what the help desk asks for, safely encoded", () => {
     const href = contactMail(contact, {
       title: "Heat & salt? (Atlantic)",
       layerId: "heat",
       date: "22 Dec 2026",
-      fileUrl: "https://noaa.example/thredds/wms/OHC/2026/ohc_2026_356.nc",
       finding: "No data for 22 Dec 2026.",
-      dates: ["NOAA NNVL: 1993-01-04 to 2026-09-06"],
+      dates: ["Backup Maps: 1993-01-04 to 2026-09-06"],
       pageUrl: "https://site.example/?layers=heat&date=2026-12-22",
     });
     expect(
-      href.startsWith("mailto:help@noaa.example?subject=Data%20availability%3A%20Heat%20%26%20salt"),
+      href.startsWith("mailto:help@own.example?subject=Data%20availability%3A%20Heat%20%26%20salt"),
     ).toBe(true);
     const q = new URLSearchParams(href.slice(href.indexOf("?") + 1));
     const body = q.get("body")!;
     expect(body).toContain("Layer: Heat & salt? (Atlantic) (heat)\r\n");
-    expect(body).toContain("File name: ohc_2026_356.nc\r\n");
-    expect(body).toContain("Data found elsewhere: NOAA NNVL: 1993-01-04 to 2026-09-06\r\n");
+    expect(body).toContain("Data found elsewhere: Backup Maps: 1993-01-04 to 2026-09-06\r\n");
     expect(body).toContain("Page: https://site.example/?layers=heat&date=2026-12-22\r\n");
   });
   it("leaves out the file lines when the layer has no file for the day", () => {

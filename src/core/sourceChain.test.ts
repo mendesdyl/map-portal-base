@@ -2,24 +2,17 @@ import { describe, expect, it } from "vitest";
 import { chainLength, covers, isRepainted, layerVia, nextIndex, serviceOf } from "./sourceChain";
 import type { AppConfig, LayerConfig, ServiceConfig } from "./types";
 
-const time = { code: "d", step: "P1D" };
+const time = { step: "P1D" };
 const cfg: LayerConfig = {
   id: "sst",
   title: "SST",
   group: "sst",
   kind: "data",
   status: "active",
-  attribution: "NOAA",
+  attribution: "Data Office",
   legend: { url: "https://a.example/legend.png" },
   style: { palette: "p", min: 0, max: 1, scale: "linear", sliderMin: 0, sliderMax: 1, units: "K" },
-  source: {
-    type: "thredds-wms",
-    base: "https://a.example/wms/",
-    layer: "sst",
-    params: {},
-    styleSyntax: "boxfill",
-    time,
-  },
+  source: { type: "arcgis-image", url: "https://a.example/ImageServer/exportImage", params: {}, time },
   fallbacks: [
     {
       service: "ended",
@@ -93,18 +86,15 @@ describe("source chain", () => {
   it("knows which services are painted in the layer's own palette", () => {
     expect(isRepainted(layerVia(cfg, 2).source)).toBe(true);
     expect(isRepainted(cfg.source)).toBe(false);
-    const cmems = { type: "cmems-wmts" as const, url: "https://d.example", layer: "a/b/c", maxZoom: 7, time };
-    expect(isRepainted(cmems)).toBe(true);
-    expect(isRepainted({ ...cmems, vector: true })).toBe(false);
   });
 
   it("names the service from the layer, else from its host", () => {
     const svc = (id: string): ServiceConfig => ({ id, name: id, url: "https://x.example" });
     const config = {
-      app: { hosts: { "a.example": { cors: false, service: "thredds" } } } as unknown as AppConfig,
-      services: new Map([svc("thredds"), svc("gibs")].map((s) => [s.id, s])),
+      app: { hosts: { "a.example": { cors: false, service: "own" } } } as unknown as AppConfig,
+      services: new Map([svc("own"), svc("gibs")].map((s) => [s.id, s])),
     };
-    expect(serviceOf(config, cfg)?.id).toBe("thredds");
+    expect(serviceOf(config, cfg)?.id).toBe("own");
     expect(serviceOf(config, layerVia(cfg, 2))?.id).toBe("gibs");
     expect(serviceOf(config, layerVia(cfg, 1))).toBeNull();
   });

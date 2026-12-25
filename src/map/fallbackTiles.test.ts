@@ -5,14 +5,12 @@ import type Tile from "ol/Tile";
 import TileState from "ol/TileState";
 import { describe, expect, it, vi } from "vitest";
 import app from "../../public/config/app.json";
-import gridded from "../../public/config/layers/gridded.json";
 import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../core/types";
 import { getLayerFactory, type LayerContext } from "./registry";
 import "./sources/index";
 
 vi.mock("./tileFocus", () => ({ focusTiles: () => () => {}, wasCancelled: () => true }));
 
-const thredds = (gridded.layers as unknown as LayerConfig[]).find((l) => l.id === "sla")!;
 const xyz = {
   id: "x",
   title: "X",
@@ -32,7 +30,7 @@ const arcgis = {
   source: { type: "arcgis-image", url: "https://i.test/ImageServer/exportImage", params: {} },
 } as unknown as LayerConfig;
 
-describe.each([thredds, xyz, arcgis])("cancelled tiles ($source.type)", (cfg) => {
+describe.each([xyz, arcgis])("cancelled tiles ($source.type)", (cfg) => {
   it("are asked for, never reported as failed, and leave nothing pending", () => {
     const health = vi.fn();
     const clearStatus = vi.fn();

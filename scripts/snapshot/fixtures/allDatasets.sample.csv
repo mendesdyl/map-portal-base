@@ -1,8 +1,0 @@
-datasetID,maxTime,timeSpacing
-,UTC,seconds
-allDatasets,,NaN
-noaa_aoml_atlantic_oceanwatch_AFAI_1D,2026-12-15T12:00:00Z,92481.7877094972
-noaa_aoml_seascapes_8day,2026-06-26T12:00:00Z,691676.9089236431
-noaacrwhotspotDaily,2026-12-11T12:00:00Z,86400.0
-argo_bgc_aoml_1902800,2026-12-14T00:47:23Z,NaN
-erdNoTimeAxis,,NaN

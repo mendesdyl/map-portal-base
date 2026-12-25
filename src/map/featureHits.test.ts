@@ -57,12 +57,11 @@ describe("featureHitsAt", () => {
     const hit = featureHitsAt(map, [0, 0], all)[0]?.features[0];
     expect(hit).toEqual({ id: "7", props: { name: "p" }, olGeometry: geom });
   });
-  it("skips hidden layers, layers without a uid, user layers, pickable layers and disabled ones", () => {
+  it("skips hidden layers, layers without a uid, user layers and disabled ones", () => {
     const map = fakeMap([
       [feature("1", {}), layer({ uid: "hidden" }, 1, false)],
       [feature("2", {}), layer({}, 2)],
       [feature("3", {}), layer({ uid: "mine", claimsClicks: true }, 3)],
-      [feature("4", {}), layer({ uid: "pick", pickLayerId: "epa" }, 4)],
       [feature("5", {}), layer({ uid: "off" }, 5)],
       [feature("6", {}), layer({ uid: "ok" }, 6)],
     ]);

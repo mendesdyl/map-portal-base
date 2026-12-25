@@ -1,9 +1,6 @@
 // "Outside the range": what a gridded layer draws below the colour range minimum and above its
-// maximum. Pure helpers shared by the URL codec and the WMS request builder.
+// maximum. Pure helpers shared by the URL codec and the painting of layers.
 import type { LayerConfig, LayerInstance, OutsideMode, OutsideRange } from "./types";
-
-/** The server's own behaviour (opaque black on both sides). Sending nothing keeps URLs and tiles unchanged. */
-export const SERVER_OUTSIDE: OutsideRange = { below: "default", above: "default" };
 
 export const OUTSIDE_MODES: readonly OutsideMode[] = ["default", "extend", "transparent"];
 

@@ -23,13 +23,11 @@ import { createKeyGate } from "./map/keyGate";
 import { startUrlSync, stateFromUrl } from "./services/urlSync";
 import { createSnapshotClient } from "./services/snapshots";
 import "./map/sources/index";
-import "./ui/cw-app";
+import "./ui/mp-app";
 import "./ui/panels/index";
-import type { CwApp } from "./ui/cw-app";
+import type { MpApp } from "./ui/mp-app";
 import type { AppContext } from "./ui/context";
 import type { ServiceConfig } from "./core/types";
-import { bindToolkit } from "./ui/tools/toolkitState";
-import { bindToolkitChart } from "./ui/tools/bindToolkitChart";
 import { mountOverlays } from "./ui/overlays";
 
 async function start(): Promise<void> {
@@ -46,9 +44,9 @@ async function start(): Promise<void> {
   // Theme: "system" leaves CSS to follow prefers-color-scheme (live); dark/light force one.
   const ui = resolveUi(config.app);
   const forced = themeAttribute(ui.theme);
-  document.documentElement.style.setProperty("--cw-panel-max", panelMaxCss(ui.maxPanelFraction));
+  document.documentElement.style.setProperty("--mp-panel-max", panelMaxCss(ui.maxPanelFraction));
   document.documentElement.style.setProperty(
-    "--cw-panel-max-h",
+    "--mp-panel-max-h",
     panelMaxHeightCss(ui.maxPanelHeightFraction),
   );
   if (forced) document.documentElement.dataset.theme = forced;
@@ -66,7 +64,7 @@ async function start(): Promise<void> {
   const active = createActiveSources();
   watchCoverageNotices(store, config, coverage, status, active);
   const askForKey = (service: ServiceConfig) =>
-    void import("./ui/tools/cw-key-dialog").then((m) => m.openKeyDialog(keys, service));
+    void import("./ui/tools/mp-key-dialog").then((m) => m.openKeyDialog(keys, service));
   const { withKey } = createKeyGate({ config, store, keys, status, askForKey });
   const map = createMap(mapEl, config, store, {
     app: config.app,
@@ -87,14 +85,12 @@ async function start(): Promise<void> {
     },
   });
   const ctx: AppContext = { config, store, map, status, snapshots, latest, coverage, active, slots, keys };
-  const app = document.querySelector<CwApp>("cw-app");
-  bindToolkit(ctx);
-  bindToolkitChart(ctx);
+  const app = document.querySelector<MpApp>("mp-app");
   if (app) app.ctx = ctx;
   // Notices banner (with the first-visit tour prompt) and the guided tour load only when needed.
   mountOverlays(ctx, app);
   // Test and debugging hook (read-only use, see e2e/).
-  (window as unknown as { __cw: AppContext }).__cw = ctx;
+  (window as unknown as { __mp: AppContext }).__mp = ctx;
 }
 
 start().catch((e: unknown) => {

@@ -6,7 +6,7 @@
 //   &bm=esri-dark-gray          basemap (omitted when default)
 //   &l=<id>:o=80:p=alg&l=...    one per active layer, bottom → top
 //
-// Legacy CoastWatch permalinks (?layer1=<datasetId>&lat=&lon=&z=&date=YYYYMMDD&daysback=N) decode too.
+// Permalinks of an older portal (?layer1=<legacyId>&lat=&lon=&z=&date=YYYYMMDD&daysback=N) decode too.
 import { makeInstance } from "../core/actions";
 import { addDays, fromCompact, isIsoDate, isIsoTime } from "../core/dates";
 import { wrapLon } from "../core/format";

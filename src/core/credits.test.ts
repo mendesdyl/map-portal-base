@@ -12,10 +12,9 @@ const config = {
     ],
   },
   layers: new Map(
-    [layer("x", "NOAA OSPO"), layer("y", "NOAA STAR"), layer("z"), layer("x2", "NOAA OSPO")].map((l) => [
-      l.id,
-      l,
-    ]),
+    [layer("x", "Data Office"), layer("y", "Research Lab"), layer("z"), layer("x2", "Data Office")].map(
+      (l) => [l.id, l],
+    ),
   ),
 } as unknown as Config;
 const state = (basemap: string, layers: LayerInstance[]) => ({ basemap, layers }) as AppState;
@@ -23,11 +22,11 @@ const state = (basemap: string, layers: LayerInstance[]) => ({ basemap, layers }
 describe("sourceCredits", () => {
   it("lists the basemap, then layers bottom to top, once each", () => {
     const s = state("b", [inst("x"), inst("y"), inst("x2")]);
-    expect(sourceCredits(config, s)).toEqual(["NASA GIBS", "NOAA OSPO", "NOAA STAR"]);
+    expect(sourceCredits(config, s)).toEqual(["NASA GIBS", "Data Office", "Research Lab"]);
   });
   it("skips hidden layers, layers without a credit and unknown ids; trims trailing punctuation", () => {
     const s = state("a", [inst("z"), inst("y", false), inst("nope"), inst("x")]);
-    expect(sourceCredits(config, s)).toEqual(["Imagery © Esri", "NOAA OSPO"]);
+    expect(sourceCredits(config, s)).toEqual(["Imagery © Esri", "Data Office"]);
   });
   it("falls back to the first basemap", () => {
     expect(sourceCredits(config, state("missing", []))).toEqual(["Imagery © Esri"]);

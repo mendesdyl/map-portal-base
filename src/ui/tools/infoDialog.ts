@@ -1,13 +1,12 @@
 // Layer description (ⓘ): a modal <dialog> with, when no service has the layer, why; the service that draws the
 // layer now, every service with its dates, a replacement's own words, coverage, facts and links. Rows come from infoFields.ts; everything is
-// from config, except the description and ERDDAP's framed table.
+// from config, except the description.
 // The native dialog gives the focus trap (everything else is inert), Esc to close and focus return.
 // The sample image is shown without `crossOrigin`: it is only displayed, never read back.
 import { LitElement, css, html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { fallbackAt } from "../../core/sourceChain";
 import type { IsoDate, LayerConfig, LayerFallback, LayerInstance } from "../../core/types";
-import { resolveCoverageFrame } from "../../core/ui";
 import type { LayerCoverage } from "../../core/coverage";
 import { serviceLines, whyNoData } from "../../services/coverageText";
 import { formatDay, formatLatest } from "../../services/latestDates";
@@ -18,10 +17,8 @@ import { icon } from "../icons";
 import { registerLayerButton } from "../layerTools";
 import { sharedStyles } from "../styles";
 import { renderUnits, unitStyles } from "../tooltip";
-import "./cw-erddap-frame";
 import {
   coverageFacts,
-  coverageFrames,
   doiPieces,
   infoContent,
   serviceRows,
@@ -36,7 +33,7 @@ const external = (url: string, text: unknown) =>
   >`;
 const serviceLink = (s: ServiceRef) => (s.url ? external(s.url, s.name) : s.name);
 
-export class CwInfoDialog extends LitElement {
+export class MpInfoDialog extends LitElement {
   static override properties = {
     cfg: { attribute: false },
     ctx: { attribute: false },
@@ -321,30 +318,11 @@ export class CwInfoDialog extends LitElement {
     </dl>`;
   }
 
-  /** What the rows above don't say about coverage: ERDDAP's own table, else a pointer to the document. */
+  /** What the rows above don't say about coverage: a pointer to the document. */
   private renderCoverage(c: InfoContent, rows: InfoContent["facts"], onFallback: boolean) {
     const hasArea = rows.some((r) => r.label === "Area covered");
     // The layer's own dataset says nothing about a replacement's coverage.
     if (onFallback || hasArea) return nothing;
-    const frames = coverageFrames(this.ctx.config.app, this.cfg);
-    if (frames) {
-      const spec = resolveCoverageFrame(this.ctx.config.app);
-      return html`<h3>Coverage in ERDDAP</h3>
-        ${frames.frames.map(
-          (f) =>
-            html`<p class="caption">${f.label}</p>
-              <div class="scroll">
-                <cw-erddap-frame
-                  style=${`min-inline-size:${spec.width}px`}
-                  .ctx=${this.ctx}
-                  .spec=${spec}
-                  .href=${f.url}
-                  .frameTitle=${`ERDDAP coverage, ${f.label}: ${c.title}`}
-                ></cw-erddap-frame>
-              </div>`,
-        )}
-        <p class="note">${external(frames.page, "Open the coverage table in ERDDAP")}</p>`;
-    }
     if (!c.coverageDoc) return nothing;
     const what = rows.length ? "The area covered is" : "Temporal and geographic coverage are";
     return html`<p class="muted note">${what} listed in the coverage document linked below.</p>`;
@@ -390,11 +368,11 @@ export class CwInfoDialog extends LitElement {
         inline-size: min(560px, calc(100vw - 24px));
         max-block-size: calc(100dvh - 24px);
         padding: 0;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        background: var(--cw-surface-2);
-        color: var(--cw-fg);
-        box-shadow: var(--cw-shadow);
+        background: var(--mp-surface-2);
+        color: var(--mp-fg);
+        box-shadow: var(--mp-shadow);
         overflow: auto;
       }
       dialog::backdrop {
@@ -407,8 +385,8 @@ export class CwInfoDialog extends LitElement {
         padding: 8px 8px 8px 16px;
         position: sticky;
         inset-block-start: 0;
-        background: var(--cw-surface-2);
-        border-block-end: 1px solid var(--cw-border-soft);
+        background: var(--mp-surface-2);
+        border-block-end: 1px solid var(--mp-border-soft);
       }
       h2 {
         flex: 1;
@@ -440,7 +418,7 @@ export class CwInfoDialog extends LitElement {
         margin: 0 0 8px;
       }
       dt {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       dd {
         margin: 0;
@@ -459,23 +437,23 @@ export class CwInfoDialog extends LitElement {
         outline: none;
       }
       section:focus-visible {
-        outline: 2px solid var(--cw-accent);
+        outline: 2px solid var(--mp-accent);
         outline-offset: 2px;
       }
       .why,
       .marked {
         padding: 8px 12px;
-        border-inline-start: 4px solid var(--cw-border);
+        border-inline-start: 4px solid var(--mp-border);
         border-radius: 4px;
       }
       .why {
-        border-color: var(--cw-error);
+        border-color: var(--mp-error);
       }
       .marked {
-        background: var(--cw-accent-bg);
+        background: var(--mp-accent-bg);
       }
       .why.marked {
-        background: var(--cw-error-bg);
+        background: var(--mp-error-bg);
       }
       section h3 {
         display: flex;
@@ -486,7 +464,7 @@ export class CwInfoDialog extends LitElement {
       .why h3 svg.icon {
         inline-size: 18px;
         block-size: 18px;
-        color: var(--cw-error);
+        color: var(--mp-error);
       }
       .services {
         margin: 0 0 6px;
@@ -496,18 +474,11 @@ export class CwInfoDialog extends LitElement {
       }
       .services .dates {
         display: block;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         font-variant-numeric: tabular-nums;
       }
       [role="status"]:empty {
         margin: 0;
-      }
-      .caption {
-        margin: 6px 0 2px;
-        color: var(--cw-fg-muted);
-      }
-      .scroll {
-        overflow-x: auto;
       }
       .about {
         overflow-wrap: anywhere;
@@ -522,14 +493,14 @@ export class CwInfoDialog extends LitElement {
         gap: 6px;
       }
       a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
         overflow-wrap: anywhere;
       }
     `,
   ];
 }
 
-customElements.define("cw-info-dialog", CwInfoDialog);
+customElements.define("mp-info-dialog", MpInfoDialog);
 
 /** Open the layer description for a layer. Exposed for tests and other tools. */
 export function openInfo(
@@ -538,8 +509,8 @@ export function openInfo(
   uid?: string,
   { explain = false }: { explain?: boolean } = {},
 ): void {
-  document.querySelector("cw-info-dialog")?.remove();
-  const el = document.createElement("cw-info-dialog") as CwInfoDialog;
+  document.querySelector("mp-info-dialog")?.remove();
+  const el = document.createElement("mp-info-dialog") as MpInfoDialog;
   el.ctx = ctx;
   el.cfg = cfg;
   el.uid = uid;

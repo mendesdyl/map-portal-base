@@ -38,7 +38,6 @@ export function syncLayers(
     l.setOpacity(inst.opacity);
     l.setVisible(inst.visible);
     l.setZIndex(Z_DATA + order);
-    for (const c of handle.companions ?? []) c.setZIndex(Z_DATA + order);
     l.set("uid", inst.uid);
   };
 
@@ -46,7 +45,6 @@ export function syncLayers(
     const { handle } = entry;
     if (!handle) return;
     group.getLayers().remove(handle.layer);
-    for (const c of handle.companions ?? []) group.getLayers().remove(c);
     entry.handle = null;
     handle.dispose?.();
   };
@@ -56,8 +54,6 @@ export function syncLayers(
     if (!factory) throw new Error(`no renderer for "${cfg.source.type}" yet`);
     const handle = factory(cfg, entry.inst, state, context);
     entry.handle = handle;
-    // Companions first: at equal z-index they render before `layer` (it may read their canvas).
-    for (const c of handle.companions ?? []) group.getLayers().push(c);
     group.getLayers().push(handle.layer);
   };
 

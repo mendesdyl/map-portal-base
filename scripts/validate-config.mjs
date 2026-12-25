@@ -106,7 +106,6 @@ export function crossChecks(docs) {
       }
     }
   }
-  errors.push(...l2searchChecks(app, docs.get(app.l2searchFile ?? "")));
   const layerSources = new Map();
   for (const f of app.layerFiles ?? [])
     for (const l of docs.get(f)?.layers ?? []) layerSources.set(l.id, l.source);
@@ -173,10 +172,10 @@ export function serviceChecks(app, docs) {
     if (id && !known.has(id)) errors.push(`${where}: unknown service "${id}"`);
   };
   for (const [host, h] of Object.entries(app.hosts ?? {})) need(`app.json hosts.${host}`, h.service);
-  const repainted = new Set(["gibs-wmts", "cmems-wmts", "erddap-image"]);
+  const repainted = new Set(["gibs-wmts"]);
   const corsCheck = (where, source) => {
     if (!repainted.has(source?.type)) return;
-    for (const url of [source.url ?? source.base, source.colormap].filter(Boolean)) {
+    for (const url of [source.url, source.colormap].filter(Boolean)) {
       const host = new URL(url).host;
       if (app.hosts?.[host]?.cors !== true) errors.push(`${where}: host "${host}" is not marked cors: true`);
     }
@@ -232,30 +231,8 @@ export function userDataChecks(app, ud) {
   return errors;
 }
 
-/** L1/L2 search options: the file app.json names exists, ids are unique, `modules.l2search` has options. */
-export function l2searchChecks(app, l2) {
-  const errors = [];
-  if (app.l2searchFile && !l2) {
-    errors.push(`app.json l2searchFile: ${app.l2searchFile} not found`);
-    return errors;
-  }
-  if (!l2) return errors;
-  const sc = new Set();
-  const prods = new Set();
-  for (const s of l2.spacecraft ?? []) {
-    if (sc.has(s.id)) errors.push(`${app.l2searchFile}: duplicate spacecraft id "${s.id}"`);
-    sc.add(s.id);
-    for (const p of s.products ?? []) {
-      if (prods.has(p.id)) errors.push(`${app.l2searchFile}: duplicate product id "${p.id}"`);
-      prods.add(p.id);
-    }
-  }
-  return errors;
-}
-
 /**
- * Toolkit modules: the file app.json names exists, module ids are unique, every layer a module names exists,
- * a points module's layer is a snapshot-points layer, and graph ids are unique within a module.
+ * Toolkit modules: the file app.json names exists, module ids are unique and every layer a module names exists.
  * @param {Map<string, { type: string }>} layerSources layer id -> source
  */
 export function toolkitChecks(app, toolkit, layerSources) {
@@ -271,21 +248,8 @@ export function toolkitChecks(app, toolkit, layerSources) {
     const where = `${file} module "${m.id}"`;
     if (seen.has(m.id)) errors.push(`${file}: duplicate module id "${m.id}"`);
     seen.add(m.id);
-    const refs = [
-      ...(m.layers ?? []).map((r) => r.layer),
-      ...(m.satellite?.layers ?? []).map((r) => r.layer),
-      ...(m.layer ? [m.layer] : []),
-    ];
-    for (const id of refs) if (!layerSources.has(id)) errors.push(`${where}: unknown layer "${id}"`);
-    if (m.type === "points") {
-      if (m.layer && layerSources.get(m.layer) && layerSources.get(m.layer).type !== "snapshot-points")
-        errors.push(`${where}: layer "${m.layer}" is not a snapshot-points layer`);
-      const gids = new Set();
-      for (const g of m.series?.graphs ?? []) {
-        if (gids.has(g.id)) errors.push(`${where}: duplicate graph id "${g.id}"`);
-        gids.add(g.id);
-      }
-    }
+    for (const { layer } of m.layers ?? [])
+      if (!layerSources.has(layer)) errors.push(`${where}: unknown layer "${layer}"`);
   }
   return errors;
 }

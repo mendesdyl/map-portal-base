@@ -1,39 +1,41 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockImagery, mockThredds, openApp, setLayer } from "./helpers";
+import { openApp, prepare, setLayer } from "./helpers";
 
-// Fixed clock: now is 2026-12-14 12:34 UTC (day of year 348).
+// Fixed clock: now is 2026-12-14 12:34 UTC.
 const NOW = "2026-12-14T12:34:00Z";
 type S = { date: string; time: string | null };
 const st = (page: Page) =>
   page.evaluate(() =>
-    (window as unknown as { __cw: { store: { get(): unknown } } }).__cw.store.get(),
+    (window as unknown as { __mp: { store: { get(): unknown } } }).__mp.store.get(),
   ) as Promise<S>;
 const search = (page: Page) => new URL(page.url()).search;
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date(NOW) });
-  // A deterministic snapshot: GOES-19 newest slot 12:10 today, ABI G19 hourly 10:00.
+  // A deterministic snapshot: the ten-minute layer's newest slot is 12:10 today, the hourly one's 10:00.
   await page.route("**/snapshots/latest.json", (r) =>
     r.fulfill({
       json: {
         generated: NOW,
         layers: {
-          "tc-goes19": { latest: "2026-12-14", latestTime: "12:10" },
-          "acspog19-abil3-c": { latest: "2026-12-14", latestTime: "10:00" },
+          "geocolor-east": { latest: "2026-12-14", latestTime: "12:10" },
+          hourly: { latest: "2026-12-14", latestTime: "10:00" },
         },
       },
     }),
   );
 });
 
-const GOES = "oceanwatch.aoml.noaa.gov/GOES19_TRUECOLOR/";
-const goesSlots = (urls: string[]) => [
-  ...new Set(urls.filter((u) => u.includes(GOES)).map((u) => /TRUECOLOR\/(\d+)\//.exec(u)![1])),
+const TEN_MIN_TILES = "/GOES-East_ABI_GeoColor/";
+const slots = (urls: string[]) => [
+  ...new Set(
+    urls.filter((u) => u.includes(TEN_MIN_TILES)).map((u) => /GeoColor\/default\/([^/]+)\//.exec(u)![1]),
+  ),
 ];
 
 test("a 10-minute layer shows hour and minute controls and steps by 10 minutes", async ({ page }) => {
-  const urls = await mockImagery(page);
-  await openApp(page, "?l=tc-goes19&d=2026-12-10T12:00Z");
+  const urls = await prepare(page);
+  await openApp(page, "?l=geocolor-east&d=2026-12-10T12:00Z");
   await expect(page.getByLabel("Hour (UTC)")).toHaveValue("12");
   await expect(page.getByLabel("Minute (UTC)")).toHaveValue("00");
   await expect(page.getByLabel("Minute (UTC)").locator("option")).toHaveCount(6);
@@ -41,18 +43,18 @@ test("a 10-minute layer shows hour and minute controls and steps by 10 minutes",
   await expect(page.getByLabel("Minute (UTC)")).toHaveValue("10");
   expect(await st(page)).toMatchObject({ date: "2026-12-10", time: "12:10" });
   await expect.poll(() => search(page)).toContain("d=2026-12-10T12:10Z");
-  await expect.poll(() => goesSlots(urls)).toContain("20263441210");
+  await expect.poll(() => slots(urls)).toContain("2026-12-10T12:10:00Z");
   // [ steps back, and crossing the hour works.
   await page.locator("#map").click();
   await page.keyboard.press("[");
   await page.keyboard.press("[");
   expect((await st(page)).time).toBe("11:50");
   await expect(page.getByLabel("Hour (UTC)")).toHaveValue("11");
-  await expect.poll(() => goesSlots(urls)).toContain("20263441150");
+  await expect.poll(() => slots(urls)).toContain("2026-12-10T11:50:00Z");
 });
 
 test("picking the hour and minute sets the time and keeps it in the URL", async ({ page }) => {
-  await openApp(page, "?l=tc-goes19&d=2026-12-10T12:00Z");
+  await openApp(page, "?l=geocolor-east&d=2026-12-10T12:00Z");
   await page.getByLabel("Hour (UTC)").selectOption("03");
   await page.getByLabel("Minute (UTC)").selectOption("40");
   expect((await st(page)).time).toBe("03:40");
@@ -63,20 +65,22 @@ test("picking the hour and minute sets the time and keeps it in the URL", async 
 });
 
 test("an hourly product shows an hour control only and requests the hour's file", async ({ page }) => {
-  const urls = await mockThredds(page);
-  await openApp(page, "?l=acspog19-abil3-c&d=2026-12-10T12:00Z");
+  const urls = await prepare(page);
+  await openApp(page, "?l=hourly&d=2026-12-10T12:00Z");
   await expect(page.getByLabel("Hour (UTC)")).toBeEnabled();
   await expect(page.getByLabel("Minute (UTC)")).toHaveCount(0);
   await page.getByRole("button", { name: "Next date" }).click();
   expect((await st(page)).time).toBe("13:00");
-  await expect.poll(() => urls.some((u) => u.includes("/2026/344/2026121013"))).toBe(true);
-  expect(urls.some((u) => u.includes("/2026/344/2026121012"))).toBe(true);
+  await expect
+    .poll(() => urls.some((u) => u.includes("/Test_Hourly_Temperature/default/2026-12-10T13:00:00Z/")))
+    .toBe(true);
+  expect(urls.some((u) => u.includes("/Test_Hourly_Temperature/default/2026-12-10T12:00:00Z/"))).toBe(true);
 });
 
 test("never goes past now: the newest slot is the last one, later hours and minutes are disabled", async ({
   page,
 }) => {
-  await openApp(page, "?l=tc-goes19&d=2026-12-14T12:20Z");
+  await openApp(page, "?l=geocolor-east&d=2026-12-14T12:20Z");
   const next = page.getByRole("button", { name: "Next date" });
   await expect(next).toBeEnabled();
   await next.click();
@@ -91,42 +95,42 @@ test("never goes past now: the newest slot is the last one, later hours and minu
 });
 
 test("a future time or date in the URL is clamped and snapped to a slot", async ({ page }) => {
-  await openApp(page, "?l=tc-goes19&d=2026-12-14T23:50Z");
+  await openApp(page, "?l=geocolor-east&d=2026-12-14T23:50Z");
   // 23:50 is in the future: it becomes the newest 10-minute slot (12:34 now → 12:30).
   expect(await st(page)).toMatchObject({ date: "2026-12-14", time: "12:30" });
   await expect(page.getByRole("button", { name: "Next date" })).toBeDisabled();
-  await openApp(page, "?l=tc-goes19&d=2030-01-01T10:07Z");
+  await openApp(page, "?l=geocolor-east&d=2030-01-01T10:07Z");
   const s = await st(page);
   expect(s.date).toBe("2026-12-14");
   expect(`${s.date}T${s.time ?? "00:00"}` <= "2026-12-14T12:34").toBe(true);
 });
 
 test("a fresh load starts at the layer's latest slot, not 00:00", async ({ page }) => {
-  await openApp(page, "?l=tc-goes19");
+  await openApp(page, "?l=geocolor-east");
   expect(await st(page)).toMatchObject({ date: "2026-12-14", time: "12:10" });
   await expect.poll(() => search(page)).toContain("d=2026-12-14T12:10Z");
   // Without a snapshot entry it falls back to now minus the lag (60 min), snapped: 11:30.
   await page.route("**/snapshots/latest.json", (r) => r.fulfill({ json: { generated: NOW, layers: {} } }));
-  await openApp(page, "?l=tc-goes19");
+  await openApp(page, "?l=geocolor-east");
   expect(await st(page)).toMatchObject({ date: "2026-12-14", time: "11:30" });
 });
 
-const HOURLY = "ACSPO GOES-19 ABI L3C SST";
-const TEN_MIN = "GOES-19 ABI True Color (10 min)";
+const HOURLY = "Sea surface temperature, hourly";
+const TEN_MIN = "GeoColor, every 10 minutes (GOES-East)";
 
 async function toggle(page: Page, title: string, on: boolean) {
   const layersBtn = page.getByRole("button", { name: "Layers", exact: true });
   if ((await layersBtn.getAttribute("aria-expanded")) !== "true") await layersBtn.click();
-  await page.locator("cw-layers-panel").getByRole("searchbox").fill(title);
+  await page.locator("mp-layers-panel").getByRole("searchbox").fill(title);
   await setLayer(page, title, on);
   await page.keyboard.press("Escape"); // the drawer covers the bar on phones
 }
 
 test("a daily layer alone shows no time controls and no time in the URL", async ({ page }) => {
-  await openApp(page, "?l=ghrsst-blended-ospo&d=2026-12-12T09:20Z");
+  await openApp(page, "?l=sst-mur&d=2026-12-12T09:20Z");
   await expect(page.getByLabel("Hour (UTC)")).toHaveCount(0);
   await expect(page.getByLabel("Minute (UTC)")).toHaveCount(0);
-  await expect(page.locator("cw-datebar .utc")).toHaveCount(0);
+  await expect(page.locator("mp-datebar .utc")).toHaveCount(0);
   // A stale time from a legacy permalink is dropped.
   await expect.poll(async () => (await st(page)).time).toBeNull();
   await expect.poll(() => search(page)).not.toMatch(/d=[^&]*T/);
@@ -134,7 +138,7 @@ test("a daily layer alone shows no time controls and no time in the URL", async 
 });
 
 test("hour, then minute, appear with the layers that need them and leave with them", async ({ page }) => {
-  await openApp(page, "?l=ghrsst-blended-ospo&d=2026-12-12");
+  await openApp(page, "?l=sst-mur&d=2026-12-12");
   const hour = page.getByLabel("Hour (UTC)");
   const minute = page.getByLabel("Minute (UTC)");
   await expect(hour).toHaveCount(0);
@@ -142,7 +146,7 @@ test("hour, then minute, appear with the layers that need them and leave with th
   await expect(hour).toBeVisible();
   await expect(minute).toHaveCount(0);
   await expect(hour.locator("option")).toHaveCount(24);
-  await expect(page.locator("cw-datebar .utc")).toHaveText("UTC");
+  await expect(page.locator("mp-datebar .utc")).toHaveText("UTC");
   await toggle(page, TEN_MIN, true);
   await expect(minute).toBeVisible();
   await expect(minute.locator("option")).toHaveText(["00", "10", "20", "30", "40", "50"]);
@@ -157,38 +161,38 @@ test("hour, then minute, appear with the layers that need them and leave with th
   // Dropping the last sub-daily layer removes the controls and the time.
   await toggle(page, HOURLY, false);
   await expect(hour).toHaveCount(0);
-  await expect(page.locator("cw-datebar .utc")).toHaveCount(0);
+  await expect(page.locator("mp-datebar .utc")).toHaveCount(0);
   await expect.poll(async () => (await st(page)).time).toBeNull();
   await expect.poll(() => search(page)).not.toMatch(/d=[^&]*T/);
 });
 
 test("the retracted pill shows only the date without a sub-daily layer", async ({ page }) => {
-  await openApp(page, "?l=ghrsst-blended-ospo&d=2026-12-12");
+  await openApp(page, "?l=sst-mur&d=2026-12-12");
   await page.getByRole("button", { name: "Hide date bar" }).click();
-  await expect(page.locator("cw-datebar .pill-text")).toHaveText("2026-12-12");
+  await expect(page.locator("mp-datebar .pill-text")).toHaveText("2026-12-12");
 });
 
 test("adding a layer with hours and minutes brings a retracted bar up; retracting keeps the preference", async ({
   page,
 }) => {
-  await openApp(page, "?l=ghrsst-blended-ospo&d=2026-12-12");
+  await openApp(page, "?l=sst-mur&d=2026-12-12");
   await page.getByRole("button", { name: "Hide date bar" }).click();
-  await expect(page.locator("cw-datebar .pill")).toBeVisible();
+  await expect(page.locator("mp-datebar .pill")).toBeVisible();
   await toggle(page, HOURLY, true);
   await expect(page.getByLabel("Hour (UTC)")).toBeVisible();
-  await expect(page.locator("cw-datebar .pill")).toHaveCount(0);
+  await expect(page.locator("mp-datebar .pill")).toHaveCount(0);
   // The saved choice is still "retracted": hiding again goes back to the pill and stays saved.
-  expect(await page.evaluate(() => localStorage.getItem("cw.datebar.collapsed"))).toBe("1");
+  expect(await page.evaluate(() => localStorage.getItem("mp.datebar.collapsed"))).toBe("1");
   await page.getByRole("button", { name: "Hide date bar" }).click();
-  await expect(page.locator("cw-datebar .pill")).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("cw.datebar.collapsed"))).toBe("1");
+  await expect(page.locator("mp-datebar .pill")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("mp.datebar.collapsed"))).toBe("1");
   // A link that already carries such a layer keeps the saved choice on load.
-  await openApp(page, "?l=acspog19-abil3-c&d=2026-12-12T03:00Z");
-  await expect(page.locator("cw-datebar .pill")).toBeVisible();
+  await openApp(page, "?l=hourly&d=2026-12-12T03:00Z");
+  await expect(page.locator("mp-datebar .pill")).toBeVisible();
 });
 
 test("on today the later hours and minutes are disabled for a sub-daily layer", async ({ page }) => {
-  await openApp(page, "?l=tc-goes19&d=2026-12-14T12:00Z");
+  await openApp(page, "?l=geocolor-east&d=2026-12-14T12:00Z");
   await expect(page.getByLabel("Hour (UTC)").locator("option[value='13']")).toBeDisabled();
   await expect(page.getByLabel("Hour (UTC)").locator("option[value='12']")).toBeEnabled();
   await expect(page.getByLabel("Minute (UTC)").locator("option[value='40']")).toBeDisabled();
@@ -197,8 +201,8 @@ test("on today the later hours and minutes are disabled for a sub-daily layer", 
 
 test("the bar stays compact and fits a 320 px screen without time controls", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await openApp(page, "?l=ghrsst-blended-ospo&d=2026-12-12");
-  const box = await page.locator("cw-datebar .bar").boundingBox();
+  await openApp(page, "?l=sst-mur&d=2026-12-12");
+  const box = await page.locator("mp-datebar .bar").boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(320);
@@ -211,11 +215,11 @@ test("an unset time moves off 00:00 when that day has no 00:00 file", async ({ p
       json: {
         generated: NOW,
         days: 1,
-        layers: { "acspog19-abil3-c": { step: "PT1H", days: { "2026-12-12": "0300,0400,1500" } } },
+        layers: { hourly: { step: "PT1H", days: { "2026-12-12": "0300,0400,1500" } } },
       },
     }),
   );
-  await openApp(page, "?l=ghrsst-blended-ospo&d=2026-12-12");
+  await openApp(page, "?l=sst-mur&d=2026-12-12");
   await toggle(page, HOURLY, true);
   await expect.poll(async () => (await st(page)).time).toBe("03:00");
   await expect(page.getByLabel("Hour (UTC)")).toHaveValue("03");
@@ -233,7 +237,7 @@ test("only hours and minutes with a file are enabled; a date change snaps to the
         generated: NOW,
         days: 3,
         layers: {
-          "tc-goes19": {
+          "geocolor-east": {
             step: "PT10M",
             days: {
               "2026-12-12": "0300,0310,0750",
@@ -245,7 +249,7 @@ test("only hours and minutes with a file are enabled; a date change snaps to the
       },
     }),
   );
-  await openApp(page, "?l=tc-goes19&d=2026-12-12T03:10Z");
+  await openApp(page, "?l=geocolor-east&d=2026-12-12T03:10Z");
   const hour = page.getByLabel("Hour (UTC)");
   const minute = page.getByLabel("Minute (UTC)");
   await expect(hour.locator("option[value='04']")).toBeDisabled();
@@ -266,8 +270,8 @@ test("only hours and minutes with a file are enabled; a date change snaps to the
 
 test("the time controls fit a 390 px wide screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
-  await openApp(page, "?l=tc-goes19&d=2026-12-10T12:00Z");
-  const box = await page.locator("cw-datebar .bar").boundingBox();
+  await openApp(page, "?l=geocolor-east&d=2026-12-10T12:00Z");
+  const box = await page.locator("mp-datebar .bar").boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);

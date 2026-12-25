@@ -1,22 +1,21 @@
 // A layer whose own service fails moves to its next one. The fallback is added to the config here, by
-// route interception, so the test does not depend on which layers the portal gives one.
+// route interception, so the test does not depend on which layers the demo gives one.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { mockThredds, openApp, openOnTheMap, state } from "./helpers";
+import { editLayer, failTiles, mockCoverage, openApp, openOnTheMap, prepare, state } from "./helpers";
+import { makePng } from "./png";
 
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
-const TITLE = "Sea Level Anomaly (NRT)";
+const tile = makePng(256, (x) => [200, x % 256, 40, 255]);
+const TITLE = "Sea level anomaly";
 const CREDIT = "Generated using Example Service Information; https://doi.org/10.0000/example";
 
-/** Give SLA an xyz-time fallback, fail its THREDDS tiles, and answer the fallback with `status`. */
+/** Give the layer an xyz-time fallback, fail its own tiles, and answer the fallback with `status`. */
 async function open(page: Page, fallbackStatus: 200 | 500) {
-  await page.route("**/config/layers/gridded.json", async (route) => {
-    const res = await route.fetch();
-    const json = (await res.json()) as { layers: { id: string; fallbacks?: unknown[] }[] };
-    json.layers.find((l) => l.id === "sla")!.fallbacks = [
+  await prepare(page);
+  await editLayer(page, "gridded", "level", (layer) => {
+    layer.fallbacks = [
       {
-        service: "nasa-gibs",
+        service: "esri",
         product: "Stand-in",
         attribution: CREDIT,
         source: {
@@ -29,30 +28,26 @@ async function open(page: Page, fallbackStatus: 200 | 500) {
         },
       },
     ];
-    await route.fulfill({ response: res, json });
   });
-  await mockThredds(page); // first, so that the failing route below wins
-  await page.route("**/coastwatch.noaa.gov/thredds/wms/**", (route) =>
-    route.fulfill({ status: 500, body: "" }),
-  );
+  await failTiles(page, "/Test_Sea_Level/", 500);
   await page.route("**/fallback.test/**", (route) =>
     fallbackStatus === 200
       ? route.fulfill({ contentType: "image/png", body: tile })
       : route.fulfill({ status: 500, body: "" }),
   );
-  await openApp(page, "?d=2026-12-09&l=sla");
+  await openApp(page, "?d=2026-12-09&l=level");
 }
 
 const active = (page: Page) =>
   page.evaluate(() => {
-    const cw = (
+    const mp = (
       window as unknown as {
-        __cw: { store: { get(): { layers: { uid: string }[] } }; active: { get(u: string): unknown } };
+        __mp: { store: { get(): { layers: { uid: string }[] } }; active: { get(u: string): unknown } };
       }
-    ).__cw;
-    return cw.active.get(cw.store.get().layers[0]!.uid);
+    ).__mp;
+    return mp.active.get(mp.store.get().layers[0]!.uid);
   });
-const notice = (page: Page) => page.locator("cw-nodata-notice .notice");
+const notice = (page: Page) => page.locator("mp-nodata-notice .notice");
 
 test.describe("fallback services", () => {
   test.beforeEach(async ({ page }) => {
@@ -62,23 +57,21 @@ test.describe("fallback services", () => {
   test("switches to the next service, says so and credits it", async ({ page }) => {
     await open(page, 200);
     await expect.poll(() => active(page)).toEqual({ index: 1, status: "ok" });
-    await expect(page.locator("cw-status")).toContainText(
-      `CoastWatch THREDDS could not draw this date; showing`,
-    );
+    await expect(page.locator("mp-status")).toContainText("NASA GIBS could not draw this date; showing");
     await expect(notice(page)).toHaveCount(0);
     expect((await state(page)).layers).toHaveLength(1);
 
     const sec = await openOnTheMap(page);
-    await expect(sec.locator(".via")).toContainText("via NASA GIBS");
+    await expect(sec.locator(".via")).toContainText("via Esri");
     // This stand-in draws its own colours: no dead palette controls.
     await expect(sec.getByRole("button", { name: `Edit palette: ${TITLE}` })).toHaveCount(0);
-    const link = page.locator("cw-attribution a");
+    const link = page.locator("mp-attribution a");
     await expect(link).toHaveAttribute("href", "https://doi.org/10.0000/example");
-    await expect(page.locator("cw-attribution")).toContainText("Generated using Example Service Information");
+    await expect(page.locator("mp-attribution")).toContainText("Generated using Example Service Information");
     // The whole credit stays visible, so the controls above it make room.
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
-    const credit = await box("cw-attribution .line");
-    for (const sel of ["cw-datebar", "cw-legend"]) {
+    const credit = await box("mp-attribution .line");
+    for (const sel of ["mp-datebar", "mp-legend"]) {
       const b = await box(sel);
       expect(b.y + b.height, sel).toBeLessThanOrEqual(credit.y + 1);
     }
@@ -91,5 +84,38 @@ test.describe("fallback services", () => {
     await expect(notice(page)).toContainText(`${TITLE} has no data for 9 Dec 2026.`);
     expect(await active(page)).toEqual({ index: 0, status: "failed" });
     await expect(notice(page)).toHaveCount(1);
+  });
+
+  test("the demo's own backup draws a day the first service has not", async ({ page }) => {
+    const urls = await prepare(page);
+    await failTiles(page, "/GHRSST_L4_MUR_Sea_Surface_Temperature/");
+    await openApp(page, "?d=2026-12-09&l=sst-mur");
+    await expect.poll(() => active(page)).toEqual({ index: 1, status: "ok" });
+    expect(urls.some((u) => u.includes("/GHRSST_L4_GAMSSA_GDS2_Sea_Surface_Temperature/"))).toBe(true);
+    await expect((await openOnTheMap(page)).locator(".via")).toContainText("via NASA GIBS");
+  });
+
+  test("a day the backup misses is not asked for; the notice jumps to one it has", async ({ page }) => {
+    const urls = await prepare(page);
+    const backup = () => urls.filter((u) => u.includes("GAMSSA_GDS2_Sea_Surface_Temperature/default"));
+    await failTiles(page, "/GHRSST_L4_MUR_Sea_Surface_Temperature/");
+    await mockCoverage(page, {
+      down: { "sst-mur": { state: "removed", since: "2026-12-14" } },
+      sources: {
+        "gibs/GHRSST_L4_GAMSSA_GDS2_Sea_Surface_Temperature": {
+          start: "2008-07-23",
+          end: "2026-12-12",
+          gaps: ["2026-12-08/2026-12-09"],
+        },
+      },
+    });
+    await openApp(page, "?d=2026-12-09&l=sst-mur");
+    await expect.poll(() => active(page)).toMatchObject({ status: "failed" });
+    expect(backup()).toEqual([]);
+    await notice(page)
+      .getByRole("button", { name: /^Jump to/ })
+      .click();
+    await expect.poll(() => active(page)).toEqual({ index: 1, status: "ok" });
+    expect(backup()[0]).toContain("/2026-12-07/");
   });
 });

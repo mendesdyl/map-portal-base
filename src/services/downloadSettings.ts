@@ -1,6 +1,5 @@
-// Where downloads and ERDDAP links take their extent from, like the original's User Settings:
-// global, the current map view, or a drawn rectangle. Kept out of the URL (it is a request
-// preference, not a view of the map) and out of storage (the original forgets it on reload too).
+// Where downloads take their extent from: global, the current map view, or a drawn rectangle. Kept out of the
+// URL and out of storage: it is a request preference, not a view of the map.
 import type { Extent4326 } from "../core/types";
 import { GLOBAL_EXTENT, normalizeExtent, type ExtentMode } from "./dataAccess";
 
@@ -13,7 +12,7 @@ export interface DownloadSettings {
 export interface DownloadSettingsStore {
   get(): DownloadSettings;
   setMode(mode: ExtentMode): void;
-  /** Setting a box also switches to "box" mode; null clears it and goes back to global (as the original's Clear/Reset). */
+  /** Setting a box also switches to "box" mode; null clears it and goes back to global. */
   setBox(box: Extent4326 | null): void;
   subscribe(fn: (s: DownloadSettings) => void): () => void;
 }

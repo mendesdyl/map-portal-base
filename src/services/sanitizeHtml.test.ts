@@ -4,9 +4,7 @@ import { plainTextHtml, safeUrl, sanitizeHtml } from "./sanitizeHtml";
 describe("safeUrl", () => {
   it("keeps http(s), upgrades http, drops a stray $, rejects everything else", () => {
     expect(safeUrl("https://a.test/x?y=1")).toBe("https://a.test/x?y=1");
-    expect(safeUrl("http://www.nauticalcharts.noaa.gov/a.docx")).toBe(
-      "https://www.nauticalcharts.noaa.gov/a.docx",
-    );
+    expect(safeUrl("http://www.charts.example/a.docx")).toBe("https://www.charts.example/a.docx");
     expect(safeUrl("$https://a.test/x")).toBe("https://a.test/x");
     for (const bad of ["javascript:alert(1)", "data:text/html,x", "//a.test", "/rel", "", "mailto:a@b.c"])
       expect(safeUrl(bad)).toBeNull();

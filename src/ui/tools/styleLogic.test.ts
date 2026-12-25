@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LayerConfig } from "../../core/types";
 import {
-  bandsFor,
   canStyle,
   SLIDER_STEPS,
   checkManualCrop,
@@ -101,18 +100,14 @@ describe("checkManualCrop", () => {
 describe("layers drawn by a stand-in service", () => {
   const own = {
     style: { min: 0, max: 1 },
-    source: { type: "thredds-wms", params: { NUMCOLORBANDS: "20" } },
+    source: { type: "gibs-wmts" },
   } as unknown as LayerConfig;
   const via = (source: object) => ({ ...own, source }) as unknown as LayerConfig;
 
   it("keeps palette controls only where edits show on the map", () => {
     expect(canStyle(own)).toBe(true);
     expect(canStyle(own, via({ type: "gibs-wmts" }))).toBe(true);
-    expect(canStyle(own, via({ type: "cmems-wmts", vector: true }))).toBe(false);
+    expect(canStyle(own, via({ type: "xyz-time" }))).toBe(false);
     expect(canStyle(own, via({ type: "arcgis-image" }))).toBe(false);
-  });
-
-  it("reads the band count from the layer's own source", () => {
-    expect(bandsFor(own)).toBe(20);
   });
 });

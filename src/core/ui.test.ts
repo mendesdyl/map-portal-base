@@ -8,7 +8,6 @@ import {
   panelMaxCss,
   panelMaxHeightCss,
   resolveFeaturePopup,
-  resolvePointFrame,
   resolveUi,
   resolveWindow,
   themeAttribute,
@@ -97,7 +96,7 @@ describe("resolveWindow", () => {
     const app = {
       ui: {
         windows: {
-          timeseries: {
+          results: {
             width: 600,
             height: 500,
             minWidth: 300,
@@ -107,7 +106,7 @@ describe("resolveWindow", () => {
         },
       },
     };
-    expect(resolveWindow(app, "timeseries")).toEqual({
+    expect(resolveWindow(app, "results")).toEqual({
       ...DEFAULT_WINDOW,
       width: 600,
       height: 500,
@@ -152,8 +151,8 @@ describe("resolveWindow", () => {
     );
   });
   it("resolveUi lists every configured window", () => {
-    const ui = resolveUi({ ui: { windows: { l2results: { width: 700 } } } });
-    expect(ui.windows.l2results?.width).toBe(700);
+    const ui = resolveUi({ ui: { windows: { palette: { width: 700 } } } });
+    expect(ui.windows.palette?.width).toBe(700);
   });
 });
 
@@ -190,53 +189,11 @@ describe("ui.activeLayers", () => {
   });
 });
 
-describe("resolvePointFrame", () => {
-  it("defaults when ui.pointFrame is missing or invalid", () => {
-    const d = {
-      maxFrames: 3,
-      height: 86,
-      cropTop: 121,
-      cropLeft: 8,
-      popupWidth: 480,
-      slowAfterMs: 8000,
-    };
-    expect(resolvePointFrame({})).toEqual(d);
-    expect(
-      resolvePointFrame({
-        ui: { pointFrame: { maxFrames: -1, height: 0, popupWidth: NaN, cropTop: -5, cropLeft: NaN } },
-      }),
-    ).toEqual(d);
-  });
-  it("takes valid values, and 0 frames turns them off", () => {
-    expect(
-      resolvePointFrame({
-        ui: {
-          pointFrame: {
-            maxFrames: 0,
-            height: 120,
-            popupWidth: 500,
-            slowAfterMs: 3000,
-            cropTop: 0,
-            cropLeft: 12,
-          },
-        },
-      }),
-    ).toEqual({
-      maxFrames: 0,
-      height: 120,
-      cropTop: 0,
-      cropLeft: 12,
-      popupWidth: 500,
-      slowAfterMs: 3000,
-    });
-  });
-});
-
 describe("resolveFeaturePopup", () => {
-  it("defaults, and takes the frame width when the popup width is missing", () => {
-    expect(resolveFeaturePopup({})).toEqual({ width: 480, queryWaitMs: 3000 });
+  it("defaults when the width is missing or invalid", () => {
+    expect(resolveFeaturePopup({})).toEqual({ width: 420, queryWaitMs: 3000 });
     expect(resolveFeaturePopup({ ui: { featurePopup: { width: NaN } } })).toEqual({
-      width: 480,
+      width: 420,
       queryWaitMs: 3000,
     });
   });

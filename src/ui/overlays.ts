@@ -1,8 +1,8 @@
 // Mounts the notices banner (with the first-visit tour prompt) and the guided tour, but only when
 // they have something to show, so their code is fetched on demand instead of with the first paint:
-//   - cw-notices when a notice is active or the tour prompt is due (re-checked each minute, as a
+//   - mp-notices when a notice is active or the tour prompt is due (re-checked each minute, as a
 //     notice can start while the page is open);
-//   - cw-tour on the first "start tour" request (the Help button or the prompt).
+//   - mp-tour on the first "start tour" request (the Help button or the prompt).
 import { activeNotices } from "../core/notices";
 import { dismissedNotices } from "../services/noticeState";
 import { START_TOUR_EVENT, startTour, tourSeen } from "../services/tourState";
@@ -34,16 +34,16 @@ export function mountOverlays(ctx: AppContext, app: Element | null): void {
     if (noticesLoaded || !noticesDue(ctx)) return;
     noticesLoaded = true;
     window.clearInterval(timer);
-    void import("./cw-notices").then(() => mount("cw-notices", ctx, app));
+    void import("./mp-notices").then(() => mount("mp-notices", ctx, app));
   };
   const timer = window.setInterval(loadNotices, 60_000);
   loadNotices();
 
   const onStart = () => {
     window.removeEventListener(START_TOUR_EVENT, onStart);
-    // cw-tour listens for the event once it is connected, so ask again when it is there.
-    void import("./cw-tour").then(() => {
-      mount("cw-tour", ctx);
+    // mp-tour listens for the event once it is connected, so ask again when it is there.
+    void import("./mp-tour").then(() => {
+      mount("mp-tour", ctx);
       startTour();
     });
   };

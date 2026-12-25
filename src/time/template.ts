@@ -1,8 +1,8 @@
 // URL templating for tiled and image sources that are addressed by date/time and tile coordinates
-// rather than by file (xyz-time): OCView `{YYYY}/{YYYYMMDD}/{z}/{y}_{x}.png`, GOES
+// (xyz-time, gibs-wmts), e.g. `{YYYY}/{YYYYMMDD}/{z}/{y}_{x}.png` or
 // `{YYYY}{DOY}{HH}{mm}/{z}/{x}/{-y}.png`. Pure: UTC calendar arithmetic only.
 import type { IsoDate, IsoTime } from "../core/types";
-import { parts } from "./engine";
+import { parts } from "./calendar";
 
 const TIME_TOKEN = /\{(YYYYMMDD|YYYY|MM|DD|DOY|HH|mm)\}/g;
 

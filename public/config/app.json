@@ -1,7 +1,9 @@
 {
   "$schema": "../../schemas/app.schema.json",
-  "title": "CoastWatch Data Portal",
-  "shortTitle": "CoastWatch",
+  "title": "Map Portal",
+  "shortTitle": "Map Portal",
+  "description": "A map of daily satellite imagery and reference layers from public map services.",
+  "about": "A static map built from configuration files. Data come straight from the services credited on the map; nothing you add here leaves your browser.",
   "view": {
     "center": [-68, 23],
     "zoom": 3,
@@ -29,50 +31,11 @@
     "dateBar": {
       "collapseBelowHeight": 420
     },
-    "pointFrame": {
-      "maxFrames": 3,
-      "height": 86,
-      "cropTop": 121,
-      "cropLeft": 8,
-      "popupWidth": 480,
-      "slowAfterMs": 8000
-    },
-    "coverageFrame": {
-      "width": 300,
-      "height": 72,
-      "cropTop": 129,
-      "cropLeft": 8,
-      "slowAfterMs": 8000
-    },
     "featurePopup": {
       "width": 420,
       "queryWaitMs": 3000
     },
     "windows": {
-      "timeseries": {
-        "width": 560,
-        "height": 560,
-        "minWidth": 340,
-        "minHeight": 300,
-        "phoneHeight": "70vh",
-        "anchor": "right"
-      },
-      "l2results": {
-        "width": 720,
-        "height": 560,
-        "minWidth": 360,
-        "minHeight": 280,
-        "phoneHeight": "65vh",
-        "anchor": "center"
-      },
-      "toolkitchart": {
-        "width": 640,
-        "height": 480,
-        "minWidth": 340,
-        "minHeight": 300,
-        "phoneHeight": "70vh",
-        "anchor": "right"
-      },
       "palette": {
         "width": 480,
         "height": 600,
@@ -122,142 +85,16 @@
       "maxZoom": 9
     }
   ],
-  "featuredLayers": ["sla", "ghrsst-blended-ospo", "nceiblendnrtwind"],
-  "relay": {
-    "url": null
-  },
+  "featuredLayers": ["sst-mur", "truecolor"],
   "contact": {
-    "name": "NOAA CoastWatch",
-    "email": "coastwatch.info@noaa.gov",
-    "url": "https://coastwatch.noaa.gov/cwn/about/contact-us.html"
+    "name": "the data desk",
+    "email": "data@example.org",
+    "url": "https://example.org/contact"
   },
   "analytics": {
-    "gtmId": "GTM-N4Z7RQJV"
+    "gtmId": null
   },
   "hosts": {
-    "services8.arcgis.com": {
-      "cors": true
-    },
-    "coastwatch.noaa.gov": {
-      "cors": false,
-      "service": "coastwatch-thredds",
-      "outsideRange": true,
-      "frame": true,
-      "maxConnections": 6,
-      "wmsStyles": {
-        "prefixes": {
-          "boxfill": "default-scalar",
-          "barb": "vector_wind_barbs",
-          "vector": "vector_arrows"
-        },
-        "palettes": {
-          "Rainbow": "x-Rainbow",
-          "rainbow": "x-Rainbow",
-          "ferret": "x-Sst",
-          "sst_36": "x-Sst",
-          "occam": "x-Occam",
-          "occam_pastel-30": "x-Occam",
-          "gmt": "div-RdYlBu-inv",
-          "turtlewatch2": "occam_pastel-30",
-          "cmocean_balance": "CMOCEAN_balance",
-          "cmocean_haline": "CMOCEAN_haline",
-          "cmocean_speed": "CMOCEAN_speed",
-          "cmocean_thermal": "CMOCEAN_thermal",
-          "cmocean_deep": "CMOCEAN_deep",
-          "crw_sst": "CRW_sst",
-          "crw_sstanomaly": "CRW_sstanomaly",
-          "crw_hotspot": "CRW_hotspot",
-          "crw_dhw": "CRW_dhw",
-          "crw_alert": "CRW_alert"
-        }
-      }
-    },
-    "cwcgom.aoml.noaa.gov": {
-      "cors": false,
-      "maxConnections": 6,
-      "service": "aoml-thredds",
-      "outsideRange": true
-    },
-    "opendap.co-ops.nos.noaa.gov": {
-      "cors": false,
-      "service": "co-ops-thredds",
-      "outsideRange": true,
-      "wmsStyles": {
-        "prefixes": {
-          "boxfill": "default-scalar",
-          "barb": "vector_wind_barbs",
-          "vector": "vector_arrows"
-        },
-        "palettes": {
-          "Rainbow": "x-Rainbow",
-          "rainbow": "x-Rainbow",
-          "alg": "x-Rainbow",
-          "alg2": "x-Rainbow",
-          "turbo": "x-Rainbow",
-          "seascapes": "x-Rainbow",
-          "turtlewatch2": "x-Rainbow",
-          "ferret": "x-Sst",
-          "sst_36": "x-Sst",
-          "crw_sst": "x-Sst",
-          "ncview": "x-Ncview",
-          "occam": "x-Occam",
-          "occam_pastel-30": "x-Occam",
-          "gmt": "div-RdYlBu-inv",
-          "greyscale": "seq-GreysRev",
-          "redblue": "div-RdBu-inv",
-          "crw_sstanomaly": "div-RdBu-inv",
-          "cmocean_balance": "div-RdBu-inv",
-          "crw_hotspot": "seq-YlOrRd",
-          "crw_dhw": "seq-YlOrRd",
-          "crw_alert": "seq-YlOrRd",
-          "cmocean_haline": "psu-viridis",
-          "cmocean_speed": "seq-YlGn",
-          "cmocean_thermal": "psu-inferno",
-          "cmocean_deep": "seq-YlGnBu"
-        }
-      }
-    },
-    "www.ncei.noaa.gov": {
-      "cors": false,
-      "service": "ncei-thredds"
-    },
-    "oceanwatch.aoml.noaa.gov": {
-      "cors": false
-    },
-    "www.ndbc.noaa.gov": {
-      "cors": false
-    },
-    "www.nhc.noaa.gov": {
-      "cors": false
-    },
-    "www.ospo.noaa.gov": {
-      "cors": false
-    },
-    "maritimeboundaries.noaa.gov": {
-      "cors": true
-    },
-    "www.star.nesdis.noaa.gov": {
-      "cors": true
-    },
-    "star.nesdis.noaa.gov": {
-      "cors": true
-    },
-    "gis.ngdc.noaa.gov": {
-      "cors": true
-    },
-    "gis.nnvl.noaa.gov": {
-      "cors": true,
-      "service": "nnvl"
-    },
-    "services1.arcgis.com": {
-      "cors": true
-    },
-    "services2.arcgis.com": {
-      "cors": true
-    },
-    "server.arcgisonline.com": {
-      "cors": true
-    },
     "gibs.earthdata.nasa.gov": {
       "cors": true,
       "service": "nasa-gibs"
@@ -265,91 +102,28 @@
     "worldview.earthdata.nasa.gov": {
       "cors": true
     },
-    "wmts.marine.copernicus.eu": {
+    "server.arcgisonline.com": {
       "cors": true,
-      "service": "copernicus-marine"
+      "service": "esri"
     },
-    "stac.marine.copernicus.eu": {
-      "cors": true
-    },
-    "pae-paha.pacioos.hawaii.edu": {
+    "sampleserver6.arcgisonline.com": {
       "cors": true,
-      "maxConnections": 6,
-      "service": "pacioos-erddap"
+      "service": "esri"
     },
-    "mapservices.weather.noaa.gov": {
-      "cors": true
+    "services9.arcgis.com": {
+      "cors": true,
+      "service": "esri"
     },
-    "waterservices.usgs.gov": {
-      "cors": true
-    },
-    "api.tidesandcurrents.noaa.gov": {
-      "cors": true
-    },
-    "thredds.ucar.edu": {
-      "cors": false,
-      "service": "unidata-thredds",
-      "maxConnections": 6,
-      "outsideRange": true,
-      "wmsStyles": {
-        "prefixes": {
-          "boxfill": "default-scalar",
-          "barb": "vector_wind_barbs",
-          "vector": "vector_arrows"
-        },
-        "palettes": {
-          "Rainbow": "x-Rainbow",
-          "rainbow": "x-Rainbow",
-          "alg": "x-Rainbow",
-          "alg2": "x-Rainbow",
-          "turbo": "x-Rainbow",
-          "seascapes": "x-Rainbow",
-          "turtlewatch2": "x-Rainbow",
-          "ferret": "x-Sst",
-          "sst_36": "x-Sst",
-          "crw_sst": "x-Sst",
-          "ncview": "x-Ncview",
-          "occam": "x-Occam",
-          "occam_pastel-30": "x-Occam",
-          "gmt": "div-RdYlBu-inv",
-          "greyscale": "seq-GreysRev",
-          "redblue": "div-RdBu-inv",
-          "crw_sstanomaly": "div-RdBu-inv",
-          "cmocean_balance": "div-RdBu-inv",
-          "crw_hotspot": "seq-YlOrRd",
-          "crw_dhw": "seq-YlOrRd",
-          "crw_alert": "seq-YlOrRd",
-          "cmocean_haline": "psu-viridis",
-          "cmocean_speed": "seq-YlGn",
-          "cmocean_thermal": "psu-inferno",
-          "cmocean_deep": "seq-YlGnBu"
-        }
-      }
-    },
-    "coastwatch.pfeg.noaa.gov": {
-      "cors": false,
-      "service": "coastwatch-westcoast-erddap",
-      "maxConnections": 4
-    },
-    "polarwatch.noaa.gov": {
-      "cors": false,
-      "service": "polarwatch-erddap",
-      "maxConnections": 4
+    "services.arcgis.com": {
+      "cors": true,
+      "service": "esri"
     }
   },
-  "layerFiles": [
-    "layers/imagery.json",
-    "layers/gridded.json",
-    "layers/swaths.json",
-    "layers/reference.json",
-    "layers/toolkit.json"
-  ],
+  "layerFiles": ["layers/gridded.json", "layers/imagery.json", "layers/reference.json"],
   "modules": {
-    "l2search": true,
     "toolkit": true,
     "userData": true
   },
-  "l2searchFile": "l2search.json",
   "toolkitFile": "toolkit.json",
   "userDataFile": "userdata.json",
   "tourFile": "tour.json",
@@ -361,22 +135,14 @@
   },
   "unitsFile": "units.json",
   "snapshotsPath": "snapshots/",
-  "snapshots": {
-    "slotDays": 10
-  },
-  "erddapBase": "https://coastwatch.noaa.gov/erddap/griddap/",
   "links": [
     {
-      "name": "NOAA CoastWatch",
-      "url": "https://coastwatch.noaa.gov/"
+      "name": "NASA GIBS",
+      "url": "https://nasa-gibs.github.io/gibs-api-docs/"
     },
     {
-      "name": "Original portal",
-      "url": "https://coastwatch.noaa.gov/cw_html/cwViewer.html"
-    },
-    {
-      "name": "Data licences and credits",
-      "url": "https://github.com/mendesdyl/coastwatch-data-portal/blob/main/DATA-LICENSES.md"
+      "name": "NASA Worldview",
+      "url": "https://worldview.earthdata.nasa.gov/"
     }
   ]
 }

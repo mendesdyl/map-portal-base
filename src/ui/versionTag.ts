@@ -17,11 +17,11 @@ export const versionTagStyles = css`
     display: inline-block;
     justify-self: start;
     padding: 0 6px;
-    border: 1px solid var(--cw-border);
+    border: 1px solid var(--mp-border);
     border-radius: 999px;
     font-size: 11px;
     line-height: 16px;
-    color: var(--cw-fg-muted);
+    color: var(--mp-fg-muted);
     white-space: nowrap;
   }
 `;

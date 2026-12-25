@@ -1,6 +1,6 @@
 // Map side of "value at a point": a click (or Enter on the focused map, which asks about the map centre),
-// a one-shot "pick a point" mode for the time-series tool, and the markers that show the chosen points.
-// A click is ignored while a drawing tool is active (an L2 search shape, the download-extent rectangle).
+// and the markers that show the chosen points.
+// A click is ignored while a drawing tool is active (the download-extent rectangle).
 import type OlMap from "ol/Map";
 import Feature from "ol/Feature";
 import Draw from "ol/interaction/Draw";
@@ -29,17 +29,11 @@ export interface PointEvent {
 export interface PointQuery {
   /** Subscribe to points the user asked about (a click, or Enter on the map). */
   onPoint(fn: (e: PointEvent) => void): () => void;
-  /** Resolve with the next clicked point, or null when cancelled (Esc, or `cancelPick`). */
-  pick(): Promise<LonLat | null>;
-  cancelPick(): void;
-  isPicking(): boolean;
-  /** The last point asked about with a click or Enter, or null. */
-  lastPoint(): LonLat | null;
   /** The map centre as a point (wrapped into ±180). */
   centre(): LonLat;
   /** Window (client) coordinates of a lon/lat, or null when it is not on screen. */
   screenPoint(lonLat: LonLat): [number, number] | null;
-  /** Show a marker for `key` ("value", "series"), or remove it (null). */
+  /** Show a marker for `key` ("value"), or remove it (null). */
   setMarker(key: string, lonLat: LonLat | null): void;
   /** Outline a map feature (geometry in map projection) to show which one the popup is about, or clear it (null). */
   setHighlight(geometry: Geometry | null): void;
@@ -53,7 +47,7 @@ export function drawingActive(map: OlMap): boolean {
     .some((i) => (i instanceof Draw || (i instanceof DragBox && !(i instanceof DragZoom))) && i.getActive());
 }
 
-const MARKER_COLOURS: Record<string, string> = { value: "#ffd34d", series: "#ff7a45" };
+const MARKER_COLOURS: Record<string, string> = { value: "#ffd34d" };
 const cache = new WeakMap<OlMap, PointQuery>();
 
 export function pointQuery(api: MapApi): PointQuery {
@@ -102,21 +96,6 @@ export function pointQuery(api: MapApi): PointQuery {
     }),
   );
 
-  let last: LonLat | null = null;
-  let picking: ((p: LonLat | null) => void) | null = null;
-  const stopPicking = (result: LonLat | null) => {
-    const done = picking;
-    picking = null;
-    map.getTargetElement()?.style.removeProperty("cursor");
-    document.removeEventListener("keydown", onPickKey, true);
-    done?.(result);
-  };
-  const onPickKey = (e: KeyboardEvent) => {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    e.preventDefault();
-    stopPicking(null);
-  };
   const lonLatOf = (coordinate: number[]): LonLat => {
     const [lon, lat] = toLonLat(coordinate) as [number, number];
     return [wrapLon(lon), lat];
@@ -130,7 +109,6 @@ export function pointQuery(api: MapApi): PointQuery {
   });
   // singleclick waits out a possible double click (which zooms), so a zoom gesture is not a query.
   map.on("singleclick", (e) => {
-    if (picking) return stopPicking(lonLatOf(e.coordinate));
     // A click on one of the user's own features (layers flagged `claimsClicks`, see map/userData.ts) opens
     // that feature's popup instead of the point-value popup.
     if (
@@ -144,7 +122,6 @@ export function pointQuery(api: MapApi): PointQuery {
       pixel: [e.pixel[0] ?? 0, e.pixel[1] ?? 0],
       resolution: map.getView().getResolution() ?? 1,
     };
-    last = p.lonLat;
     fns.forEach((fn) => fn(p));
   });
 
@@ -152,7 +129,7 @@ export function pointQuery(api: MapApi): PointQuery {
   const target = map.getTargetElement();
   target?.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.target !== target || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    if (drawingActive(map) || picking) return;
+    if (drawingActive(map)) return;
     e.preventDefault();
     const px = map.getPixelFromCoordinate(map.getView().getCenter() ?? [0, 0]);
     const p: PointEvent = {
@@ -161,7 +138,6 @@ export function pointQuery(api: MapApi): PointQuery {
       pixel: [px?.[0] ?? 0, px?.[1] ?? 0],
       resolution: map.getView().getResolution() ?? 1,
     };
-    last = p.lonLat;
     fns.forEach((fn) => fn(p));
   });
 
@@ -170,17 +146,6 @@ export function pointQuery(api: MapApi): PointQuery {
       fns.add(fn);
       return () => fns.delete(fn);
     },
-    pick() {
-      stopPicking(null);
-      return new Promise((resolve) => {
-        picking = resolve;
-        map.getTargetElement()?.style.setProperty("cursor", "crosshair");
-        document.addEventListener("keydown", onPickKey, true);
-      });
-    },
-    lastPoint: () => last,
-    cancelPick: () => stopPicking(null),
-    isPicking: () => picking !== null,
     centre() {
       return lonLatOf(map.getView().getCenter() ?? [0, 0]);
     },

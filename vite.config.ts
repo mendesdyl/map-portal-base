@@ -4,6 +4,7 @@ import {
   analyticsEnabled,
   gtmPlugin,
   noindexPlugin,
+  pageTextPlugin,
   readVersion,
   resolveChannel,
   resolveCommit,
@@ -13,6 +14,8 @@ import {
 // local dev serves from "/". APP_CHANNEL is "release" | "next" (set by the workflow); anything else is "dev".
 const channel = resolveChannel(process.env.APP_CHANNEL);
 const app = JSON.parse(readFileSync("public/config/app.json", "utf8")) as {
+  title: string;
+  description?: string;
   analytics?: { gtmId: string | null };
 };
 
@@ -24,6 +27,7 @@ export default defineConfig({
     __APP_CHANNEL__: JSON.stringify(channel),
   },
   plugins: [
+    pageTextPlugin(app),
     gtmPlugin({ gtmId: app.analytics?.gtmId ?? null, enabled: analyticsEnabled(channel, process.env) }),
     noindexPlugin(channel === "next"),
   ],
@@ -47,7 +51,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["src/**/*.test.ts", "scripts/**/*.test.mjs", "relay/**/*.test.ts", "build/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "scripts/**/*.test.mjs", "build/**/*.test.ts"],
     environment: "node",
   },
 });

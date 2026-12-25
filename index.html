@@ -3,13 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta
-      name="description"
-      content="Browse NOAA CoastWatch satellite ocean data: sea surface temperature, ocean colour, winds, altimetry and more."
-    />
+    <meta name="description" content="%APP_DESCRIPTION%" />
     <meta name="theme-color" content="#0b1117" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)" />
-    <title>CoastWatch Data Portal</title>
+    <title>%APP_TITLE%</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b1117'/%3E%3Cpath d='M4 19c4-3 8 3 12 0s8-3 12 0' stroke='%234cc2ff' stroke-width='3' fill='none'/%3E%3C/svg%3E"
@@ -22,7 +19,7 @@
         class="visually-hidden"
         style="position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden"
       >
-        CoastWatch Data Portal
+        %APP_TITLE%
       </h1>
       <div
         id="map"
@@ -31,7 +28,7 @@
         aria-label="Map. Use arrow keys to pan, plus and minus to zoom."
       ></div>
     </main>
-    <cw-app></cw-app>
+    <mp-app></mp-app>
     <noscript>This map needs JavaScript.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>

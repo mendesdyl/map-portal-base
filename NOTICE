@@ -1,17 +1,29 @@
-CoastWatch Data Portal (OpenLayers rebuild)
+Map Portal Base
 Copyright 2026 the contributors
+
+This product is derived from the CoastWatch Data Portal project
+(https://github.com/mendesdyl/coastwatch-data-portal), Copyright 2026 the
+contributors, licensed under the Apache License, Version 2.0. It was changed:
+the code and configuration specific to that project's data providers were
+removed, and identifiers were renamed.
 
 This product includes software developed by others:
 
 - OpenLayers (BSD-2-Clause), https://openlayers.org/
 - Lit (BSD-3-Clause), https://lit.dev/
 - fflate (MIT), https://github.com/101arrowz/fflate
+- DOMPurify (MPL-2.0 or Apache-2.0, used under Apache-2.0),
+  https://github.com/cure53/DOMPurify
 - Material Icons (Apache-2.0), https://github.com/google/material-design-icons
   (SVG paths in src/ui/icons.ts)
+- cmocean colour maps (MIT), Copyright 2015 Kristen M. Thyng,
+  https://github.com/matplotlib/cmocean (colours in public/config/palettes.json)
+- Turbo colour map (Apache-2.0), Copyright 2019 Google LLC, by Anton Mikhailov
+  (colours in public/config/palettes.json)
 
-Map data and imagery are not covered by this product's licence. They are provided by
-NOAA CoastWatch, NOAA NESDIS STAR, NASA GIBS, the Copernicus Marine Service and Esri,
-under their own terms; see DATA-LICENSES.md and the in-app attribution.
+This is not an official product of NOAA, NASA or Esri, and is not affiliated
+with or endorsed by any of them.
 
-Some layers are generated using E.U. Copernicus Marine Service Information; the
-products and their DOIs are listed in DATA-LICENSES.md.
+Map data and imagery are not covered by this product's licence. The layers and
+basemaps of the demo configuration come from NASA GIBS and Esri under their own
+terms; each is credited in the application.

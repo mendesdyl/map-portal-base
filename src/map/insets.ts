@@ -20,7 +20,7 @@ export interface InsetOptions {
 }
 
 /** Key under which the UI stores a `() => Rect[]` on the OL map. */
-export const COVERS_KEY = "cw:covers";
+export const COVERS_KEY = "mp:covers";
 
 const area = (r: Rect) => Math.max(0, r.right - r.left) * Math.max(0, r.bottom - r.top);
 

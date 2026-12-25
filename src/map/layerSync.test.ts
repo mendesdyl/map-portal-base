@@ -16,7 +16,7 @@ interface Built {
 }
 let built: Built[] = [];
 
-for (const type of ["thredds-wms", "xyz-time"] as const)
+for (const type of ["arcgis-image", "xyz-time"] as const)
   registerLayerFactory(type, (_cfg, _inst, _state, ctx) => {
     const b = { type, ctx, layer: new VectorLayer(), update: vi.fn(), dispose: vi.fn() };
     built.push(b);
@@ -26,7 +26,7 @@ for (const type of ["thredds-wms", "xyz-time"] as const)
 const layer = {
   id: "a",
   title: "Alpha",
-  source: { type: "thredds-wms", base: "https://a.test/" },
+  source: { type: "arcgis-image", url: "https://a.test/" },
   service: "one",
   fallbacks: [{ service: "two", product: "p", source: { type: "xyz-time", url: "https://b.test/" } }],
 } as unknown as LayerConfig;
@@ -74,7 +74,7 @@ describe("syncLayers with fallbacks", () => {
   it("replaces the handle, keeping one layer with the same look, and says so", () => {
     const t = setup();
     t.fail();
-    expect(built.map((b) => b.type)).toEqual(["thredds-wms", "xyz-time"]);
+    expect(built.map((b) => b.type)).toEqual(["arcgis-image", "xyz-time"]);
     expect(built[0]!.dispose).toHaveBeenCalledOnce();
     const [drawn, ...rest] = t.group.getLayers().getArray();
     expect(rest).toEqual([]);
@@ -97,7 +97,7 @@ describe("syncLayers with fallbacks", () => {
     t.fail();
     expect(t.messages().some((m) => m.noData)).toBe(false);
     t.fail();
-    expect(built.map((b) => b.type)).toEqual(["thredds-wms", "xyz-time", "thredds-wms"]);
+    expect(built.map((b) => b.type)).toEqual(["arcgis-image", "xyz-time", "arcgis-image"]);
     expect(t.active.get("u")).toEqual({ index: 0, status: "failed" });
     expect(t.messages()).toEqual([
       expect.objectContaining({ noData: { layerId: "a", date: "2026-01-01" }, uid: "u" }),
@@ -113,7 +113,7 @@ describe("syncLayers with fallbacks", () => {
     expect(built[1]!.update).toHaveBeenCalledOnce();
     t.patch({ date: "2026-01-02" });
     expect(built).toHaveLength(3);
-    expect(built[2]!.type).toBe("thredds-wms");
+    expect(built[2]!.type).toBe("arcgis-image");
     expect(built[2]!.update).not.toHaveBeenCalled();
     t.patch({ date: "2026-01-03" });
     expect(built).toHaveLength(3);

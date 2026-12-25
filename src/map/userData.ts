@@ -32,7 +32,6 @@ import { classifyArcgisUrl, featureQueryUrl } from "../services/userDataArcgis";
 import { csvToFeatures } from "../services/userDataCsv";
 import { exportFileName, toGeoJson, toKml, type ExportLayer } from "../services/userDataExport";
 import { iconDataUrl } from "../services/userDataIcon";
-import { relayFetch } from "../services/relay";
 import { createUserData, type UserData, type UserLayer } from "../services/userDataStore";
 import type { MapApi } from "./createMap";
 import { fitToVisible } from "./fitView";
@@ -200,16 +199,14 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
 
   const crossOrigin = (url: string) => (isCorsHost(app, url) ? ("anonymous" as const) : undefined);
 
-  /** Direct read first; when the browser refuses (no CORS) the optional relay is tried; else say why. */
+  /** Read a remote file; when the browser refuses (no CORS), say why. */
   async function fetchResponse(url: string, signal?: AbortSignal): Promise<Response> {
     let res: Response;
     try {
       res = await fetch(url, { signal: signal ?? null });
     } catch (e) {
       if (signal?.aborted) throw e;
-      const viaRelay = await relayFetch(app, url, signal ? { signal } : {});
-      if (!viaRelay) throw new UserDataError(explainFetchError(e, url));
-      res = viaRelay;
+      throw new UserDataError(explainFetchError(e, url));
     }
     if (!res.ok) throw new UserDataError(`The server answered HTTP ${res.status} for ${url}.`);
     return res;
@@ -458,10 +455,14 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
       if (layers.length === 0) return null;
       const now = new Date();
       return format === "geojson"
-        ? { text: toGeoJson(layers), name: exportFileName("geojson", now), mime: "application/geo+json" }
+        ? {
+            text: toGeoJson(layers),
+            name: exportFileName(app.shortTitle, "geojson", now),
+            mime: "application/geo+json",
+          }
         : {
-            text: toKml(layers),
-            name: exportFileName("kml", now),
+            text: toKml(layers, app.shortTitle),
+            name: exportFileName(app.shortTitle, "kml", now),
             mime: "application/vnd.google-earth.kml+xml",
           };
     },
@@ -563,11 +564,11 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
   mapEl?.addEventListener("dragover", (e) => {
     if (!hasPayload(e.dataTransfer)) return;
     e.preventDefault();
-    mapEl.classList.add("cw-drop-over");
+    mapEl.classList.add("mp-drop-over");
   });
-  mapEl?.addEventListener("dragleave", () => mapEl.classList.remove("cw-drop-over"));
+  mapEl?.addEventListener("dragleave", () => mapEl.classList.remove("mp-drop-over"));
   mapEl?.addEventListener("drop", (e) => {
-    mapEl.classList.remove("cw-drop-over");
+    mapEl.classList.remove("mp-drop-over");
     if (!e.dataTransfer || !hasPayload(e.dataTransfer)) return;
     e.preventDefault();
     void tools.addDropped(e.dataTransfer).then((rs) => {

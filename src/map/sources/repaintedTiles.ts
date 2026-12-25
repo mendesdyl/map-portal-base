@@ -1,4 +1,4 @@
-// What the repainted sources share (gibs-wmts, cmems-wmts, erddap-image): an XYZ layer in EPSG:3857 whose
+// What repainted sources share (gibs-wmts is the one built in): an XYZ layer in EPSG:3857 whose
 // tileLoadFunction fetches the service's picture, keeps its raw pixels, and shows them repainted in the
 // layer's own colours. A style change gives the source a new key: OpenLayers keeps showing the old tiles
 // while the new ones are painted, from the kept pixels when the request is the same (no network).
@@ -11,13 +11,13 @@ import type { TileSourceEvent } from "ol/source/Tile";
 import type Tile from "ol/Tile";
 import TileState from "ol/TileState";
 import { isCorsHost } from "../../core/config";
+import { activeCrop, effectiveStyle, type EffectiveStyle } from "../../core/layerStyle";
 import { effectiveOutside } from "../../core/outsideRange";
 import type { AppState, LayerConfig, LayerInstance } from "../../core/types";
 import { serviceSlot, type ServiceSlot, type TileCoord } from "../../services/serviceRequests";
 import type { LayerContext, LayerHandle } from "../registry";
 import { colourer, repaint, type PaintStyle, type PixelDecoder } from "../repaint";
 import { focusTiles, wasCancelled } from "../tileFocus";
-import { activeCrop, effectiveStyle, type ThreddsStyle } from "./threddsParams";
 
 /** One tile's picture as the service has it. `url` identifies it: equal URLs are fetched once. */
 export interface TileRequest {
@@ -32,7 +32,12 @@ export interface RepaintedSpec {
   /** Any URL on the host the tiles come from (CORS check and connection limit). */
   hostUrl: string;
   /** Whatever must be known before a tile can be asked for (colour map, grid), then the tile's request. */
-  request(tile: TileCoord, slot: ServiceSlot, style: ThreddsStyle, keyed: Keyed): Promise<TileRequest | null>;
+  request(
+    tile: TileCoord,
+    slot: ServiceSlot,
+    style: EffectiveStyle,
+    keyed: Keyed,
+  ): Promise<TileRequest | null>;
 }
 
 /** A request URL with the user's key added; throws NoKey when the service needs one that is missing. */
@@ -91,7 +96,7 @@ function toImage(
 export function paintStyle(
   cfg: LayerConfig,
   inst: LayerInstance,
-  ctx: Pick<LayerContext, "app" | "palettes">,
+  ctx: Pick<LayerContext, "palettes">,
 ): PaintStyle {
   const style = effectiveStyle(cfg, inst);
   const all = ctx.palettes ?? [];
@@ -100,8 +105,9 @@ export function paintStyle(
     stops: p?.stops && p.stops.length >= 2 ? p.stops : (p?.swatch ?? ["#000000", "#ffffff"]),
     range: style.range,
     scale: style.scale,
-    crop: activeCrop(cfg, inst, ctx.app),
+    crop: activeCrop(cfg, inst),
     outside: effectiveOutside(cfg, inst),
+    ...(cfg.style?.bands ? { bands: cfg.style.bands } : {}),
   };
 }
 

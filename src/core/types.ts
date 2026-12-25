@@ -22,35 +22,11 @@ export interface BasemapConfig {
   maxZoom: number;
   /** Optional transparent labels overlay drawn above data layers. */
   labelsUrl?: string;
-  thumbnail?: string;
-}
-
-/**
- * How a host's WMS spells styles, when it differs from the names in our config and URLs. Applied to
- * requests only (src/map/sources/threddsParams.ts); palette ids in state and permalinks never change.
- */
-export interface WmsStyleDialect {
-  /** Style syntax (`boxfill`, `raster`, `barb`, `vector`) to the server's style name. */
-  prefixes?: Record<string, string>;
-  /** Our palette id to the server's palette name; ids not listed are sent as they are. */
-  palettes?: Record<string, string>;
 }
 
 export interface HostPolicy {
   /** True when the host sends Access-Control-Allow-Origin, so images can use crossOrigin="anonymous". */
   cors: boolean;
-  /**
-   * True when the host's WMS honours BELOWMINCOLOR / ABOVEMAXCOLOR (verified live, see
-   * reports/palette-params-live.md). Missing = not verified: the "outside the range" control is hidden.
-   */
-  outsideRange?: boolean;
-  /**
-   * True when the host may be shown in an `<iframe>` (it sends no X-Frame-Options or CSP frame-ancestors;
-   * verified live, see RESEARCH.md). Missing = false: the point popup shows a link instead of ERDDAP's table.
-   */
-  frame?: boolean;
-  /** Missing = the host takes our style and palette names unchanged. */
-  wmsStyles?: WmsStyleDialect;
   /**
    * Most tile requests to keep open at once (6 = the browser's limit per HTTP/1.1 host). Further tiles
    * wait in the app, where the nearest to the view centre goes first. Missing = no limit (HTTP/2 hosts).
@@ -136,9 +112,13 @@ export interface ContactConfig {
 export interface AppConfig {
   title: string;
   shortTitle: string;
+  /** The page's description for search engines and link previews. Read at build time. */
+  description?: string;
+  /** One paragraph under Help, About. */
+  about?: string;
   view: { center: LonLat; zoom: number; minZoom: number; maxZoom: number };
   defaultBasemap: string;
-  /** Start date = today − N days when the URL names none (data lag; the portal uses 2). */
+  /** Start date = today − N days when the URL names none (data arrives late). */
   defaultDaysBack: number;
   /** Shell defaults. Optional; see resolveUi() for the fallbacks. */
   ui?: {
@@ -155,33 +135,14 @@ export interface AppConfig {
     maxPanelHeight?: number;
     /** Legend: `startCollapsed` (default true) loads it showing only its toggle and close buttons. */
     legend?: { startCollapsed?: boolean };
-    /** ERDDAP value table framed in the point popup (no relay); see resolvePointFrame(). */
-    pointFrame?: {
-      maxFrames?: number;
-      height?: number;
-      popupWidth?: number;
-      slowAfterMs?: number;
-      cropTop?: number;
-      cropLeft?: number;
-    };
-    /** ERDDAP's coverage table framed in the layer description; see resolveCoverageFrame(). */
-    coverageFrame?: {
-      width?: number;
-      height?: number;
-      cropTop?: number;
-      cropLeft?: number;
-      slowAfterMs?: number;
-    };
     /** Feature sections of the point popup (KML placemarks, ArcGIS features); see resolveFeaturePopup(). */
     featurePopup?: { width?: number; queryWaitMs?: number };
     /** Movable windows by id (see resolveWindow()). */
     windows?: Record<string, WindowConfig>;
   };
   basemaps: BasemapConfig[];
-  /** Layers shown when the URL names none. One is picked at random, as the original portal does. */
+  /** Layers shown when the URL names none. One is picked at random. */
   featuredLayers: string[];
-  /** Optional CORS relay. When url is null every relay feature uses its fallback. */
-  relay: { url: string | null };
   /** Help desk of the data provider, offered where a layer's data is missing. Absent = no link. */
   contact?: ContactConfig;
   /** Google Tag Manager container id (GTM-XXXX), injected at build time on the release site only. null disables. */
@@ -191,8 +152,6 @@ export interface AppConfig {
   /** Layer config files under config/, loaded in order and merged. */
   layerFiles: string[];
   modules: Record<string, boolean>;
-  /** Spacecraft/product options of the L1/L2 search (file under config/); absent = no options. */
-  l2searchFile?: string;
   /** Toolkit modules (file under config/); absent = no toolkit. */
   toolkitFile?: string;
   /** Icons, colours and limits of the My data panel (file under config/). */
@@ -208,8 +167,6 @@ export interface AppConfig {
   /** Units glossary (file under config/): full names for the short units layers show; absent = none. */
   unitsFile?: string;
   snapshotsPath: string;
-  /** ERDDAP griddap root, for layers that name an `erddapId` but have no subset template. */
-  erddapBase?: string;
   links: { name: string; url: string }[];
 }
 
@@ -219,8 +176,7 @@ export type LayerStatus = "active" | "test" | "ended" | "unavailable";
 export type LayerKind = "data" | "imagery" | "overlay" | "reference";
 export type ScaleType = "linear" | "log";
 /**
- * What a gridded layer draws for values outside the colour range: "default" is the server's own
- * behaviour (opaque black), "extend" paints the palette's end colour, "transparent" draws nothing.
+ * What a gridded layer draws for values outside the colour range: "default" is opaque black, "extend" paints the palette's end colour, "transparent" draws nothing.
  */
 export type OutsideMode = "default" | "extend" | "transparent";
 export interface OutsideRange {
@@ -236,25 +192,17 @@ export interface LayerStyle {
   sliderMin: number;
   sliderMax: number;
   units: string;
+  /** Few colour bands instead of a smooth palette, on the map and in the colour bars. */
+  bands?: number;
   /** Default for values outside min..max; each side missing = "default" (server behaviour). */
   outside?: Partial<OutsideRange>;
 }
 
-/** How a date becomes a file path or a request parameter. See src/time/CLAUDE.md. */
+/** How often a layer has new data. Its URL carries the date itself (tokens of src/time/template.ts). */
 export interface TimeTemplate {
-  /** Time code from the portal's dataset id (d, t, p, m, w, h, c, f, z, b, x, N, S, T, e, g, o, v, y). */
-  code: string;
-  /** Directory template (portal `threddsDateDir`), e.g. "YYYY/". Default "". */
-  dir?: string;
-  /** Date-token template (portal `fileBaseFormat`), substituted into `fileBase` at <fbftag>. Default "". */
-  file?: string;
-  /** Portal `fileBase`: literal file name used by some codes in place of `file`. */
-  fileBase?: string;
-  /** Native step of the product, used by the date bar ("P1D", "PT10M", "P1M", ...). */
+  /** ISO 8601 step, used by the date bar ("P1D", "PT10M", "P1M", ...). */
   step: string;
-  /** Latest-date lag in days the UI should assume before snapshots load. */
-  lagDays?: number;
-  /** Latest-slot lag in minutes for sub-daily layers (GOES tiles appear 20 to 50 minutes late). */
+  /** Minutes until a sub-daily slot can be asked for, since data arrives late. */
   lagMinutes?: number;
 }
 
@@ -308,8 +256,6 @@ interface LayerBase {
   version?: string;
   /** Absent when the provider does not say. */
   dataType?: DataType;
-  /** Observed lag of the newest file in days. Documentation and the live smoke check only; the app ignores it. */
-  latencyDays?: number;
   /** Layers sharing an exclusive group behave like a radio set (one active at a time). */
   exclusiveGroup?: string;
   description?: string;
@@ -317,20 +263,6 @@ interface LayerBase {
   attribution?: string;
   minZoom?: number;
   maxZoom?: number;
-}
-
-export interface ThreddsWmsSource {
-  type: "thredds-wms";
-  /** WMS base, ending in "/"; the time engine appends the dated file path. */
-  base: string;
-  layer: string;
-  /** Extra WMS params copied from the portal's wmsString (NUMCOLORBANDS, LOGSCALE, ...). */
-  params: Record<string, string>;
-  /** STYLES prefix: STYLES={styleSyntax}/{palette}. "barb" and "vector" are wind/current arrows. */
-  styleSyntax: "boxfill" | "raster" | "barb" | "vector";
-  /** How the server's values become the layer's units (a stand-in may serve °C for a layer in kelvin). */
-  units?: ValueUnits;
-  time: TimeTemplate;
 }
 
 export interface ArcGisImageSource {
@@ -349,25 +281,16 @@ export interface XyzTimeSource {
   tileSize: number;
   minZoom: number;
   maxZoom: number;
-  /** Tile grid origin and resolutions for non-standard grids (OCView 4326, 512 px). */
+  /** Tile grid origin and resolutions for non-standard grids (e.g. EPSG:4326, 512 px). */
   grid?: { origin: LonLat; extent: Extent4326; levels: number; zoomOffset: number };
   time?: TimeTemplate;
-  /**
-   * CORS-readable directory listing that names the available dates as `YYYYMMDD/` entries; the
-   * template may use {YYYY}. Lets the app find the latest date with data (services/latestDate.ts).
-   */
-  latest?: {
-    listing: string;
-    /** "YYYYDOYHHmm": entries are time slots (GOES), so the listing also gives the latest time of day. */
-    format?: "YYYYDOYHHmm";
-  };
 }
 
 export interface KmlSource {
   type: "kml";
   /** URL with {YYYYMMDD} for dated files, or a static URL. */
   url: string;
-  /** URL served for today's date (portal `today` files), cache-busted on load. */
+  /** URL served for today's date (some services keep it under a fixed name), cache-busted on load. */
   todayUrl?: string;
   format: "kml" | "kmz";
   /** True when the host blocks CORS and the file is read from public/snapshots instead. */
@@ -394,8 +317,8 @@ export interface ArcGisServiceSource {
 }
 
 /**
- * A vector file the scheduled Action mirrors into public/snapshots/ because its origin sends no
- * CORS headers (NDBC buoys, NHC storms, GOES fire). Unavailable when the file is missing.
+ * A vector file shipped with the site under the snapshots folder, for data whose origin sends no CORS headers.
+ * Unavailable when the file is missing.
  */
 export interface SnapshotVectorSource {
   type: "snapshot-vector";
@@ -440,7 +363,6 @@ export interface SnapshotPointsSource {
   idField?: string;
   lonField?: string;
   latField?: string;
-  labelField?: string;
   origin?: string;
   symbol?: VectorSymbol;
   classes?: PointClasses;
@@ -471,111 +393,35 @@ export interface GibsWmtsSource {
   time: TimeTemplate;
 }
 
-/** Copernicus Marine WMTS: asked for a grey ramp over the wanted range, which is then repainted. */
-export interface CmemsWmtsSource {
-  type: "cmems-wmts";
-  /** Service endpoint, without a query string. */
-  url: string;
-  /** product/dataset/variable */
-  layer: string;
-  maxZoom: number;
-  units?: ValueUnits;
-  /** Draw arrows (the service's own vector style) instead of a repainted colour field. */
-  vector?: boolean;
-  time: TimeTemplate;
-}
-
-/** ERDDAP griddap `.transparentPng`, one request per tile, asked for a grey ramp and repainted. */
-export interface ErddapImageSource {
-  type: "erddap-image";
-  /** ".../erddap/griddap/<datasetID>", no extension. */
-  base: string;
-  variable: string;
-  /** Fixed selectors between time and latitude, e.g. "[(0.0)]" for an altitude axis. */
-  extraDims?: string;
-  /** Longitudes run 0..360 instead of -180..180. */
-  lon360?: boolean;
-  units?: ValueUnits;
-  time: TimeTemplate;
-}
-
-/** One evenly spaced axis of an ERDDAP grid. */
-export interface GridAxis {
-  /** Lowest and highest coordinate. */
-  min: number;
-  max: number;
-  step: number;
-  /** The dataset lists this axis from high to low, so selectors must too. */
-  descending?: boolean;
-}
-
-export interface Grid {
-  lat: GridAxis;
-  lon: GridAxis;
-}
-
-/**
- * An ERDDAP griddap picture shown as the server paints it, for servers that let no page read their answers
- * (no CORS): the grid and the colours come from config, and the layer's palette and range do not apply.
- */
-export interface ErddapPictureSource {
-  type: "erddap-picture";
-  /** ".../erddap/griddap/<datasetID>", no extension. */
-  base: string;
-  variable: string;
-  extraDims?: string;
-  /** Longitudes run -180..180. */
-  grid: Grid;
-  /** Time of day the daily grids are stamped with, "HH:MM" UTC (default 12:00). ERDDAP takes the nearest. */
-  timeOfDay?: IsoTime;
-  /** An ERDDAP palette name with its colours (low to high, for the legend), and the range in the server's units. */
-  colorBar: {
-    palette: string;
-    stops: string[];
-    min: number;
-    max: number;
-    scale: ScaleType;
-    units?: string;
-  };
-  /** The picture paints "nothing here" white: leave that out, so the map shows through. */
-  hideWhite?: boolean;
-  time: TimeTemplate;
-}
-
-export interface GeoJsonSource {
-  type: "geojson" | "csv-points";
-  url: string;
-}
-
 export type LayerSource =
-  | ThreddsWmsSource
   | ArcGisImageSource
   | XyzTimeSource
   | GibsWmtsSource
-  | CmemsWmtsSource
-  | ErddapImageSource
-  | ErddapPictureSource
   | KmlSource
   | ArcGisServiceSource
-  | GeoJsonSource
   | SnapshotVectorSource
   | SnapshotPointsSource;
 
-export interface DataAccess {
-  erddapId?: string;
-  erddapSubset?: string;
-  timeseries?: string;
-  ncss?: string;
-  ncssVars?: string;
-  wcs?: string;
-  iso?: string;
-  fileServer?: string;
+/** One way to get a layer's data: a link, filled in with the selected date and extent. */
+export interface DownloadConfig {
+  id: string;
+  /** What it is, e.g. "Full file". */
+  label: string;
+  /** One line under the label: what the file holds, its format. */
+  help?: string;
+  /**
+   * Time tokens (src/time/template.ts), {start} and {end} (YYYY-MM-DD, the same day without a range) and
+   * {west} {south} {east} {north}. With the last four it counts as cut to the extent.
+   */
+  url: string;
+  /** Name to save under, with the same tokens. Absent = the last part of the URL's path. */
+  filename?: string;
 }
 
 /** Where a service publishes its own words about a product; fetched when the description opens. */
 export interface ServiceDescription {
-  /** worldview-html: NASA Worldview's layer text. stac: Copernicus product JSON. erddap-info: /info/<id>/index.json. */
-  format: "worldview-html" | "stac" | "erddap-info";
+  /** worldview-html: NASA Worldview's layer text. stac: a STAC collection or product (JSON). */
+  format: "worldview-html" | "stac";
   url: string;
 }
 
@@ -608,7 +454,8 @@ export interface LayerConfig extends LayerBase {
   fallbacks?: LayerFallback[];
   style?: LayerStyle;
   legend?: { url: string };
-  data?: DataAccess;
+  /** Offered in the download menu and the cart, in this order. */
+  downloads?: DownloadConfig[];
 }
 
 export interface LayerTreeNode {
@@ -626,39 +473,12 @@ export interface LayerTreeNode {
 export interface PaletteConfig {
   id: string;
   title: string;
-  /** Offered first in the palette picker (the original portal's palette buttons). */
+  /** Offered first in the palette picker. */
   featured?: boolean;
   /** CSS gradient stops used to draw the swatch in the UI. */
   swatch: string[];
-  /** The portal's original server palette sampled low to high; colour bars draw from these (else `swatch`). */
+  /** Colours low to high: they paint the map and the colour bars (else `swatch`). */
   stops?: string[];
-  /** Hosts whose own version of this palette looks different, sampled the same way (core/palettes.ts). */
-  hostStops?: Record<string, string[]>;
-}
-
-/** One selectable product of a spacecraft; sensor/satellite/product go to cwn_L2.cgi as they are. */
-export interface L2Product {
-  id: string;
-  label: string;
-  sensor: string;
-  satellite: string;
-  product: string;
-  /** Extra `region=` parameter (Sentinel-2 uses MGRS). */
-  region?: string;
-}
-
-export interface L2Spacecraft {
-  id: string;
-  label: string;
-  group?: string;
-  products: L2Product[];
-}
-
-/** config/l2search.json */
-export interface L2SearchConfig {
-  cgi: { search: string; footprint: string };
-  pageSize: number;
-  spacecraft: L2Spacecraft[];
 }
 
 // ---------- toolkit.json ----------
@@ -675,52 +495,15 @@ export interface ToolkitLayerRef {
   note?: string;
 }
 
-export interface ToolkitGraph {
-  id: string;
-  label: string;
-  /** Which rows of a series the graph draws. */
-  rows: "annual" | "monthly";
-  /** Chart title; {name} and the other record fields, and {month}, are filled in. */
-  title: string;
-  /** Offer a month selector and keep only that month's rows. */
-  pickMonth?: boolean;
-  /** Offer a linear-regression trend line. */
-  trend?: boolean;
-  /** Join the points with a line (default true). */
-  lines?: boolean;
-}
-
-export interface ToolkitSeries {
-  /** Snapshot file: `series[id] = { annual, monthly }`, with `columns` naming each row's cells. */
-  file: string;
-  origin?: string;
-  valueColumn: string;
-  errorColumn?: string;
-  axisLabel: string;
-  valueLabel: string;
-  unit?: string;
-  yMin?: number;
-  yMax?: number;
-  graphs: ToolkitGraph[];
-}
-
 export interface ToolkitModule {
   id: string;
-  /** services: layers to add; links: directory links; info: text and links; points: a point layer with graphs. */
-  type: "services" | "links" | "info" | "points";
+  /** services: layers to add; links: directory links; info: text and links. */
+  type: "services" | "links" | "info";
   title: string;
   summary?: string;
   paragraphs?: string[];
   links?: ToolkitLink[];
   layers?: ToolkitLayerRef[];
-  // points modules
-  layer?: string;
-  noun?: string;
-  labelTemplate?: string;
-  listTemplate?: string;
-  satellite?: { paragraphs: string[]; layers: ToolkitLayerRef[] };
-  extent?: { url: string; stroke?: string; strokeWidth?: number };
-  series?: ToolkitSeries;
 }
 
 export interface ToolkitConfig {
@@ -762,8 +545,6 @@ export interface Config {
   tour?: TourConfig;
   /** Notices; undefined when app.json names no `noticesFile`. */
   notices?: NoticesConfig;
-  /** L1/L2 search options; undefined when app.json names no `l2searchFile`. */
-  l2search?: L2SearchConfig;
   layers: Map<string, LayerConfig>;
   tree: LayerTreeNode[];
   palettes: PaletteConfig[];
@@ -805,9 +586,9 @@ export interface ViewState {
 export interface AppState {
   view: ViewState;
   date: IsoDate;
-  /** Optional time of day for sub-daily layers (GOES 10-minute steps). */
+  /** Optional time of day for sub-daily layers (e.g. 10-minute steps). */
   time: IsoTime | null;
-  /** End of a date range (time series, L2 search). null = single date. */
+  /** End of a date range (downloads). null = single date. */
   dateEnd: IsoDate | null;
   basemap: string;
   /** Bottom → top draw order. */

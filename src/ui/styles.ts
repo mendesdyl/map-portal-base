@@ -5,8 +5,8 @@ import { css } from "lit";
 export const sharedStyles = css`
   :host {
     box-sizing: border-box;
-    font: var(--cw-font);
-    color: var(--cw-fg);
+    font: var(--mp-font);
+    color: var(--mp-fg);
   }
   *,
   *::before,
@@ -26,7 +26,7 @@ export const sharedStyles = css`
     padding: 0;
   }
   :focus-visible {
-    outline: 2px solid var(--cw-focus);
+    outline: 2px solid var(--mp-focus);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -36,16 +36,16 @@ export const sharedStyles = css`
     inline-size: 36px;
     block-size: 36px;
     border-radius: 8px;
-    color: var(--cw-fg-muted);
+    color: var(--mp-fg-muted);
   }
   .icon-btn:hover {
-    background: var(--cw-hover);
-    color: var(--cw-fg);
+    background: var(--mp-hover);
+    color: var(--mp-fg);
   }
   .icon-btn[aria-pressed="true"],
   .icon-btn[aria-expanded="true"] {
-    background: var(--cw-accent-bg);
-    color: var(--cw-accent);
+    background: var(--mp-accent-bg);
+    color: var(--mp-accent);
   }
   .icon-btn:disabled {
     opacity: 0.4;
@@ -62,15 +62,15 @@ export const sharedStyles = css`
     gap: 6px;
     padding: 6px 12px;
     border-radius: 8px;
-    background: var(--cw-surface-2);
-    border: 1px solid var(--cw-border);
+    background: var(--mp-surface-2);
+    border: 1px solid var(--mp-border);
   }
   .btn:hover {
-    background: var(--cw-hover);
+    background: var(--mp-hover);
   }
   .btn.primary {
-    background: var(--cw-accent);
-    color: var(--cw-on-accent);
+    background: var(--mp-accent);
+    color: var(--mp-on-accent);
     border-color: transparent;
   }
   .visually-hidden {
@@ -82,7 +82,7 @@ export const sharedStyles = css`
     white-space: nowrap;
   }
   .muted {
-    color: var(--cw-fg-muted);
+    color: var(--mp-fg-muted);
   }
   .badge {
     display: inline-block;
@@ -90,32 +90,32 @@ export const sharedStyles = css`
     border-radius: 999px;
     font-size: 11px;
     line-height: 18px;
-    background: var(--cw-surface-3);
-    color: var(--cw-fg-muted);
+    background: var(--mp-surface-3);
+    color: var(--mp-fg-muted);
     text-transform: uppercase;
     letter-spacing: 0.03em;
   }
   .badge.test {
-    background: var(--cw-warn-bg);
-    color: var(--cw-warn);
+    background: var(--mp-warn-bg);
+    color: var(--mp-warn);
   }
   .badge.unavailable {
-    background: var(--cw-error-bg);
-    color: var(--cw-error);
+    background: var(--mp-error-bg);
+    color: var(--mp-error);
   }
   input[type="search"],
   input[type="text"],
   input[type="date"],
   input[type="number"],
   select {
-    background: var(--cw-surface-2);
-    border: 1px solid var(--cw-border);
+    background: var(--mp-surface-2);
+    border: 1px solid var(--mp-border);
     border-radius: 8px;
     padding: 6px 10px;
     min-block-size: 36px;
   }
   input[type="range"] {
-    accent-color: var(--cw-accent);
+    accent-color: var(--mp-accent);
     min-block-size: 24px;
   }
   @media (pointer: coarse), (max-width: 640px) {

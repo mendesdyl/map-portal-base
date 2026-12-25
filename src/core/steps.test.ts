@@ -70,7 +70,7 @@ describe("finestStep", () => {
       tileSize: 256,
       minZoom: 0,
       maxZoom: 9,
-      time: { code: "d", dir: "", file: "", step },
+      time: { step },
     },
   });
   const config = {
@@ -176,8 +176,8 @@ describe("slot grid", () => {
 describe("snapStateTime", () => {
   const cfg = {
     layers: new Map([
-      ["g", { id: "g", source: { type: "xyz-time", time: { code: "t", step: "PT10M" } } }],
-      ["d", { id: "d", source: { type: "thredds-wms", time: { code: "d", step: "P1D" } } }],
+      ["g", { id: "g", source: { type: "xyz-time", time: { step: "PT10M" } } }],
+      ["d", { id: "d", source: { type: "gibs-wmts", time: { step: "P1D" } } }],
     ]),
   } as unknown as Config;
   const s = (id: string, time: string | null, date = "2026-12-14") =>

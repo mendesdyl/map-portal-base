@@ -1,31 +1,520 @@
 {
   "$schema": "../../schemas/palettes.schema.json",
-  "$comment": "THREDDS ncWMS palette ids. 'featured' palettes are the portal's palette buttons; the rest are product defaults. Swatches approximate the server palettes for UI previews only.",
+  "$comment": "Palettes the user can pick. 'featured' ones are offered first. `stops` (low to high) paint the map and the colour bars; `swatch` is the small preview.",
   "palettes": [
-    { "id": "Rainbow", "title": "Rainbow", "featured": true, "swatch": ["#800080", "#0000ff", "#00ffff", "#00ff00", "#ffff00", "#ff8000", "#ff0000"], "stops": ["#00008f", "#0000d3", "#0013ff", "#0053ff", "#0093ff", "#00d3ff", "#13ffeb", "#57ffa7", "#97ff67", "#dbff23", "#ffe300", "#ff9f00", "#ff5f00", "#ff1f00", "#d70000", "#8c0000"] },
-    { "id": "alg", "title": "Alg", "featured": true, "swatch": ["#4b0082", "#0000ff", "#00ffff", "#00ff00", "#ffff00", "#ff0000"], "stops": ["#cc00ff", "#5c00ff", "#0018ff", "#0097ff", "#00fff2", "#00ffbd", "#00ff7b", "#00ff27", "#35ff0d", "#a5ff29", "#dcff23", "#f7ff08", "#ffd800", "#ffa300", "#d95400", "#aa0000"], "hostStops": {"coastwatch.noaa.gov": ["#000000", "#000084", "#0010ff", "#008fff", "#00fff5", "#00ffbd", "#00ff80", "#00ff2c", "#2eff0c", "#9eff27", "#dcff23", "#f5ff0a", "#ffdb00", "#ffa600", "#db5900", "#aa0000"], "thredds.ucar.edu": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"], "opendap.co-ops.nos.noaa.gov": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"]} },
-    { "id": "alg2", "title": "Alg 2", "featured": true, "swatch": ["#000080", "#00ffff", "#00ff00", "#ffff00", "#ff0000", "#800000"], "stops": ["#000066", "#0000c1", "#001cff", "#0070ff", "#00ccff", "#00ffe0", "#00ff85", "#14ff00", "#8fff00", "#ebff52", "#ffff24", "#ffcc00", "#ff7000", "#ff1c00", "#c10000", "#660000"], "hostStops": {"thredds.ucar.edu": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"], "opendap.co-ops.nos.noaa.gov": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"]} },
-    { "id": "greyscale", "title": "Greyscale", "featured": true, "swatch": ["#000000", "#ffffff"], "stops": ["#000000", "#111111", "#232323", "#333333", "#444444", "#555555", "#666666", "#777777", "#888888", "#999999", "#a9a9a9", "#bbbbbb", "#cccccc", "#dcdcdc", "#eeeeee", "#ffffff"] },
-    { "id": "ferret", "title": "Ferret", "featured": true, "swatch": ["#cc00ff", "#0000ff", "#00ffff", "#00ff00", "#ffff00", "#ff0000"], "stops": ["#cc00ff", "#a111ff", "#7623ff", "#4d33ff", "#3356c2", "#1a768a", "#00994d", "#57bc33", "#a8dc1a", "#ffff00", "#ffad00", "#ff5700", "#ff0000", "#de0000", "#bc0000", "#990000"], "hostStops": {"coastwatch.noaa.gov": ["#000099", "#0021ab", "#0044c0", "#0065d2", "#0089e8", "#10b1d9", "#5fc87f", "#b4df20", "#d7d400", "#e1b800", "#ea9d00", "#f48100", "#fe6300", "#ff2700", "#e20000", "#990000"], "thredds.ucar.edu": ["#000099", "#0021ab", "#0044c0", "#0065d2", "#0089e8", "#10b1d9", "#5fc87f", "#b4df20", "#d7d400", "#e1b800", "#ea9d00", "#f48100", "#fe6300", "#ff2700", "#e20000", "#990000"], "opendap.co-ops.nos.noaa.gov": ["#000099", "#0021ab", "#0044c0", "#0065d2", "#0089e8", "#10b1d9", "#5fc87f", "#b4df20", "#d7d400", "#e1b800", "#ea9d00", "#f48100", "#fe6300", "#ff2700", "#e20000", "#990000"]} },
-    { "id": "ncview", "title": "ncview", "featured": true, "swatch": ["#000080", "#0080ff", "#00ff80", "#ffff00", "#ff8000", "#800000"], "stops": ["#0000ff", "#1269ed", "#24f3db", "#34dacb", "#4548ba", "#5600a9", "#676698", "#78ed87", "#89dd76", "#9a4b65", "#aa0055", "#bc6343", "#cdeb32", "#dde522", "#ef4e10", "#ff0001"] },
-    { "id": "sst_36", "title": "SST 36", "featured": true, "swatch": ["#24004b", "#0040ff", "#00d0ff", "#40ff40", "#ffe000", "#ff4000", "#a00000"], "stops": ["#000099", "#0023ac", "#0046c1", "#0067d3", "#008be9", "#10b1d9", "#64c979", "#b9e11b", "#d8d200", "#e1b700", "#ea9d00", "#f48000", "#fe6200", "#ff2300", "#de0000", "#990000"] },
-    { "id": "occam", "title": "Occam", "featured": true, "swatch": ["#200040", "#0050ff", "#00c0c0", "#60e000", "#ffe000", "#ff6000", "#c00000"], "stops": ["#511fcc", "#941ff9", "#827ff2", "#1e6ee0", "#0087d2", "#2dc8f0", "#3cead6", "#38bc74", "#58d969", "#aff536", "#f2e319", "#cf7c24", "#a45c4b", "#ce4046", "#b61f1f", "#781f1f"] },
-    { "id": "occam_pastel-30", "title": "Occam pastel", "featured": true, "swatch": ["#6d4fa8", "#5b8fd6", "#6cc7c0", "#9fd88a", "#f2e27b", "#f2a36b", "#d9645f"], "stops": ["#db58a6", "#f487fb", "#bb7dfd", "#6562d2", "#5d99e0", "#75dff0", "#6bedbd", "#6bd155", "#7dcc49", "#b6e967", "#dff479", "#c8be50", "#c39941", "#f3ad6f", "#ffab92", "#ff3233"], "hostStops": {"coastwatch.noaa.gov": ["#511fcc", "#911ff6", "#8c7ef6", "#236ee4", "#0085d2", "#2dc8f0", "#3decdd", "#38be7a", "#4bd36a", "#aaf539", "#f2e319", "#d77e21", "#a35f4b", "#ca414b", "#ba1f1f", "#781f1f"], "thredds.ucar.edu": ["#511fcc", "#911ff6", "#8c7ef6", "#236ee4", "#0085d2", "#2dc8f0", "#3decdd", "#38be7a", "#4bd36a", "#aaf539", "#f2e319", "#d77e21", "#a35f4b", "#ca414b", "#ba1f1f", "#781f1f"], "opendap.co-ops.nos.noaa.gov": ["#511fcc", "#911ff6", "#8c7ef6", "#236ee4", "#0085d2", "#2dc8f0", "#3decdd", "#38be7a", "#4bd36a", "#aaf539", "#f2e319", "#d77e21", "#a35f4b", "#ca414b", "#ba1f1f", "#781f1f"]} },
-    { "id": "redblue", "title": "Red–blue", "featured": true, "swatch": ["#0000ff", "#ffffff", "#ff0000"], "stops": ["#0000ff", "#2323ff", "#4545ff", "#6666ff", "#8989ff", "#a9a9ff", "#ccccff", "#efefff", "#ffefef", "#ffcccc", "#ffabab", "#ff8989", "#ff6666", "#ff4545", "#ff2323", "#ff0000"], "hostStops": {"thredds.ucar.edu": ["#053061", "#175391", "#2c74b3", "#4291c2", "#76b3d4", "#a6cfe4", "#cee4ef", "#e9f1f4", "#f9efea", "#fddcc9", "#f7b89b", "#ec9273", "#d7634f", "#c03539", "#9d1128", "#67001f"], "opendap.co-ops.nos.noaa.gov": ["#053061", "#175391", "#2c74b3", "#4291c2", "#76b3d4", "#a6cfe4", "#cee4ef", "#e9f1f4", "#f9efea", "#fddcc9", "#f7b89b", "#ec9273", "#d7634f", "#c03539", "#9d1128", "#67001f"]} },
-    { "id": "rainbow", "title": "rainbow (ncWMS)", "swatch": ["#ff00ff", "#0000ff", "#00ffff", "#00ff00", "#ffff00", "#ff0000"], "stops": ["#00008f", "#0000d3", "#0013ff", "#0053ff", "#0093ff", "#00d3ff", "#13ffeb", "#57ffa7", "#97ff67", "#dbff23", "#ffe300", "#ff9f00", "#ff5f00", "#ff1f00", "#d70000", "#8c0000"] },
-    { "id": "turbo", "title": "Turbo", "swatch": ["#30123b", "#4686fb", "#1ae4b6", "#a2fc3c", "#fabb3a", "#e34c0f", "#7a0403"], "stops": ["#30123b", "#4043a6", "#4673eb", "#3e9bfe", "#20c6df", "#1ae4b6", "#4af880", "#8bfe4b", "#bbf434", "#e3da37", "#fab737", "#fc8926", "#ed550f", "#d43205", "#a91501", "#7a0402"], "hostStops": {"thredds.ucar.edu": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"], "opendap.co-ops.nos.noaa.gov": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"]} },
-    { "id": "crw_sst", "title": "CRW SST", "swatch": ["#3b0f70", "#1f5aff", "#2ad1ff", "#6bff6b", "#ffe94d", "#ff7a1f", "#b30000"], "stops": ["#320014", "#56004c", "#7e0074", "#3714a0", "#5d48b8", "#000adc", "#004eff", "#00a9ff", "#00edff", "#00cc00", "#e6f600", "#e6a500", "#dc4600", "#870000", "#924a25", "#542e15"], "hostStops": {"thredds.ucar.edu": ["#000099", "#0021ab", "#0044c0", "#0065d2", "#0089e8", "#10b1d9", "#5fc87f", "#b4df20", "#d7d400", "#e1b800", "#ea9d00", "#f48100", "#fe6300", "#ff2700", "#e20000", "#990000"], "opendap.co-ops.nos.noaa.gov": ["#000099", "#0021ab", "#0044c0", "#0065d2", "#0089e8", "#10b1d9", "#5fc87f", "#b4df20", "#d7d400", "#e1b800", "#ea9d00", "#f48100", "#fe6300", "#ff2700", "#e20000", "#990000"]} },
-    { "id": "crw_sstanomaly", "title": "CRW SST anomaly", "swatch": ["#08306b", "#4292c6", "#ffffff", "#fb6a4a", "#67000d"], "stops": ["#28000a", "#78006e", "#3b19a3", "#6957c1", "#0016c4", "#004aff", "#0079ff", "#00daff", "#eaed49", "#fed500", "#f0ac00", "#fc7600", "#ee5300", "#ed1b00", "#9e1f00", "#7d0400"], "hostStops": {"coastwatch.noaa.gov": ["#28000a", "#75006b", "#3714a0", "#6653c0", "#0014c0", "#004aff", "#0076ff", "#00d7ff", "#e3e493", "#fdd700", "#f0ac00", "#fd7800", "#ef5500", "#ef1e00", "#a02000", "#7d0400"], "thredds.ucar.edu": ["#053061", "#175391", "#2c74b3", "#4291c2", "#76b3d4", "#a6cfe4", "#cee4ef", "#e9f1f4", "#f9efea", "#fddcc9", "#f7b89b", "#ec9273", "#d7634f", "#c03539", "#9d1128", "#67001f"], "opendap.co-ops.nos.noaa.gov": ["#053061", "#175391", "#2c74b3", "#4291c2", "#76b3d4", "#a6cfe4", "#cee4ef", "#e9f1f4", "#f9efea", "#fddcc9", "#f7b89b", "#ec9273", "#d7634f", "#c03539", "#9d1128", "#67001f"]} },
-    { "id": "crw_hotspot", "title": "CRW HotSpot", "swatch": ["#ffffff", "#fff200", "#ff8c00", "#e60000", "#8b0000"], "stops": ["#c8fafa", "#c8fafa", "#c8fafa", "#c8fafa", "#c8fafa", "#c8fafa", "#c8fafa", "#c8fafa", "#7355ff", "#a385ff", "#f5df00", "#fe8400", "#f05300", "#ed2000", "#a31f00", "#730400"], "hostStops": {"thredds.ucar.edu": ["#ffffcc", "#fff6b5", "#ffec9d", "#fee288", "#fed572", "#fec05b", "#feac49", "#fd9841", "#fd7f38", "#fc5c2e", "#f43e26", "#e8241f", "#d61120", "#c20325", "#a30026", "#800026"], "opendap.co-ops.nos.noaa.gov": ["#ffffcc", "#fff6b5", "#ffec9d", "#fee288", "#fed572", "#fec05b", "#feac49", "#fd9841", "#fd7f38", "#fc5c2e", "#f43e26", "#e8241f", "#d61120", "#c20325", "#a30026", "#800026"]} },
-    { "id": "crw_dhw", "title": "CRW Degree Heating Week", "swatch": ["#ffffff", "#ffe066", "#ff9933", "#e60000", "#800080"], "stops": ["#c8fafa", "#533f85", "#7d69af", "#b09faf", "#ffe900", "#ffb900", "#ff5800", "#da0000", "#980000", "#b44929", "#b85d2b", "#6e371a", "#d608cb", "#c100c1", "#890089", "#320032"], "hostStops": {"thredds.ucar.edu": ["#ffffcc", "#fff6b5", "#ffec9d", "#fee288", "#fed572", "#fec05b", "#feac49", "#fd9841", "#fd7f38", "#fc5c2e", "#f43e26", "#e8241f", "#d61120", "#c20325", "#a30026", "#800026"], "opendap.co-ops.nos.noaa.gov": ["#ffffcc", "#fff6b5", "#ffec9d", "#fee288", "#fed572", "#fec05b", "#feac49", "#fd9841", "#fd7f38", "#fc5c2e", "#f43e26", "#e8241f", "#d61120", "#c20325", "#a30026", "#800026"]} },
-    { "id": "crw_alert", "title": "CRW alert", "swatch": ["#c8fafa", "#fff000", "#fa9600", "#f00000", "#960000"], "stops": ["#c8fafa", "#d7f7b7", "#e6f573", "#f4f234", "#ffeb01", "#fdd903", "#fcc606", "#fbb309", "#f99409", "#f66706", "#f33b03", "#f10d01", "#df0000", "#c70000", "#af0000", "#960000"], "hostStops": {"thredds.ucar.edu": ["#ffffcc", "#fff6b5", "#ffec9d", "#fee288", "#fed572", "#fec05b", "#feac49", "#fd9841", "#fd7f38", "#fc5c2e", "#f43e26", "#e8241f", "#d61120", "#c20325", "#a30026", "#800026"], "opendap.co-ops.nos.noaa.gov": ["#ffffcc", "#fff6b5", "#ffec9d", "#fee288", "#fed572", "#fec05b", "#feac49", "#fd9841", "#fd7f38", "#fc5c2e", "#f43e26", "#e8241f", "#d61120", "#c20325", "#a30026", "#800026"]} },
-    { "id": "cmocean_balance", "title": "cmocean balance", "swatch": ["#181c43", "#0c5ebe", "#f1ecec", "#c0352b", "#3c0912"], "stops": ["#181c43", "#27337a", "#1f4eb8", "#1670bc", "#4690ba", "#75aabe", "#adc4cc", "#dee0e1", "#e8d7d2", "#dbafa1", "#cf8970", "#c36143", "#b13325", "#921228", "#630e23", "#3c0912"], "hostStops": {"thredds.ucar.edu": ["#053061", "#175391", "#2c74b3", "#4291c2", "#76b3d4", "#a6cfe4", "#cee4ef", "#e9f1f4", "#f9efea", "#fddcc9", "#f7b89b", "#ec9273", "#d7634f", "#c03539", "#9d1128", "#67001f"], "opendap.co-ops.nos.noaa.gov": ["#053061", "#175391", "#2c74b3", "#4291c2", "#76b3d4", "#a6cfe4", "#cee4ef", "#e9f1f4", "#f9efea", "#fddcc9", "#f7b89b", "#ec9273", "#d7634f", "#c03539", "#9d1128", "#67001f"]} },
-    { "id": "cmocean_haline", "title": "cmocean haline", "swatch": ["#2a186c", "#0e5c9b", "#3d9e8d", "#96c56e", "#fdee99"], "stops": ["#2a186c", "#2e1e95", "#1c39a0", "#0d4e96", "#13608e", "#206e8b", "#2d7d89", "#388c88", "#419b86", "#4bab81", "#5bba77", "#73c86a", "#99d45d", "#bfdc63", "#e3e67e", "#fdef9a"], "hostStops": {"thredds.ucar.edu": ["#440154", "#48186a", "#472e7c", "#414387", "#39558c", "#31678e", "#2a778e", "#23888e", "#1f968b", "#22a784", "#35b779", "#51c469", "#77d153", "#a3da37", "#d0e11d", "#fde725"], "opendap.co-ops.nos.noaa.gov": ["#440154", "#48186a", "#472e7c", "#414387", "#39558c", "#31678e", "#2a778e", "#23888e", "#1f968b", "#22a784", "#35b779", "#51c469", "#77d153", "#a3da37", "#d0e11d", "#fde725"]} },
-    { "id": "cmocean_speed", "title": "cmocean speed", "swatch": ["#fffdcd", "#c3cd77", "#5c9b3b", "#13662c", "#172313"], "stops": ["#fffdcd", "#f3e9a9", "#e7d582", "#d8c55f", "#c3b73b", "#aaac20", "#8ca10a", "#6e9707", "#4f8c13", "#317f20", "#177228", "#0b632c", "#11522c", "#174227", "#19311e", "#172313"], "hostStops": {"thredds.ucar.edu": ["#ffffe5", "#fbfdce", "#f5fbb8", "#e6f5ad", "#d5eea1", "#bde495", "#a4d98b", "#87cd7f", "#6cc073", "#4db163", "#389f55", "#298b48", "#177a3f", "#056c39", "#005931", "#004529"], "opendap.co-ops.nos.noaa.gov": ["#ffffe5", "#fbfdce", "#f5fbb8", "#e6f5ad", "#d5eea1", "#bde495", "#a4d98b", "#87cd7f", "#6cc073", "#4db163", "#389f55", "#298b48", "#177a3f", "#056c39", "#005931", "#004529"]} },
-    { "id": "cmocean_thermal", "title": "cmocean thermal", "swatch": ["#032333", "#3a2e95", "#a1418a", "#f3714f", "#e8fa5b"], "stops": ["#042333", "#092e56", "#1e3484", "#40349f", "#5e3f9a", "#744992", "#8c538c", "#a55c86", "#be637b", "#d76c6b", "#ec7956", "#f88e44", "#fca93c", "#fac340", "#f2e14d", "#e8fa5b"], "hostStops": {"thredds.ucar.edu": ["#000004", "#0b0724", "#230c4c", "#400a66", "#5c126e", "#771c6e", "#922568", "#ae305c", "#c53c4e", "#db4f3b", "#ed6925", "#f78311", "#fca309", "#fac42b", "#f3e55e", "#fcffa4"], "opendap.co-ops.nos.noaa.gov": ["#000004", "#0b0724", "#230c4c", "#400a66", "#5c126e", "#771c6e", "#922568", "#ae305c", "#c53c4e", "#db4f3b", "#ed6925", "#f78311", "#fca309", "#fac42b", "#f3e55e", "#fcffa4"]} },
-    { "id": "cmocean_deep", "title": "cmocean deep", "swatch": ["#fdfecc", "#8cd2a4", "#3a98a6", "#3f5a92", "#281a2c"], "stops": ["#fdfecc", "#dbf1b9", "#b5e4aa", "#92d8a4", "#70c9a3", "#5dbaa4", "#51a7a3", "#4b96a0", "#45859c", "#407498", "#3e6394", "#3f508e", "#413f78", "#3c325d", "#322541", "#281a2c"], "hostStops": {"thredds.ucar.edu": ["#ffffd9", "#f6fbc4", "#ebf7b1", "#d8f0b3", "#c0e6b5", "#99d7b9", "#75c9bc", "#53bdc1", "#39aec3", "#2599c1", "#1f81b9", "#2168ad", "#234fa1", "#253997", "#192a7b", "#081d58"], "opendap.co-ops.nos.noaa.gov": ["#ffffd9", "#f6fbc4", "#ebf7b1", "#d8f0b3", "#c0e6b5", "#99d7b9", "#75c9bc", "#53bdc1", "#39aec3", "#2599c1", "#1f81b9", "#2168ad", "#234fa1", "#253997", "#192a7b", "#081d58"]} },
-    { "id": "gmt", "title": "GMT", "swatch": ["#000080", "#0000ff", "#00ffff", "#00ff00", "#ffff00", "#ff0000", "#800000"], "stops": ["#0002c9", "#1c45f9", "#3b89ff", "#60b5ff", "#80d3ff", "#91e4ff", "#aaf3ff", "#c9fdf9", "#ffff62", "#ffe700", "#ffbf00", "#ff8300", "#ff3601", "#f40101", "#c40000", "#880101"], "hostStops": {"coastwatch.noaa.gov": ["#313695", "#3e5ea9", "#5487bd", "#72abd0", "#97c9e0", "#bce1ee", "#def2f7", "#f4fbd4", "#fff6b2", "#fee192", "#fdc072", "#fa9c59", "#f47044", "#e34832", "#c92327", "#a50026"], "thredds.ucar.edu": ["#313695", "#3e5ea9", "#5487bd", "#72abd0", "#97c9e0", "#bce1ee", "#def2f7", "#f4fbd4", "#fff6b2", "#fee192", "#fdc072", "#fa9c59", "#f47044", "#e34832", "#c92327", "#a50026"], "opendap.co-ops.nos.noaa.gov": ["#313695", "#3e5ea9", "#5487bd", "#72abd0", "#97c9e0", "#bce1ee", "#def2f7", "#f4fbd4", "#fff6b2", "#fee192", "#fdc072", "#fa9c59", "#f47044", "#e34832", "#c92327", "#a50026"]} },
-    { "id": "turtlewatch2", "title": "TurtleWatch", "swatch": ["#0000ff", "#ffffff", "#ff0000"], "stops": ["#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000"], "hostStops": {"coastwatch.noaa.gov": ["#db0000", "#f30000", "#c10000", "#690000", "#5c0000", "#750000", "#6e0000", "#6c0000", "#790000", "#b30000", "#df0000", "#c90000", "#bf0000", "#f00000", "#ff0000", "#ff0000"], "thredds.ucar.edu": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"], "opendap.co-ops.nos.noaa.gov": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"]} },
-    { "id": "seascapes", "title": "Seascapes (classes)", "swatch": ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2"], "stops": ["#000099", "#001faa", "#003fbd", "#005ccd", "#007ce0", "#0099f1", "#2ab9bc", "#78cf63", "#bee215", "#d8d100", "#e0ba00", "#e9a200", "#f28800", "#fa7100", "#4f392b", "#c8c8c8"], "hostStops": {"thredds.ucar.edu": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"], "opendap.co-ops.nos.noaa.gov": ["#00008f", "#0000cf", "#000fff", "#004fff", "#008fff", "#00d3ff", "#0fffef", "#53ffab", "#93ff6b", "#d7ff27", "#ffe300", "#ffa300", "#ff6300", "#ff2300", "#dc0000", "#8c0000"]} }
+    {
+      "id": "Rainbow",
+      "title": "Rainbow",
+      "featured": true,
+      "swatch": [
+        "#800080",
+        "#0000ff",
+        "#00ffff",
+        "#00ff00",
+        "#ffff00",
+        "#ff8000",
+        "#ff0000"
+      ],
+      "stops": [
+        "#00008f",
+        "#0000d3",
+        "#0013ff",
+        "#0053ff",
+        "#0093ff",
+        "#00d3ff",
+        "#13ffeb",
+        "#57ffa7",
+        "#97ff67",
+        "#dbff23",
+        "#ffe300",
+        "#ff9f00",
+        "#ff5f00",
+        "#ff1f00",
+        "#d70000",
+        "#8c0000"
+      ]
+    },
+    {
+      "id": "alg",
+      "title": "Alg",
+      "featured": true,
+      "swatch": [
+        "#4b0082",
+        "#0000ff",
+        "#00ffff",
+        "#00ff00",
+        "#ffff00",
+        "#ff0000"
+      ],
+      "stops": [
+        "#cc00ff",
+        "#5c00ff",
+        "#0018ff",
+        "#0097ff",
+        "#00fff2",
+        "#00ffbd",
+        "#00ff7b",
+        "#00ff27",
+        "#35ff0d",
+        "#a5ff29",
+        "#dcff23",
+        "#f7ff08",
+        "#ffd800",
+        "#ffa300",
+        "#d95400",
+        "#aa0000"
+      ]
+    },
+    {
+      "id": "alg2",
+      "title": "Alg 2",
+      "featured": true,
+      "swatch": [
+        "#000080",
+        "#00ffff",
+        "#00ff00",
+        "#ffff00",
+        "#ff0000",
+        "#800000"
+      ],
+      "stops": [
+        "#000066",
+        "#0000c1",
+        "#001cff",
+        "#0070ff",
+        "#00ccff",
+        "#00ffe0",
+        "#00ff85",
+        "#14ff00",
+        "#8fff00",
+        "#ebff52",
+        "#ffff24",
+        "#ffcc00",
+        "#ff7000",
+        "#ff1c00",
+        "#c10000",
+        "#660000"
+      ]
+    },
+    {
+      "id": "greyscale",
+      "title": "Greyscale",
+      "featured": true,
+      "swatch": [
+        "#000000",
+        "#ffffff"
+      ],
+      "stops": [
+        "#000000",
+        "#111111",
+        "#232323",
+        "#333333",
+        "#444444",
+        "#555555",
+        "#666666",
+        "#777777",
+        "#888888",
+        "#999999",
+        "#a9a9a9",
+        "#bbbbbb",
+        "#cccccc",
+        "#dcdcdc",
+        "#eeeeee",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": "ferret",
+      "title": "Ferret",
+      "featured": true,
+      "swatch": [
+        "#cc00ff",
+        "#0000ff",
+        "#00ffff",
+        "#00ff00",
+        "#ffff00",
+        "#ff0000"
+      ],
+      "stops": [
+        "#cc00ff",
+        "#a111ff",
+        "#7623ff",
+        "#4d33ff",
+        "#3356c2",
+        "#1a768a",
+        "#00994d",
+        "#57bc33",
+        "#a8dc1a",
+        "#ffff00",
+        "#ffad00",
+        "#ff5700",
+        "#ff0000",
+        "#de0000",
+        "#bc0000",
+        "#990000"
+      ]
+    },
+    {
+      "id": "ncview",
+      "title": "ncview",
+      "featured": true,
+      "swatch": [
+        "#000080",
+        "#0080ff",
+        "#00ff80",
+        "#ffff00",
+        "#ff8000",
+        "#800000"
+      ],
+      "stops": [
+        "#0000ff",
+        "#1269ed",
+        "#24f3db",
+        "#34dacb",
+        "#4548ba",
+        "#5600a9",
+        "#676698",
+        "#78ed87",
+        "#89dd76",
+        "#9a4b65",
+        "#aa0055",
+        "#bc6343",
+        "#cdeb32",
+        "#dde522",
+        "#ef4e10",
+        "#ff0001"
+      ]
+    },
+    {
+      "id": "sst_36",
+      "title": "SST 36",
+      "featured": true,
+      "swatch": [
+        "#24004b",
+        "#0040ff",
+        "#00d0ff",
+        "#40ff40",
+        "#ffe000",
+        "#ff4000",
+        "#a00000"
+      ],
+      "stops": [
+        "#000099",
+        "#0023ac",
+        "#0046c1",
+        "#0067d3",
+        "#008be9",
+        "#10b1d9",
+        "#64c979",
+        "#b9e11b",
+        "#d8d200",
+        "#e1b700",
+        "#ea9d00",
+        "#f48000",
+        "#fe6200",
+        "#ff2300",
+        "#de0000",
+        "#990000"
+      ]
+    },
+    {
+      "id": "occam",
+      "title": "Occam",
+      "featured": true,
+      "swatch": [
+        "#200040",
+        "#0050ff",
+        "#00c0c0",
+        "#60e000",
+        "#ffe000",
+        "#ff6000",
+        "#c00000"
+      ],
+      "stops": [
+        "#511fcc",
+        "#941ff9",
+        "#827ff2",
+        "#1e6ee0",
+        "#0087d2",
+        "#2dc8f0",
+        "#3cead6",
+        "#38bc74",
+        "#58d969",
+        "#aff536",
+        "#f2e319",
+        "#cf7c24",
+        "#a45c4b",
+        "#ce4046",
+        "#b61f1f",
+        "#781f1f"
+      ]
+    },
+    {
+      "id": "occam_pastel-30",
+      "title": "Occam pastel",
+      "featured": true,
+      "swatch": [
+        "#6d4fa8",
+        "#5b8fd6",
+        "#6cc7c0",
+        "#9fd88a",
+        "#f2e27b",
+        "#f2a36b",
+        "#d9645f"
+      ],
+      "stops": [
+        "#db58a6",
+        "#f487fb",
+        "#bb7dfd",
+        "#6562d2",
+        "#5d99e0",
+        "#75dff0",
+        "#6bedbd",
+        "#6bd155",
+        "#7dcc49",
+        "#b6e967",
+        "#dff479",
+        "#c8be50",
+        "#c39941",
+        "#f3ad6f",
+        "#ffab92",
+        "#ff3233"
+      ]
+    },
+    {
+      "id": "redblue",
+      "title": "Red–blue",
+      "featured": true,
+      "swatch": [
+        "#0000ff",
+        "#ffffff",
+        "#ff0000"
+      ],
+      "stops": [
+        "#0000ff",
+        "#2323ff",
+        "#4545ff",
+        "#6666ff",
+        "#8989ff",
+        "#a9a9ff",
+        "#ccccff",
+        "#efefff",
+        "#ffefef",
+        "#ffcccc",
+        "#ffabab",
+        "#ff8989",
+        "#ff6666",
+        "#ff4545",
+        "#ff2323",
+        "#ff0000"
+      ]
+    },
+    {
+      "id": "turbo",
+      "title": "Turbo",
+      "swatch": [
+        "#30123b",
+        "#4686fb",
+        "#1ae4b6",
+        "#a2fc3c",
+        "#fabb3a",
+        "#e34c0f",
+        "#7a0403"
+      ],
+      "stops": [
+        "#30123b",
+        "#4043a6",
+        "#4673eb",
+        "#3e9bfe",
+        "#20c6df",
+        "#1ae4b6",
+        "#4af880",
+        "#8bfe4b",
+        "#bbf434",
+        "#e3da37",
+        "#fab737",
+        "#fc8926",
+        "#ed550f",
+        "#d43205",
+        "#a91501",
+        "#7a0402"
+      ]
+    },
+    {
+      "id": "cmocean_balance",
+      "title": "cmocean balance",
+      "swatch": [
+        "#181c43",
+        "#0c5ebe",
+        "#f1ecec",
+        "#c0352b",
+        "#3c0912"
+      ],
+      "stops": [
+        "#181c43",
+        "#27337a",
+        "#1f4eb8",
+        "#1670bc",
+        "#4690ba",
+        "#75aabe",
+        "#adc4cc",
+        "#dee0e1",
+        "#e8d7d2",
+        "#dbafa1",
+        "#cf8970",
+        "#c36143",
+        "#b13325",
+        "#921228",
+        "#630e23",
+        "#3c0912"
+      ]
+    },
+    {
+      "id": "cmocean_haline",
+      "title": "cmocean haline",
+      "swatch": [
+        "#2a186c",
+        "#0e5c9b",
+        "#3d9e8d",
+        "#96c56e",
+        "#fdee99"
+      ],
+      "stops": [
+        "#2a186c",
+        "#2e1e95",
+        "#1c39a0",
+        "#0d4e96",
+        "#13608e",
+        "#206e8b",
+        "#2d7d89",
+        "#388c88",
+        "#419b86",
+        "#4bab81",
+        "#5bba77",
+        "#73c86a",
+        "#99d45d",
+        "#bfdc63",
+        "#e3e67e",
+        "#fdef9a"
+      ]
+    },
+    {
+      "id": "cmocean_speed",
+      "title": "cmocean speed",
+      "swatch": [
+        "#fffdcd",
+        "#c3cd77",
+        "#5c9b3b",
+        "#13662c",
+        "#172313"
+      ],
+      "stops": [
+        "#fffdcd",
+        "#f3e9a9",
+        "#e7d582",
+        "#d8c55f",
+        "#c3b73b",
+        "#aaac20",
+        "#8ca10a",
+        "#6e9707",
+        "#4f8c13",
+        "#317f20",
+        "#177228",
+        "#0b632c",
+        "#11522c",
+        "#174227",
+        "#19311e",
+        "#172313"
+      ]
+    },
+    {
+      "id": "cmocean_thermal",
+      "title": "cmocean thermal",
+      "swatch": [
+        "#032333",
+        "#3a2e95",
+        "#a1418a",
+        "#f3714f",
+        "#e8fa5b"
+      ],
+      "stops": [
+        "#042333",
+        "#092e56",
+        "#1e3484",
+        "#40349f",
+        "#5e3f9a",
+        "#744992",
+        "#8c538c",
+        "#a55c86",
+        "#be637b",
+        "#d76c6b",
+        "#ec7956",
+        "#f88e44",
+        "#fca93c",
+        "#fac340",
+        "#f2e14d",
+        "#e8fa5b"
+      ]
+    },
+    {
+      "id": "cmocean_deep",
+      "title": "cmocean deep",
+      "swatch": [
+        "#fdfecc",
+        "#8cd2a4",
+        "#3a98a6",
+        "#3f5a92",
+        "#281a2c"
+      ],
+      "stops": [
+        "#fdfecc",
+        "#dbf1b9",
+        "#b5e4aa",
+        "#92d8a4",
+        "#70c9a3",
+        "#5dbaa4",
+        "#51a7a3",
+        "#4b96a0",
+        "#45859c",
+        "#407498",
+        "#3e6394",
+        "#3f508e",
+        "#413f78",
+        "#3c325d",
+        "#322541",
+        "#281a2c"
+      ]
+    },
+    {
+      "id": "gmt",
+      "title": "GMT",
+      "swatch": [
+        "#000080",
+        "#0000ff",
+        "#00ffff",
+        "#00ff00",
+        "#ffff00",
+        "#ff0000",
+        "#800000"
+      ],
+      "stops": [
+        "#0002c9",
+        "#1c45f9",
+        "#3b89ff",
+        "#60b5ff",
+        "#80d3ff",
+        "#91e4ff",
+        "#aaf3ff",
+        "#c9fdf9",
+        "#ffff62",
+        "#ffe700",
+        "#ffbf00",
+        "#ff8300",
+        "#ff3601",
+        "#f40101",
+        "#c40000",
+        "#880101"
+      ]
+    }
   ]
 }

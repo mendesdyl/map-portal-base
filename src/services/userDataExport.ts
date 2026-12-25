@@ -64,7 +64,8 @@ export function featureName(f: UserFeature, fallback: string): string {
   return fallback;
 }
 
-export function toKml(layers: ExportLayer[]): string {
+/** `site` names the document: "Map Portal My data". */
+export function toKml(layers: ExportLayer[], site: string): string {
   const folders = layers.map((l) => {
     const marks = l.data.features.map((f, i) => {
       if (!f.geometry) return "";
@@ -83,11 +84,15 @@ export function toKml(layers: ExportLayer[]): string {
     });
     return `<Folder><name>${esc(l.title)}</name>${marks.join("")}</Folder>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>CoastWatch My data</name>${folders.join("")}</Document></kml>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(`${site} My data`)}</name>${folders.join("")}</Document></kml>\n`;
 }
 
-/** e.g. coastwatch-my-data-20261214.geojson */
-export function exportFileName(ext: "geojson" | "kml", now: Date): string {
+/** "Map Portal" gives map-portal-my-data-20261214.geojson. */
+export function exportFileName(site: string, ext: "geojson" | "kml", now: Date): string {
   const d = now.toISOString().slice(0, 10).replace(/-/g, "");
-  return `coastwatch-my-data-${d}.${ext}`;
+  const slug = site
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${slug ? `${slug}-` : ""}my-data-${d}.${ext}`;
 }

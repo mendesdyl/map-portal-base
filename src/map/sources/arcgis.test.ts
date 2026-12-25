@@ -18,20 +18,22 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("arcgis-mapserver factory", () => {
   it("draws a dynamic MapServer as export images with crossOrigin only for CORS hosts", () => {
-    const cfg = find("ref-graticules");
+    const cfg = find("time-zones");
     const h = getLayerFactory("arcgis-mapserver")!(cfg, mk(cfg.id), st, ctx());
     const source = (
       h.layer as unknown as { getSource(): import("ol/source/ImageArcGISRest").default }
     ).getSource();
-    expect(source.getUrl()).toBe("https://gis.ngdc.noaa.gov/arcgis/rest/services/graticule/MapServer");
-    expect((source as unknown as { crossOrigin_?: string }).crossOrigin_).toBe("anonymous"); // gis.ngdc.noaa.gov is marked CORS in app.json
+    expect(source.getUrl()).toBe(
+      "https://sampleserver6.arcgisonline.com/arcgis/rest/services/WorldTimeZones/MapServer",
+    );
+    expect((source as unknown as { crossOrigin_?: string }).crossOrigin_).toBe("anonymous"); // marked CORS in app.json
     expect(source.getParams()).toMatchObject({ FORMAT: "png32", TRANSPARENT: "true" });
   });
 
   it("does not set crossOrigin on a host that is not CORS-enabled", () => {
     const cfg = {
-      ...find("ref-graticules"),
-      source: { type: "arcgis-mapserver", url: "https://example.noaa.gov/arcgis/rest/services/x/MapServer" },
+      ...find("time-zones"),
+      source: { type: "arcgis-mapserver", url: "https://closed.example/arcgis/rest/services/x/MapServer" },
     } as LayerConfig;
     const h = getLayerFactory("arcgis-mapserver")!(cfg, mk("x"), st, ctx());
     const source = (
@@ -42,17 +44,17 @@ describe("arcgis-mapserver factory", () => {
 
   it("uses the tile cache URL when tiled", () => {
     const cfg = {
-      ...find("ref-graticules"),
+      ...find("time-zones"),
       source: {
         type: "arcgis-mapserver",
-        url: "https://gis.ngdc.noaa.gov/arcgis/rest/services/a/MapServer/",
+        url: "https://sampleserver6.arcgisonline.com/arcgis/rest/services/a/MapServer/",
         tiled: true,
       },
     } as LayerConfig;
     const h = getLayerFactory("arcgis-mapserver")!(cfg, mk("x"), st, ctx());
     const source = (h.layer as unknown as { getSource(): import("ol/source/XYZ").default }).getSource();
     expect(source.getUrls()).toEqual([
-      "https://gis.ngdc.noaa.gov/arcgis/rest/services/a/MapServer/tile/{z}/{y}/{x}",
+      "https://sampleserver6.arcgisonline.com/arcgis/rest/services/a/MapServer/tile/{z}/{y}/{x}",
     ]);
   });
 });
@@ -91,13 +93,13 @@ describe("arcgis-featureserver factory", () => {
       urls.push(u);
       return Promise.resolve(new Response(JSON.stringify(esri)));
     });
-    const cfg = find("ref-currents");
+    const cfg = find("earthquakes");
     const c = ctx();
     const h = getLayerFactory("arcgis-featureserver")!(cfg, mk(cfg.id), st, c);
     const source = (h.layer as unknown as { getSource(): import("ol/source/Vector").default }).getSource();
     source.loadFeatures([0, 0, 1e6, 1e6], 1000, (await import("ol/proj")).get("EPSG:3857")!);
     await new Promise((r) => setTimeout(r, 20));
-    expect(urls[0]).toContain("WorldGeo_Physical_Climate_features/FeatureServer/11/query");
+    expect(urls[0]).toContain("USGS_Seismic_Data_v1/FeatureServer/0/query");
     expect(source.getFeatures()).toHaveLength(1);
     expect(source.getFeatures()[0]!.getId()).toBe(7);
 

@@ -29,18 +29,18 @@ describe("resolveTarget", () => {
   const btn = node("button");
   const hiddenBtn = node("button", [], null, true);
   const inner = node("shadow", [btn]);
-  const app = node("cw-app", [], inner);
+  const app = node("mp-app", [], inner);
   const doc = node("document", [app]);
 
   it("walks selectors through shadow roots", () => {
-    expect(resolveTarget(doc, ["cw-app", "button"])).toBe(btn);
+    expect(resolveTarget(doc, ["mp-app", "button"])).toBe(btn);
   });
   it("searches the element itself when it has no shadow root", () => {
     const light = node("div", [btn]);
     expect(resolveTarget(node("d", [light]), ["div", "button"])).toBe(btn);
   });
   it("returns null for a missing segment, an empty path or a bad selector", () => {
-    expect(resolveTarget(doc, ["cw-app", "nope"])).toBeNull();
+    expect(resolveTarget(doc, ["mp-app", "nope"])).toBeNull();
     expect(resolveTarget(doc, ["nope", "button"])).toBeNull();
     expect(resolveTarget(doc, [])).toBeNull();
     const bad: TreeNode = {

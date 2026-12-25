@@ -4,7 +4,7 @@ import type { AppState } from "../core/types";
 import type { AppContext } from "./context";
 import { sharedStyles } from "./styles";
 
-export abstract class CwElement extends LitElement {
+export abstract class MpElement extends LitElement {
   static override properties = { ctx: { attribute: false } };
   static override styles = [sharedStyles];
   declare ctx: AppContext;

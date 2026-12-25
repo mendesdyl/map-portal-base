@@ -2,11 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { onTheMap, openApp, openOnTheMap, state } from "./helpers";
 
-const ID = "ghrsst-blended-ospo";
-const TITLE = "Blended 5km Night (2016-present)";
-const TWO = `?l=${ID}&l=sla:d=2026-12-01&d=2026-12-10`;
+const ID = "sst-mur";
+const TITLE = "Sea surface temperature, daily 1 km";
+const TWO = `?l=${ID}&l=level:d=2026-12-01&d=2026-12-10`;
 
-const rail = (page: Page) => page.locator('cw-app [data-panel="active"]');
+const rail = (page: Page) => page.locator('mp-app [data-panel="active"]');
 
 async function serious(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -50,12 +50,12 @@ test.describe("On the map section", () => {
     await openOnTheMap(page);
     expect(page.url()).not.toMatch(/active|onthemap/i);
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     await page.keyboard.press("l");
     await expect(onTheMap(page).locator("button.toggle")).toHaveAttribute("aria-expanded", "true");
     await onTheMap(page).locator("button.toggle").click();
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     await page.keyboard.press("l");
     await expect(onTheMap(page).locator("button.toggle")).toHaveAttribute("aria-expanded", "false");
   });
@@ -70,8 +70,8 @@ test.describe("On the map section", () => {
     const toggle = onTheMap(page).locator("button.toggle");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(toggle).toBeFocused();
-    await expect(page.locator("cw-layers-panel")).toBeVisible();
-    await expect(page.locator("cw-app #drawer-title")).toHaveText("Layers");
+    await expect(page.locator("mp-layers-panel")).toBeVisible();
+    await expect(page.locator("mp-app #drawer-title")).toHaveText("Layers");
     // Esc closes and focus returns to the rail button.
     await page.keyboard.press("Escape");
     await expect(rail(page)).toBeFocused();
@@ -81,7 +81,7 @@ test.describe("On the map section", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     // The button toggles it closed again.
     await rail(page).click();
-    await expect(page.locator("cw-layers-panel")).toHaveCount(0);
+    await expect(page.locator("mp-layers-panel")).toHaveCount(0);
   });
 
   test("lists the top of the map first; Alt+Arrow and drag change the draw order and the URL", async ({
@@ -154,13 +154,13 @@ test.describe("On the map section", () => {
     await sec.getByRole("button", { name: `Add to study layers: ${TITLE}` }).click();
     await expect(sec.getByRole("listitem")).toHaveCount(2);
     await expect(sec.locator(".badge")).toHaveText("2026-12-10");
-    await expect(sec.locator("cw-palette-bar:not([hidden])")).toHaveCount(2);
-    const bar = sec.locator("li", { has: page.locator(".badge") }).locator("cw-palette-bar");
+    await expect(sec.locator("mp-palette-bar:not([hidden])")).toHaveCount(2);
+    const bar = sec.locator("li", { has: page.locator(".badge") }).locator("mp-palette-bar");
     await expect(bar.getByRole("img")).toHaveAttribute("aria-label", /^Palette:/);
     await expect(bar.getByRole("button", { name: `Edit palette: ${TITLE}` })).toBeVisible();
     // Edit palette and the registered tools sit in each card's tool row.
     await expect(sec.getByRole("button", { name: `Edit palette: ${TITLE}` })).toHaveCount(4);
-    await expect(sec.getByRole("button", { name: `Time series at a point: ${TITLE}` })).toHaveCount(2);
+    await expect(sec.getByRole("button", { name: `Download data: ${TITLE}` })).toHaveCount(2);
     await sec
       .getByRole("button", { name: `Layer description: ${TITLE}` })
       .first()
@@ -179,13 +179,13 @@ test.describe("On the map section", () => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("l");
     const gap = await page.evaluate(() => {
-      const body = document.querySelector("cw-app")!.shadowRoot!.querySelector(".drawer-body")!;
+      const body = document.querySelector("mp-app")!.shadowRoot!.querySelector(".drawer-body")!;
       const sec = body
-        .querySelector("cw-layers-panel")!
-        .shadowRoot!.querySelector("cw-active-section")!
+        .querySelector("mp-layers-panel")!
+        .shadowRoot!.querySelector("mp-active-section")!
         .getBoundingClientRect();
       body.scrollTop = 0;
-      const after = body.querySelector("cw-layers-panel")!.shadowRoot!.querySelector("cw-active-section")!;
+      const after = body.querySelector("mp-layers-panel")!.shadowRoot!.querySelector("mp-active-section")!;
       return {
         scrolls: body.scrollHeight > body.clientHeight,
         gap: body.getBoundingClientRect().bottom - after.getBoundingClientRect().bottom,
@@ -202,9 +202,9 @@ test.describe("On the map section", () => {
     const sec = await openOnTheMap(page);
     const over = await page.evaluate(() => {
       const sec = document
-        .querySelector("cw-app")!
-        .shadowRoot!.querySelector("cw-layers-panel")!
-        .shadowRoot!.querySelector("cw-active-section")!;
+        .querySelector("mp-app")!
+        .shadowRoot!.querySelector("mp-layers-panel")!
+        .shadowRoot!.querySelector("mp-active-section")!;
       const list = sec.shadowRoot!.querySelector<HTMLElement>(".list")!;
       return list.scrollWidth - list.clientWidth;
     });

@@ -1,26 +1,38 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expandLegend, openApp, state } from "./helpers";
+import { editLayer, expandLegend, openApp, prepare, state } from "./helpers";
+import { makePng } from "./png";
 
 async function twoLayers(page: Page) {
   await openApp(page);
   await page.evaluate(() =>
-    (window as unknown as { __cw: { store: { update(f: (s: object) => object): void } } }).__cw.store.update(
+    (window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } }).__mp.store.update(
       (s) => ({
         ...s,
         layers: [
-          { uid: "u-a", id: "ghrsst-blended-ospo", opacity: 1, visible: true },
-          { uid: "u-b", id: "ghrsst-bld-dnospo", opacity: 1, visible: true },
+          { uid: "u-a", id: "sst-mur", opacity: 1, visible: true },
+          { uid: "u-b", id: "level", opacity: 1, visible: true },
         ],
         selected: "u-b",
       }),
     ),
   );
   await page.keyboard.press("Escape"); // the drawer covers the legend on phones
-  const legend = page.locator("cw-legend");
+  const legend = page.locator("mp-legend");
   const header = legend.getByRole("button", { name: /^Legend/ });
   if ((await header.first().getAttribute("aria-expanded")) === "false") await header.first().click();
   return legend;
+}
+
+/** Give the picture layer a legend image of its service. */
+async function legendImage(page: Page) {
+  await prepare(page);
+  await editLayer(page, "imagery", "truecolor", (layer) => {
+    layer.legend = { url: "https://legend.test/scale.png" };
+  });
+  await page.route("https://legend.test/scale.png", (r) =>
+    r.fulfill({ contentType: "image/png", body: makePng(120, () => [200, 200, 200, 255]) }),
+  );
 }
 
 test.describe("legend", () => {
@@ -32,13 +44,13 @@ test.describe("legend", () => {
     await openApp(page);
     await page.evaluate(() =>
       (
-        window as unknown as { __cw: { store: { update(f: (s: object) => object): void } } }
-      ).__cw.store.update((s) => ({
+        window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } }
+      ).__mp.store.update((s) => ({
         ...s,
-        layers: [{ uid: "u-a", id: "ghrsst-blended-ospo", opacity: 1, visible: true }],
+        layers: [{ uid: "u-a", id: "sst-mur", opacity: 1, visible: true }],
       })),
     );
-    const legend = page.locator("cw-legend");
+    const legend = page.locator("mp-legend");
     const toggle = legend.getByRole("button", { name: "Legend (1)" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(legend.getByRole("button", { name: "Close legend" })).toBeVisible();
@@ -50,8 +62,8 @@ test.describe("legend", () => {
 
   test("remove control is a minus icon with a delayed tooltip", async ({ page, isMobile }) => {
     const legend = await twoLayers(page);
-    const rm = legend.getByRole("button", { name: /^Remove Blended 5km Night/ });
-    await expect(rm).toHaveAccessibleName("Remove Blended 5km Night (2016-present) from the viewer");
+    const rm = legend.getByRole("button", { name: /^Remove Sea surface temperature/ });
+    await expect(rm).toHaveAccessibleName("Remove Sea surface temperature, daily 1 km from the viewer");
     await expect(rm.locator("svg")).toHaveCount(1);
     await expect(legend.getByRole("button", { name: "Close legend" })).toBeVisible(); // distinct control
     const tip = legend.locator("[role=tooltip]");
@@ -83,22 +95,21 @@ test.describe("legend", () => {
     page,
   }) => {
     const legend = await twoLayers(page);
-    const nameA = legend.getByRole("button", { name: "GHRSST-Blended Night OSPO", exact: true });
-    const nameB = legend.getByRole("button", { name: "GHRSST-Blended DayNight OSPO", exact: true });
-    const imgs = legend.locator("img");
+    const nameA = legend.getByRole("button", { name: "SST 1 km", exact: true });
+    const nameB = legend.getByRole("button", { name: "Sea level anomaly", exact: true });
+    const scales = legend.locator("figure.own [role=img]");
     // newest layer (last added, u-b) is open by default
     await expect(nameB).toHaveAttribute("aria-expanded", "true");
     await expect(nameA).toHaveAttribute("aria-expanded", "false");
-    await expect(imgs).toHaveCount(1);
-    await expect(imgs.first()).toHaveAttribute("alt", /Day\+Night/);
-    expect(await imgs.first().getAttribute("src")).toContain("BGCOLOR=0xFFFFFF");
+    await expect(scales).toHaveCount(1);
+    await expect(scales).toHaveAttribute("aria-label", "Palette: -0.5 to 0.5 meters");
     await nameA.click();
     await expect(nameA).toHaveAttribute("aria-expanded", "true");
     await expect(nameB).toHaveAttribute("aria-expanded", "false");
-    await expect(imgs).toHaveCount(1);
-    await expect(imgs.first()).toHaveAttribute("alt", /Night \(2016/);
+    await expect(scales).toHaveCount(1);
+    await expect(scales).toHaveAttribute("aria-label", "Palette: 273 to 305 kelvin");
     await nameA.click();
-    await expect(imgs).toHaveCount(0);
+    await expect(scales).toHaveCount(0);
     // header toggles the whole legend
     const header = legend.getByRole("button", { name: /^Legend/ });
     await header.click();
@@ -118,8 +129,9 @@ test.describe("legend", () => {
           if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
       }).observe({ type: "layout-shift", buffered: true });
     });
-    await openApp(page, "?v=-68,23,3&l=ghrsst-blended-ospo");
-    const img = page.locator("cw-legend img").first();
+    await legendImage(page);
+    await openApp(page, "?v=-68,23,3&l=truecolor");
+    const img = page.locator("mp-legend img").first();
     await expandLegend(page);
     await expect(img).toBeVisible();
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete)).toBe(true);
@@ -128,15 +140,24 @@ test.describe("legend", () => {
     expect(await img.getAttribute("loading")).toBeNull();
   });
 
+  test("a layer with a legend image in its config shows it with a text alternative", async ({ page }) => {
+    await legendImage(page);
+    await openApp(page, "?v=-68,23,3&l=truecolor");
+    const img = (await expandLegend(page)).locator("figure img");
+    await expect(img).toHaveAttribute("src", "https://legend.test/scale.png");
+    await expect(img).toHaveAttribute("alt", "Colour scale for True color, daily (VIIRS)");
+  });
+
   test("removing a layer works and the legend has no axe violations", async ({ page }) => {
     const legend = await twoLayers(page);
-    const r = await new AxeBuilder({ page }).include([["cw-app", "cw-legend"]]).analyze();
+    const r = await new AxeBuilder({ page }).include([["mp-app", "mp-legend"]]).analyze();
     expect(r.violations).toEqual([]);
-    await legend.getByRole("button", { name: /^Remove Blended 5km Day\+Night/ }).click();
+    await legend.getByRole("button", { name: /^Remove Sea level anomaly/ }).click();
     expect((await state(page)).layers.map((l) => l.uid)).toEqual(["u-a"]);
-    await expect(
-      legend.getByRole("button", { name: "GHRSST-Blended Night OSPO", exact: true }),
-    ).toHaveAttribute("aria-expanded", "true");
+    await expect(legend.getByRole("button", { name: "SST 1 km", exact: true })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
   });
 
   test("fits the phone viewport with 44px targets", async ({ page, isMobile }) => {

@@ -27,9 +27,14 @@ export function pillLabel(text: string, subDaily: boolean): string {
   return `${text}${subDaily ? " UTC" : ""}, show date bar`;
 }
 
-export const COLLAPSED_KEY = "cw.datebar.collapsed";
+export const COLLAPSED_KEY = "mp.datebar.collapsed";
 
-type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+/** What the preference needs of a browser's storage. */
+interface Store {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
 
 /** Read the remembered collapsed preference; storage errors (private mode) mean "not collapsed". */
 export function readCollapsed(store: Store | null): boolean {

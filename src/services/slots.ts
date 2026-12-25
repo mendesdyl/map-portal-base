@@ -1,5 +1,5 @@
 // Which sub-daily time slots have a file on a given day (hourly and 10-minute layers), from the
-// snapshot the scheduled Action writes. The date bar uses it to offer only times that exist.
+// snapshot file slots.json. The date bar uses it to offer only times that exist.
 // Unknown (day outside the snapshot's window, snapshot missing or not loaded yet) is `null`:
 // callers then allow every slot on the layer's grid, as before.
 import { todayUtc } from "../core/dates";
@@ -24,14 +24,14 @@ export const noSlots: SlotIndex = {
 };
 
 const MINUTE = 60_000;
-/** The snapshot runs every 3 h; never invent slots further back than this, whatever `generated` says. */
+/** Never invent slots further back than this, however old slots.json is. */
 const MAX_EXTENSION_MINUTES = 360;
 
 /**
  * Today's slots for the date bar: the recorded ones plus grid slots the snapshot could not know about yet.
- * The snapshot is up to ~3 h old, and a slot appears on the server `lagMinutes` after its time, so slots in
+ * The file was written some time ago, and a slot appears on the server `lagMinutes` after its time, so slots in
  * (max(last recorded, generated - lag), now - lag] may exist by now but are not in the file: without this,
- * new data would stay hidden between snapshot runs. Slots between the last recorded one and
+ * new data would stay hidden until the file is written again. Slots between the last recorded one and
  * `generated - lag` are left out on purpose: they were due when the snapshot looked and had no file (gaps).
  * A layer with no slot anywhere in the snapshot's window (ended or idle) gets nothing added.
  */

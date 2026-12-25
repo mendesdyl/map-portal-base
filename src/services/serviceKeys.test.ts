@@ -161,7 +161,7 @@ describe("key store", () => {
     const fire = (key: string | null) => target.dispatchEvent(Object.assign(new Event("storage"), { key }));
 
     data.set(SERVICE_KEYS_ENTRY, `{"test-svc":"${KEY}"}`);
-    fire("cw.tour.v1");
+    fire("mp.tour.v1");
     expect(seen).not.toHaveBeenCalled();
     fire(SERVICE_KEYS_ENTRY);
     expect(keys.get("test-svc")).toBe(KEY);

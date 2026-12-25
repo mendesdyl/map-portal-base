@@ -3,7 +3,6 @@
 import type {
   AppConfig,
   Config,
-  L2SearchConfig,
   ToolkitConfig,
   LayerConfig,
   UserDataConfig,
@@ -46,7 +45,6 @@ export async function loadConfig(
     onApp?.(app);
     return Promise.all([
       Promise.all(app.layerFiles.map((f) => get(root + f) as Promise<LayerFile>)),
-      opt<L2SearchConfig>(app.l2searchFile),
       opt<ToolkitConfig>(app.toolkitFile),
       opt<UserDataConfig>(app.userDataFile),
       opt<TourConfig>(app.tourFile),
@@ -55,13 +53,14 @@ export async function loadConfig(
       opt<ServicesConfig>(app.servicesFile),
     ]);
   });
-  const [app, tree, palettes, [files, l2search, toolkit, userData, tour, notices, units, services]] =
-    await Promise.all([
+  const [app, tree, palettes, [files, toolkit, userData, tour, notices, units, services]] = await Promise.all(
+    [
       appP,
       get(`${root}layertree.json`) as Promise<{ groups: LayerTreeNode[] }>,
       get(`${root}palettes.json`) as Promise<{ palettes: PaletteConfig[] }>,
       rest,
-    ]);
+    ],
+  );
   const config = buildConfig(
     app,
     files.flatMap((f) => f.layers),
@@ -70,7 +69,6 @@ export async function loadConfig(
   );
   return {
     ...config,
-    ...(l2search ? { l2search } : {}),
     ...(toolkit ? { toolkit } : {}),
     ...(userData ? { userData } : {}),
     ...(tour ? { tour } : {}),
@@ -133,15 +131,6 @@ export function legacyIndex(config: Config): Map<string, string> {
 export function isCorsHost(app: AppConfig, url: string): boolean {
   try {
     return app.hosts[new URL(url).host]?.cors === true;
-  } catch {
-    return false;
-  }
-}
-
-/** True when the host of `url` may be shown in an iframe (`hosts.<host>.frame`, default false). */
-export function isFrameHost(app: AppConfig, url: string): boolean {
-  try {
-    return app.hosts[new URL(url).host]?.frame === true;
   } catch {
     return false;
   }

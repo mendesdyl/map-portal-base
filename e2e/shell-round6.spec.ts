@@ -6,7 +6,7 @@ test.describe("drawer height cap (app.json ui.maxPanelHeight)", () => {
     test.skip(info.project.name === "phone", "desktop rule");
     await page.setViewportSize({ width: 1280, height: 800 });
     await openApp(page);
-    const drawer = page.locator("cw-app .drawer-pos");
+    const drawer = page.locator("mp-app .drawer-pos");
     await expect(drawer).toBeVisible();
     const box = (await drawer.boundingBox())!;
     expect(box.height).toBeLessThanOrEqual(0.6 * 800 + 1);
@@ -17,7 +17,7 @@ test.describe("drawer height cap (app.json ui.maxPanelHeight)", () => {
     test.skip(info.project.name !== "phone", "phone rule");
     await page.setViewportSize({ width: 375, height: 812 });
     await openApp(page);
-    const drawer = page.locator("cw-app .drawer-pos");
+    const drawer = page.locator("mp-app .drawer-pos");
     if (!(await drawer.isVisible())) await page.getByRole("button", { name: "Layers", exact: true }).click();
     await expect(drawer).toBeVisible();
     const box = (await drawer.boundingBox())!;

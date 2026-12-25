@@ -10,7 +10,7 @@ import { formatUnits, unitFullName } from "./tools/paletteBar";
 
 export const TIP_DELAY_MS = 400;
 export const TIP_TOUCH_MS = 3000;
-const TIP_ID = "cw-unit-tip";
+const TIP_ID = "mp-unit-tip";
 const GAP = 6;
 const EDGE = 8;
 
@@ -36,10 +36,10 @@ function ensureBubble(): HTMLElement {
     "max-inline-size:min(320px,calc(100vw - 16px))",
     "padding:5px 9px",
     "border-radius:6px",
-    "font:12px/1.35 var(--cw-font, system-ui, sans-serif)",
-    "background:var(--cw-fg)",
-    "color:var(--cw-bg)",
-    "box-shadow:var(--cw-shadow)",
+    "font:12px/1.35 var(--mp-font, system-ui, sans-serif)",
+    "background:var(--mp-fg)",
+    "color:var(--mp-bg)",
+    "box-shadow:var(--mp-shadow)",
     "pointer-events:none",
     "visibility:hidden",
     "opacity:0",

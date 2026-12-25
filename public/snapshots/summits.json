@@ -1,0 +1,61 @@
+{
+  "generated": "2026-12-24T00:00:00.000Z",
+  "summits": [
+    {
+      "id": "everest",
+      "name": "Mount Everest",
+      "continent": "Asia",
+      "lat": 27.9881,
+      "lon": 86.925,
+      "height": 8849
+    },
+    {
+      "id": "aconcagua",
+      "name": "Aconcagua",
+      "continent": "South America",
+      "lat": -32.6532,
+      "lon": -70.0109,
+      "height": 6961
+    },
+    {
+      "id": "denali",
+      "name": "Denali",
+      "continent": "North America",
+      "lat": 63.0692,
+      "lon": -151.007,
+      "height": 6190
+    },
+    {
+      "id": "kilimanjaro",
+      "name": "Kilimanjaro",
+      "continent": "Africa",
+      "lat": -3.0674,
+      "lon": 37.3556,
+      "height": 5895
+    },
+    {
+      "id": "elbrus",
+      "name": "Mount Elbrus",
+      "continent": "Europe",
+      "lat": 43.3499,
+      "lon": 42.4453,
+      "height": 5642
+    },
+    {
+      "id": "vinson",
+      "name": "Vinson Massif",
+      "continent": "Antarctica",
+      "lat": -78.5254,
+      "lon": -85.6172,
+      "height": 4892
+    },
+    {
+      "id": "puncak-jaya",
+      "name": "Puncak Jaya",
+      "continent": "Oceania",
+      "lat": -4.0784,
+      "lon": 137.1583,
+      "height": 4884
+    }
+  ]
+}

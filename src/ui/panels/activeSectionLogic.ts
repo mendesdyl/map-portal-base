@@ -1,7 +1,7 @@
 // Pure helpers for the "On the map" section: the list is top-first (the reverse of draw order, which
 // is bottom-first in AppState.layers), and its open/closed preference lives in localStorage.
 
-export const ACTIVE_OPEN_KEY = "cw.activeSection.open";
+export const ACTIVE_OPEN_KEY = "mp.activeSection.open";
 
 /** `layers` reversed for display (top of the map first), each with its draw index. */
 export function displayOrder<T>(layers: readonly T[]): { item: T; drawIndex: number }[] {
@@ -27,5 +27,5 @@ export function resolveOpen(saved: string | null, fallback: boolean): boolean {
 
 /** max-block-size for the expanded list: a fraction of the drawer's own maximum height. */
 export function listMaxHeightCss(fraction: number): string {
-  return `calc(var(--cw-panel-max-h, 60vh) * ${Math.round(fraction * 1000) / 1000})`;
+  return `calc(var(--mp-panel-max-h, 60vh) * ${Math.round(fraction * 1000) / 1000})`;
 }

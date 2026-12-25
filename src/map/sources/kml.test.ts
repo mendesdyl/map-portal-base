@@ -2,9 +2,7 @@
 import { strToU8, zipSync } from "fflate";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../../../public/config/app.json";
-import swaths from "../../../public/config/layers/swaths.json";
 import reference from "../../../public/config/layers/reference.json";
-import gridded from "../../../public/config/layers/gridded.json";
 import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
 import { getLayerFactory, type LayerContext } from "../registry";
 import "./index";
@@ -12,7 +10,21 @@ import { kmlUnavailable } from "./kml";
 
 const KML = `<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><Point><coordinates>-70,40</coordinates></Point></Placemark></Document></kml>`;
 const appCfg = app as unknown as AppConfig;
-const all = [...swaths.layers, ...reference.layers, ...gridded.layers] as unknown as LayerConfig[];
+const kml = (id: string, url: string, format: "kml" | "kmz" = "kml") =>
+  ({
+    id,
+    title: id,
+    group: "events",
+    kind: "overlay",
+    status: "active",
+    source: { type: "kml", url, format },
+  }) as LayerConfig;
+const HOST = "https://sampleserver6.arcgisonline.com"; // marked CORS in app.json
+const all = [
+  kml("tracks", `${HOST}/tracks/{YYYYMMDD}_track.kml`),
+  kml("tracks-zipped", `${HOST}/tracks/{YYYY}/{JJJ}.kmz`, "kmz"),
+  ...(reference.layers as unknown as LayerConfig[]),
+];
 const kmlLayers = all.filter((l) => l.source.type === "kml");
 const find = (id: string) => all.find((l) => l.id === id)!;
 const ctx = (): LayerContext =>
@@ -48,29 +60,29 @@ describe("kml factory", () => {
 
   it("requests the URL for the selected date, and again when the date changes", async () => {
     const urls = mockFetch(() => new Response(KML));
-    const cfg = find("swath-l1n20viirs");
+    const cfg = find("tracks");
     const h = getLayerFactory("kml")!(cfg, mk(cfg.id), st("2026-12-10"), ctx());
     await vi.waitFor(() => expect(features(h)).toBe(1));
-    expect(urls).toEqual(["https://www.star.nesdis.noaa.gov/socd/coastwatch/viirs/KML/20261210_N20.kml"]);
+    expect(urls).toEqual(["https://sampleserver6.arcgisonline.com/tracks/20261210_track.kml"]);
     h.update(mk(cfg.id), st("2026-12-09"));
-    await vi.waitFor(() => expect(urls[1]).toContain("20261209_N20.kml"));
+    await vi.waitFor(() => expect(urls[1]).toContain("20261209_track.kml"));
     h.update(mk(cfg.id), st("2026-12-09"));
     expect(urls).toHaveLength(2); // same date: no new request
   });
 
   it("a date-pinned instance keeps its own date", async () => {
     const urls = mockFetch(() => new Response(KML));
-    const cfg = find("swath-l1n20viirs");
+    const cfg = find("tracks");
     const h = getLayerFactory("kml")!(cfg, { ...mk(cfg.id), date: "2026-11-01" }, st("2026-12-10"), ctx());
     await settle();
-    expect(urls[0]).toContain("20261101_N20.kml");
+    expect(urls[0]).toContain("20261101_track.kml");
     h.update({ ...mk(cfg.id), date: "2026-11-01" }, st("2026-12-05"));
     expect(urls).toHaveLength(1);
   });
 
   it("unzips KMZ overlays", async () => {
-    mockFetch(() => new Response(zipSync({ "20261210_jason3.kml": strToU8(KML) })));
-    const cfg = find("swath-jason3");
+    mockFetch(() => new Response(zipSync({ "20261210_track.kml": strToU8(KML) })));
+    const cfg = find("tracks-zipped");
     const h = getLayerFactory("kml")!(cfg, mk(cfg.id), st("2026-12-10"), ctx());
     await vi.waitFor(() => expect(features(h)).toBe(1));
   });
@@ -78,7 +90,7 @@ describe("kml factory", () => {
   it("reports a missing day instead of showing the previous day's file", async () => {
     mockFetch((u) => (u.includes("20261210") ? new Response(KML) : new Response("nope", { status: 404 })));
     const c = ctx();
-    const cfg = find("swath-l1n20viirs");
+    const cfg = find("tracks");
     const h = getLayerFactory("kml")!(cfg, mk(cfg.id), st("2026-12-10"), c);
     await settle();
     h.update(mk(cfg.id), st("2026-12-09"));
@@ -92,7 +104,7 @@ describe("kml factory", () => {
 
   it("loads a static reference KMZ once, whatever the date", async () => {
     const urls = mockFetch(() => new Response(zipSync({ "doc.kml": strToU8(KML) })));
-    const cfg = find("ref-lme");
+    const cfg = find("cities");
     const h = getLayerFactory("kml")!(cfg, mk(cfg.id), st("2026-12-10"), ctx());
     await settle();
     h.update(mk(cfg.id), st("2026-12-01"));
@@ -102,8 +114,8 @@ describe("kml factory", () => {
   it("never fetches a host that is not CORS-enabled and has no snapshot", () => {
     const urls = mockFetch(() => new Response(KML));
     const cfg = {
-      ...find("ref-moby"),
-      source: { type: "kml", url: "https://www.ndbc.noaa.gov/x.kml", format: "kml" },
+      ...find("cities"),
+      source: { type: "kml", url: "https://closed.example/x.kml", format: "kml" },
     } as LayerConfig;
     const c = ctx();
     getLayerFactory("kml")!(cfg, mk("x"), st("2026-12-10"), c);
@@ -114,16 +126,16 @@ describe("kml factory", () => {
   it("reads a non-CORS feed from its snapshot", async () => {
     const urls = mockFetch(() => new Response(KML));
     const cfg = {
-      ...find("ref-moby"),
-      source: { type: "kml", url: "https://www.ndbc.noaa.gov/x.kml", format: "kml", snapshot: "ndbc.kml" },
+      ...find("cities"),
+      source: { type: "kml", url: "https://closed.example/x.kml", format: "kml", snapshot: "feed.kml" },
     } as LayerConfig;
     getLayerFactory("kml")!(cfg, mk("x"), st("2026-12-10"), ctx());
     await settle();
-    expect(urls).toEqual(["http://localhost/snapshots/ndbc.kml"]);
+    expect(urls).toEqual(["http://localhost/snapshots/feed.kml"]);
   });
 
   it("every configured KML layer is on a CORS-enabled host (or has a snapshot)", () => {
-    expect(kmlLayers.length).toBeGreaterThanOrEqual(30);
+    expect(kmlLayers.length).toBeGreaterThanOrEqual(3);
     for (const l of kmlLayers) expect(kmlUnavailable(l as never, appCfg), l.id).toBeNull();
   });
 

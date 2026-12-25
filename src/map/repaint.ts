@@ -1,10 +1,10 @@
 // Repainting pixels of services whose PNGs we can read (no OpenLayers, no DOM): pixel -> value in the
-// layer's units -> the layer's own colour. Reproduces ncWMS's colouring: palette stops interpolated into
-// NUMCOLORBANDS colours over the colour range (linear or log), below/above-range modes and the crop window.
+// layer's units -> the layer's own colour. The colouring map servers use: palette stops interpolated into
+// a number of colour bands over the colour range (linear or log), below/above-range modes and the crop window.
 import type { Crop } from "../core/crop";
 import type { OutsideRange, ScaleType } from "../core/types";
 
-/** NUMCOLORBANDS of every THREDDS layer in config; a replacement source does not carry the original's params. */
+/** Colour bands of a layer whose config names no `style.bands`. */
 export const DEFAULT_BANDS = 215;
 
 export interface PaintStyle {

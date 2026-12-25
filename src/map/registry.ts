@@ -39,7 +39,7 @@ export interface LayerContext {
   active?: ActiveSources;
   /** The service at `index` of a layer's chain is known to miss this day (services/coverage.ts). */
   lacks?: (cfg: LayerConfig, index: number, date: IsoDate) => boolean;
-  /** Data the scheduled Action collected (latest dates, sector lists, mirrored files). */
+  /** The data files shipped with the site (latest dates, times of day, mirrored files). */
   snapshots: SnapshotClient;
 }
 
@@ -60,12 +60,6 @@ export interface StatusMessage {
 
 export interface LayerHandle {
   layer: BaseLayer;
-  /**
-   * Extra layers that belong to this one (the colour layer of a cropped THREDDS layer). layerSync
-   * adds them to the map group before `layer`, gives them the same z-index and removes them with it.
-   * Their opacity and visibility are the factory's business, not layerSync's.
-   */
-  companions?: BaseLayer[];
   /**
    * Called when the instance's style or the app date/time changes. Opacity, visibility and
    * z-order are applied by layerSync; update only handles what is specific to the source.

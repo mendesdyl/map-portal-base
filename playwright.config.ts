@@ -15,7 +15,7 @@ export default defineConfig({
     // for it. A test opts in with test.use({ storageState: { cookies: [], origins: [] } }).
     storageState: {
       cookies: [],
-      origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: "cw.tour.v1", value: "1" }] }],
+      origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: "mp.tour.v1", value: "1" }] }],
     },
   },
   projects: [

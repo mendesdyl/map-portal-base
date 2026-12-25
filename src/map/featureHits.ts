@@ -1,7 +1,6 @@
 // Vector features under a click, for the point popup. Reads what is already on the map (KML placemarks,
 // GeoJSON snapshots, ArcGIS FeatureServer features): no refetch. Layers are found by the `uid` layerSync sets.
-// Skipped: layers that claim their own clicks (My data) and pickable record layers (toolkit EPA/SDD), which
-// keep their own behaviour.
+// Skipped: layers that claim their own clicks (My data).
 import Feature, { type FeatureLike } from "ol/Feature";
 import type { Geometry } from "ol/geom";
 import type OlMap from "ol/Map";
@@ -21,7 +20,7 @@ export interface LayerHits {
 
 /** Pixels around the click that still count as a hit (fingers, thin outlines). */
 export const HIT_TOLERANCE_PX = 6;
-/** Features kept per layer: a click over hundreds of overlapping swaths is not a list worth building. */
+/** Features kept per layer: a click over hundreds of overlapping shapes is not a list worth building. */
 export const MAX_HITS_PER_LAYER = 40;
 
 const propsOf = (f: FeatureLike): Record<string, unknown> => {
@@ -60,7 +59,6 @@ export function featureHitsAt(map: OlMap, pixel: number[], enabled: (uid: string
       layerFilter: (l) =>
         l.getVisible() &&
         l.get("claimsClicks") !== true &&
-        !l.get("pickLayerId") &&
         typeof l.get("uid") === "string" &&
         enabled(l.get("uid") as string),
     },

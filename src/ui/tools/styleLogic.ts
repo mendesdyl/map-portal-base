@@ -120,15 +120,9 @@ export function resetPatch(): Partial<LayerInstance> {
 
 /**
  * True when palette, range and crop edits show on the map. `cfg` is the layer's own config, `drawn` the
- * config of the service in use: a stand-in only takes them when it is a WMS or is repainted here.
+ * config of the service in use: a stand-in only takes them when it is repainted here.
  */
 export function canStyle(cfg: LayerConfig, drawn: LayerConfig = cfg): boolean {
   if (!cfg.style) return false;
-  return drawn === cfg || drawn.source.type === "thredds-wms" || isRepainted(drawn.source);
-}
-
-/** Colour bands of the layer. Pass the layer's own config: a stand-in service keeps the same bands. */
-export function bandsFor(cfg: LayerConfig): number | undefined {
-  const n = cfg.source.type === "thredds-wms" ? Number(cfg.source.params?.["NUMCOLORBANDS"]) : NaN;
-  return Number.isFinite(n) ? n : undefined;
+  return drawn === cfg || isRepainted(drawn.source);
 }

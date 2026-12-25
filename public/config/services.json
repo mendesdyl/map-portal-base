@@ -3,30 +3,6 @@
   "$comment": "Services that serve layers. Hosts point here (app.json hosts.<host>.service); fallbacks name one directly.",
   "services": [
     {
-      "id": "coastwatch-thredds",
-      "name": "NOAA CoastWatch THREDDS data server (WMS)",
-      "shortName": "NOAA CoastWatch THREDDS",
-      "url": "https://coastwatch.noaa.gov/cwn/index.html"
-    },
-    {
-      "id": "aoml-thredds",
-      "name": "NOAA AOML CoastWatch THREDDS data server (WMS)",
-      "shortName": "NOAA AOML THREDDS",
-      "url": "https://cwcgom.aoml.noaa.gov/"
-    },
-    {
-      "id": "co-ops-thredds",
-      "name": "NOAA CO-OPS THREDDS data server (WMS)",
-      "shortName": "NOAA CO-OPS THREDDS",
-      "url": "https://tidesandcurrents.noaa.gov/models.html"
-    },
-    {
-      "id": "ncei-thredds",
-      "name": "NOAA NCEI THREDDS data server (WMS)",
-      "shortName": "NOAA NCEI THREDDS",
-      "url": "https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast"
-    },
-    {
       "id": "nasa-gibs",
       "name": "NASA GIBS (Global Imagery Browse Services)",
       "shortName": "NASA GIBS",
@@ -34,49 +10,11 @@
       "attribution": "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)"
     },
     {
-      "id": "copernicus-marine",
-      "name": "Copernicus Marine Service (WMTS)",
-      "shortName": "Copernicus Marine",
-      "url": "https://marine.copernicus.eu/",
-      "attribution": "E.U. Copernicus Marine Service Information",
-      "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
-    },
-    {
-      "id": "pacioos-erddap",
-      "name": "PacIOOS ERDDAP (Pacific Islands Ocean Observing System, University of Hawaiʻi)",
-      "shortName": "PacIOOS ERDDAP",
-      "url": "https://pae-paha.pacioos.hawaii.edu/erddap/index.html"
-    },
-    {
-      "id": "nnvl",
-      "name": "NOAA Environmental Visualization Laboratory (NNVL) image service",
-      "shortName": "NOAA NNVL",
-      "url": "https://www.nnvl.noaa.gov/"
-    },
-    {
-      "id": "unidata-thredds",
-      "name": "NSF Unidata THREDDS data server (WMS)",
-      "shortName": "NSF Unidata THREDDS",
-      "url": "https://www.unidata.ucar.edu/software/tds/",
-      "licenseUrl": "https://www.ucar.edu/terms-of-use/data"
-    },
-    {
-      "id": "coastwatch-erddap",
-      "name": "NOAA CoastWatch ERDDAP",
-      "shortName": "NOAA CoastWatch ERDDAP",
-      "url": "https://coastwatch.noaa.gov/erddap/index.html"
-    },
-    {
-      "id": "coastwatch-westcoast-erddap",
-      "name": "NOAA CoastWatch West Coast Node ERDDAP",
-      "shortName": "NOAA West Coast ERDDAP",
-      "url": "https://coastwatch.pfeg.noaa.gov/erddap/index.html"
-    },
-    {
-      "id": "polarwatch-erddap",
-      "name": "NOAA PolarWatch ERDDAP",
-      "shortName": "NOAA PolarWatch ERDDAP",
-      "url": "https://polarwatch.noaa.gov/erddap/index.html"
+      "id": "esri",
+      "name": "Esri ArcGIS services",
+      "shortName": "Esri",
+      "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services",
+      "attribution": "Esri"
     }
   ]
 }

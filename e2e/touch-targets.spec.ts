@@ -11,8 +11,8 @@ test.describe("target sizes", () => {
   test("a click anywhere on a layer row toggles it, but not on its (i) button", async ({ page }) => {
     await openApp(page, "?v=-68,23,3");
     await openLayers(page);
-    const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox", { name: "Search layers" }).fill("Blended");
+    const panel = page.locator("mp-layers-panel");
+    await panel.getByRole("searchbox", { name: "Search layers" }).fill("daily 1 km");
     const row = panel.locator("li.row").first();
     await expect(row).toBeVisible();
     const box = (await row.boundingBox())!;
@@ -29,19 +29,19 @@ test.describe("target sizes", () => {
     test.skip(!isMobile, "touch sizing is for the phone project");
     await openApp(page, "?v=-68,23,3");
     await openLayers(page);
-    const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox", { name: "Search layers" }).fill("Blended");
+    const panel = page.locator("mp-layers-panel");
+    await panel.getByRole("searchbox", { name: "Search layers" }).fill("daily 1 km");
     const row = panel.locator("li.row").first();
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await row.click();
     await page.getByRole("button", { name: "Active layers" }).click();
-    const slider = page.locator("cw-active-section input[type=range]").first();
+    const slider = page.locator("mp-active-section input[type=range]").first();
     await expect(slider).toBeVisible();
     expect((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByRole("button", { name: "Help", exact: true }).click();
-    const link = page.locator("cw-help-panel li a").first();
+    const link = page.locator("mp-help-panel li a").first();
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    expect((await page.locator("cw-attribution button").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await page.locator("mp-attribution button").boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });
 
   test("desktop: sliders, help links and the attribution button are at least 24px", async ({
@@ -49,15 +49,15 @@ test.describe("target sizes", () => {
     isMobile,
   }) => {
     test.skip(isMobile, "desktop sizing");
-    await openApp(page, "?v=-68,23,3&l=ghrsst-blended-ospo");
+    await openApp(page, "?v=-68,23,3&l=sst-mur");
     await page.getByRole("button", { name: "Active layers" }).click();
-    const slider = page.locator("cw-active-section input[type=range]").first();
+    const slider = page.locator("mp-active-section input[type=range]").first();
     await expect(slider).toBeVisible();
     expect((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(24);
     await page.getByRole("button", { name: "Help", exact: true }).click();
-    expect((await page.locator("cw-help-panel li a").first().boundingBox())!.height).toBeGreaterThanOrEqual(
+    expect((await page.locator("mp-help-panel li a").first().boundingBox())!.height).toBeGreaterThanOrEqual(
       24,
     );
-    expect((await page.locator("cw-attribution button").boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    expect((await page.locator("mp-attribution button").boundingBox())!.height).toBeGreaterThanOrEqual(24);
   });
 });

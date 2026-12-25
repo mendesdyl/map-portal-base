@@ -2,15 +2,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { colourer } from "../src/map/repaint";
-import { openApp } from "./helpers";
+import { editLayer, openApp, prepare } from "./helpers";
 import { makePng } from "./png";
 
-const ID = "ghrsst-blended-ospo"; // Rainbow, 271 to 310 K, linear
+const ID = "sst-mur"; // Turbo, 273 to 305 K, linear
+const RANGE: [number, number] = [273, 305];
 const URL_Q = `?v=-68,23,3&d=2026-12-10&l=${ID}`;
 const palettes = JSON.parse(readFileSync("public/config/palettes.json", "utf8")) as {
   palettes: Array<{ id: string; stops: string[] }>;
 };
-const rainbow = palettes.palettes.find((p) => p.id === "Rainbow")!.stops;
+const turbo = palettes.palettes.find((p) => p.id === "turbo")!.stops;
 
 // The GIBS class [20.00, 20.15) degrees C has this colour.
 const GIBS_RGB = [10, 200, 30] as const;
@@ -24,7 +25,7 @@ const xml = `<ColorMaps><ColorMap><Entries>
 
 const expected = (range: [number, number]): number[] => {
   const c = colourer({
-    stops: rainbow,
+    stops: turbo,
     range,
     scale: "linear",
     outside: { below: "default", above: "default" },
@@ -37,11 +38,8 @@ async function route(page: Page): Promise<string[]> {
   const cors = { "access-control-allow-origin": "*" };
   // Nothing but the app and the fixtures, so the map canvas stays readable and holds only this layer.
   await page.route(/^https:\/\//, (r) => r.abort());
-  await page.route("**/config/layers/gridded.json", async (r) => {
-    const json = (await (await r.fetch()).json()) as {
-      layers: Array<{ id: string; source: unknown }>;
-    };
-    const layer = json.layers.find((l) => l.id === ID)!;
+  await prepare(page);
+  await editLayer(page, "gridded", ID, (layer) => {
     layer.source = {
       type: "gibs-wmts",
       url: "https://gibs.earthdata.nasa.gov/wmts/test/{YYYY}-{MM}-{DD}/{z}/{y}/{x}.png",
@@ -49,9 +47,8 @@ async function route(page: Page): Promise<string[]> {
       maxZoom: 7,
       colormap: "https://gibs.earthdata.nasa.gov/colormaps/test.xml",
       units: { offset: 273.15 },
-      time: { code: "d", step: "P1D" },
+      time: { step: "P1D" },
     };
-    await r.fulfill({ json });
   });
   await page.route("**/gibs.earthdata.nasa.gov/colormaps/test.xml", (r) =>
     r.fulfill({ headers: cors, contentType: "text/xml", body: xml }),
@@ -78,25 +75,25 @@ test("a GIBS-drawn layer uses our palette, repaints without refetching and answe
 }) => {
   const tiles = await route(page);
   await openApp(page, URL_Q);
-  await expect.poll(() => centre(page)).toEqual(expected([271, 310]));
+  await expect.poll(() => centre(page)).toEqual(expected(RANGE));
   expect(tiles[0]).toContain("/2026-12-10/");
 
   const fetched = tiles.length;
   await page.evaluate(() => {
     const { store } = (
       window as unknown as {
-        __cw: { store: { update(fn: (s: { layers: object[] }) => object): void } };
+        __mp: { store: { update(fn: (s: { layers: object[] }) => object): void } };
       }
-    ).__cw;
+    ).__mp;
     store.update((s) => ({ ...s, layers: s.layers.map((l) => ({ ...l, range: [290, 296] })) }));
   });
   await expect.poll(() => centre(page)).toEqual(expected([290, 296]));
-  expect(expected([290, 296])).not.toEqual(expected([271, 310]));
+  expect(expected([290, 296])).not.toEqual(expected(RANGE));
   expect(tiles.length).toBe(fetched);
 
   const box = (await page.locator("#map").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  const popup = page.locator("cw-point-popup");
+  const popup = page.locator("mp-point-popup");
   await expect(popup.getByText("about 293.2")).toBeVisible();
   await expect(popup.getByText("(293.15 to 293.3)")).toBeVisible();
   await expect(popup.getByText(/^From .*GIBS/)).toBeVisible();
@@ -105,7 +102,7 @@ test("a GIBS-drawn layer uses our palette, repaints without refetching and answe
 test("a view across the date line asks for real tile columns and fills both sides", async ({ page }) => {
   const tiles = await route(page);
   await openApp(page, URL_Q.replace("v=-68,23,3", "v=-179,23,4"));
-  await expect.poll(() => centre(page)).toEqual(expected([271, 310]));
+  await expect.poll(() => centre(page)).toEqual(expected(RANGE));
   const columns = new Set(tiles.map((u) => Number(/\/(-?\d+)\.png$/.exec(u)![1])));
   expect(Math.min(...columns)).toBeGreaterThanOrEqual(0);
   expect(Math.max(...columns)).toBeLessThan(16); // zoom 4 has 16 columns

@@ -1,18 +1,17 @@
-// Download cart. The original portal keeps URLs in sessionStorage, lists them, downloads them one
-// after another 300 ms apart ("Download Now"), saves them as a text list (wget) and clears them.
-// This is the same, with typed items. Pure apart from the Storage it is given.
-import type { DataMethod } from "./dataAccess";
+// Download cart: URLs kept in sessionStorage, listed, downloaded one after another 300 ms apart ("Download
+// all"), saved as a wget script and cleared. Pure apart from the Storage it is given.
 
 export interface CartItem {
   url: string;
   /** Name the file is saved under (also used by the wget script). */
   filename: string;
-  /** What the user sees in the list, e.g. "GHRSST-Blended Night OSPO, 2026-01-08". */
+  /** What the user sees in the list, e.g. "Sea surface temperature, 2026-01-08". */
   label: string;
   /** Layer title and the rest of the label ("2026-01-08, full file"). Absent on items saved by older versions. */
   title?: string;
   detail?: string;
-  method: DataMethod;
+  /** Which of the layer's downloads it is (`DownloadConfig.id`). */
+  method: string;
 }
 
 /** What to show for an item: "Title, detail" when stored, else the stored label (older items). */
@@ -31,8 +30,8 @@ export interface CartStore {
   subscribe(fn: (items: readonly CartItem[]) => void): () => void;
 }
 
-export const CART_KEY = "cw.cart";
-/** The original's pause between downloads in "Download Now". */
+export const CART_KEY = "mp.cart";
+/** Pause between the downloads of "Download all", so the browser starts every one. */
 export const DOWNLOAD_DELAY_MS = 300;
 
 function isItem(x: unknown): x is CartItem {
@@ -91,7 +90,7 @@ export function createCart(storage: CartStorage | null, key: string = CART_KEY):
   };
 }
 
-/** One URL per line, as the original's "Wget URL List" file. */
+/** One URL per line. */
 export function urlList(items: readonly CartItem[]): string {
   return items.map((i) => i.url).join("\n") + (items.length ? "\n" : "");
 }
@@ -110,13 +109,17 @@ export function uniqueNames(items: readonly CartItem[]): string[] {
   });
 }
 
+/** File name of the wget script: "My Portal" saves "My_Portal_wget_list.sh". */
+export const scriptName = (site: string): string =>
+  `${site.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "portal"}_wget_list.sh`;
+
 /** Shell script that fetches every item with wget (resumable, keeps the suggested file names). */
-export function wgetScript(items: readonly CartItem[]): string {
+export function wgetScript(items: readonly CartItem[], site: string): string {
   const names = uniqueNames(items);
   const lines = items.map((i, k) => `wget -c -O ${shq(names[k] ?? i.filename)} ${shq(i.url)}`);
   return [
     "#!/bin/sh",
-    `# NOAA CoastWatch Data Portal download list: ${items.length} item${items.length === 1 ? "" : "s"}`,
+    `# ${site.replace(/\s+/g, " ")} download list: ${items.length} item${items.length === 1 ? "" : "s"}`,
     ...lines,
     "",
   ].join("\n");

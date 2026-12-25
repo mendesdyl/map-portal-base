@@ -1,5 +1,5 @@
-// A "mailto:" link to the data provider's help desk with the facts they ask for already filled in (file name,
-// address, product, date: coastwatch.noaa.gov "Contact us"). Pure. It never holds anything about the user.
+// A "mailto:" link to the data provider's help desk with the facts they need already filled in (layer, date,
+// what this site found). Pure. It never holds anything about the user.
 import type { ContactConfig } from "../core/types";
 
 export interface MailFacts {
@@ -7,18 +7,15 @@ export interface MailFacts {
   layerId: string;
   /** The selected day, as shown ("22 Dec 2026"). */
   date: string;
-  /** Address of the layer's file for that day, when it has one. */
-  fileUrl?: string | null;
   /** What this site found, one sentence. */
   finding: string;
-  /** "NOAA NNVL: 1993-01-04 to 2026-09-06", one per service that has data. */
+  /** "NASA GIBS: 2002-06-01 to 2026-09-06", one per service that has data. */
   dates?: string[];
   /** This page, with the layer and date selected. */
   pageUrl: string;
 }
 
 export function contactMail(contact: ContactConfig, f: MailFacts): string {
-  const file = f.fileUrl?.split("/").pop();
   const lines = [
     "Hello,",
     "",
@@ -26,7 +23,6 @@ export function contactMail(contact: ContactConfig, f: MailFacts): string {
     "",
     `Layer: ${f.title} (${f.layerId})`,
     `Date selected: ${f.date}`,
-    ...(file ? [`File name: ${file}`, `File URL: ${f.fileUrl}`] : []),
     `What I see: ${f.finding}`,
     ...(f.dates?.length ? [`Data found elsewhere: ${f.dates.join("; ")}`] : []),
     `Page: ${f.pageUrl}`,

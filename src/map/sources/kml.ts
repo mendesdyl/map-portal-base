@@ -1,6 +1,6 @@
 // "kml": daily (or static) KML/KMZ overlays read in the browser. The URL comes from the time engine for
-// the selected date and is requested again when the date changes. star.nesdis.noaa.gov sends CORS
-// headers; a host that doesn't can only be read from a snapshot (source.snapshot), else the layer is
+// the selected date and is requested again when the date changes. A host that
+// sends no CORS headers can only be read from a snapshot (source.snapshot), else the layer is
 // unavailable. Never sets crossOrigin on anything: this family fetches text, it doesn't draw images.
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
