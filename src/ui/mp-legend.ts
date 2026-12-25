@@ -536,6 +536,10 @@ export class MpLegend extends MpElement {
         justify-content: space-between;
         padding: 4px 5px;
       }
+      /* It fills a corner of the legend: a ring round it would lie on the legend's own edge. */
+      .toggle:focus-visible {
+        outline-offset: -4px;
+      }
       .toggle {
         min-block-size: 32px;
         padding: 4px 12px;

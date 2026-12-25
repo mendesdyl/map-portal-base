@@ -27,7 +27,7 @@
 
   /* ---- Text ---- */
   --mp-fg: light-dark(#16181d, #ffffff);
-  --mp-fg-muted: light-dark(#363d48, #dde2ea);
+  --mp-fg-muted: light-dark(#363d48, #e6eaf1);
   --mp-warn: light-dark(#6b4300, #ffd479);
   --mp-error: light-dark(#98160f, #ffc4bd);
 
@@ -88,8 +88,10 @@
   --mp-tip-bg: #14171d;
   --mp-tip-fg: #ffffff;
   --mp-tip-edge: rgb(255 255 255 / 0.34);
-  /* The map behind a dialog, and around the part that the tour points at. */
+  /* Behind a dialog, where nothing can be used. */
   --mp-dim: rgb(0 0 0 / 0.42);
+  /* Round the part that the tour points at: that can still be used, so its text has to stay readable. */
+  --mp-dim-live: rgb(0 0 0 / 0.22);
 
   /* ---- Colours that mean the same in both themes ---- */
   /* Legend images from map servers mostly have black text on a white or clear background. */

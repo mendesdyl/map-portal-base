@@ -330,7 +330,7 @@ export class MpTour extends MpElement {
         box-shadow:
           0 0 0 3px var(--mp-focus),
           0 0 0 5px var(--mp-focus-rim),
-          0 0 0 calc(100cqw + 100cqh) var(--mp-dim);
+          0 0 0 calc(100cqw + 100cqh) var(--mp-dim-live);
         pointer-events: none;
       }
       .pop {

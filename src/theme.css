@@ -23,16 +23,18 @@
   inset: 0;
   background: var(--mp-bg);
 }
-/* Two rings, one light and one dark: whatever the map shows, one of them stands out. */
+/* Two rings, one light and one dark: whatever the map shows, one of them stands out. Both are drawn on top: the
+   map would cover an outline of its own element. */
 .mp-map:focus-visible {
-  outline: 2px solid var(--mp-focus);
-  outline-offset: -2px;
+  outline: none;
 }
 .mp-map:focus-visible::after {
   content: "";
   position: absolute;
-  inset: 2px;
-  border: 2px solid var(--mp-focus-rim);
+  inset: 0 0 var(--mp-attr-h); /* the credits lie over the rest */
+  border: 2px solid var(--mp-focus);
+  outline: 2px solid var(--mp-focus-rim);
+  outline-offset: -4px;
   pointer-events: none;
 }
 /* A file or link is being dragged over the map (My data). */
