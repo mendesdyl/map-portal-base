@@ -689,6 +689,134 @@ describe("the user's key in an error of a feature", () => {
   let abort: AbortController;
 });
 
+describe("the panel that app.json opens at the start", () => {
+  const LAZY = "x-lazy-panel";
+  class Lazy extends HTMLElement {
+    override textContent = "Here I am";
+    focusFirst = () => this.dispatchEvent(new Event("focused", { bubbles: true, composed: true }));
+  }
+  class Undrawn extends HTMLElement {
+    updateComplete = Promise.reject(new Error("boom"));
+  }
+  beforeEach(() => {
+    if (!customElements.get(LAZY)) customElements.define(LAZY, Lazy);
+    if (!customElements.get("x-undrawn")) customElements.define("x-undrawn", Undrawn);
+  });
+
+  /** Starts with `defaultPanel` set to a panel of a feature, or to another id. */
+  async function startWith(over: Partial<PanelDef>, id = "own") {
+    sites["one"] = site("One", [pins("a")], { ui: { defaultPanel: id } });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const own: Feature = {
+      id: "own",
+      setup: (api) => api.panel({ id: "own", label: "Own", icon: "help", tag: LAZY, order: 1, ...over }),
+    };
+    const mount = newMount();
+    const focused = vi.fn();
+    mount.addEventListener("focused", focused);
+    const started = await start("one", { mount, features: [...standard(), pinsFeature(), own] });
+    const drawer = async () => {
+      await new Promise((done) => setTimeout(done));
+      await settled(started.portal);
+      const el = shellRoot(mount).querySelector<HTMLElement>("#drawer")!;
+      return el.hidden ? null : el;
+    };
+    return { ...started, drawer, focused, errors };
+  }
+  /** A `load` that waits for the test. */
+  function byHand() {
+    let done!: () => void;
+    const loaded = new Promise<void>((resolve) => (done = resolve));
+    return { load: vi.fn(() => loaded), done };
+  }
+
+  it("is there at once when its code is, and otherwise once that has loaded; the focus stays", async () => {
+    const ready = await startWith({});
+    expect(ready.ctx.shell.open).toBe("own");
+    expect((await ready.drawer())?.textContent).toContain("Here I am");
+    ready.portal.dispose();
+
+    const { load, done } = byHand();
+    const { ctx, drawer, focused } = await startWith({ load });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(await drawer()).toBeNull();
+    done();
+    expect((await drawer())?.textContent).toContain("Here I am");
+    expect(ctx.shell.open).toBe("own");
+    expect(focused).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+    await ctx.shell.openPanel("own", false);
+    expect(focused).toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<PanelDef>]>([
+    ["has no element", { tag: "x-missing" }],
+    ["cannot be loaded", { load: () => Promise.reject(new Error("offline")) }],
+    [
+      "cannot even start to load",
+      {
+        load: () => {
+          throw new Error("boom");
+        },
+      },
+    ],
+    ["cannot draw itself", { tag: "x-undrawn" }],
+  ])("says so when it %s, and the others can be opened", async (_what, over) => {
+    const { mount, ctx, drawer, errors } = await startWith(over);
+    expect((await drawer())?.querySelector('[role="alert"]')?.textContent).toContain(
+      "This panel could not be shown",
+    );
+    expect(errors.mock.calls.map(([said]) => String(said))).toEqual([
+      expect.stringContaining('Panel "own" broke'),
+    ]);
+    await ctx.shell.openPanel("layers");
+    expect((await drawer())?.querySelector('[role="alert"]')).toBeNull();
+    expect(shellRoot(mount).querySelector("mp-layers-panel")).not.toBeNull();
+  });
+
+  it("stays away when the user was faster, or the portal has gone", async () => {
+    const actions: [(s: Awaited<ReturnType<typeof startWith>>) => unknown, string | null][] = [
+      [({ ctx }) => ctx.shell.openPanel("help"), "help"],
+      [
+        async ({ ctx }) => {
+          await ctx.shell.openPanel("help");
+          await ctx.shell.openPanel(null);
+        },
+        null,
+      ],
+      [({ mount }) => shellRoot(mount).querySelector<HTMLElement>('[data-action="full-map"]')!.click(), null],
+      [({ portal }) => portal.dispose(), null],
+    ];
+    for (const [act, open] of actions) {
+      const { load, done } = byHand();
+      const started = await startWith({ load });
+      await act(started);
+      done();
+      await new Promise((later) => setTimeout(later));
+      expect(started.ctx.shell.open).toBe(open);
+      expect(started.errors).not.toHaveBeenCalled();
+      started.portal.dispose();
+    }
+  });
+
+  it("can be a button that opens part of another panel, and on a phone it stays closed", async () => {
+    const { mount, ctx, drawer, portal } = await startWith({}, "active");
+    expect((await drawer())?.querySelector("mp-layers-panel")).not.toBeNull();
+    expect(ctx.shell.open).toBe("layers");
+    const expanded = shellRoot(mount).querySelectorAll<HTMLElement>('[data-panel][aria-expanded="true"]');
+    expect([...expanded].map((b) => b.dataset["panel"])).toEqual(["active"]);
+    portal.dispose();
+    const matchMedia = window.matchMedia.bind(window);
+    vi.spyOn(window, "matchMedia").mockImplementation((q) =>
+      matchMedia(q.includes("640px") ? "(min-width: 1px)" : q),
+    );
+    const { load } = byHand();
+    const phone = await startWith({ load });
+    expect(await phone.drawer()).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+  });
+});
+
 describe("starting", () => {
   it("says which feature took a name twice, and leaves the mount alone", async () => {
     const mount = newMount();

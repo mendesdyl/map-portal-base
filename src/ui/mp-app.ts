@@ -36,6 +36,8 @@ export class MpApp extends MpElement implements Shell {
   declare fullMap: boolean;
   private panelEls = new Map<string, PanelElement>();
   private initialised = false;
+  /** Somebody opened or closed a panel, or hid them all: the default panel must not come after that. */
+  private chosen = false;
   /** Panel that was open when Full map was entered; restored by Show panels. */
   private restoreOpen: string | null = null;
 
@@ -100,11 +102,12 @@ export class MpApp extends MpElement implements Shell {
     window.removeEventListener("keydown", this.onKey);
   }
 
-  // Open app.json ui.defaultPanel once the context arrives. Focus is left where it is.
+  // Open app.json ui.defaultPanel once the context arrives.
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     super.willUpdate(changed);
     if (this.initialised || !this.ctx) return;
     this.initialised = true;
+    this.chosen = false;
     // Tell the map layer what floats over it, so zoom-to-fit keeps targets in the clear area.
     this.ctx.map.map.set(COVERS_KEY, this.coveredRects);
     // Counts that live outside AppState (e.g. the cart) tell the shell when to re-render.
@@ -119,7 +122,21 @@ export class MpApp extends MpElement implements Shell {
     const id = resolveUi(this.ctx.config.app).defaultPanel;
     // On phones the drawer covers the whole map, so it stays closed until asked for.
     const phone = window.matchMedia?.("(max-width: 640px)").matches ?? false;
-    if (id && !phone && this.panels().some((p) => p.id === id)) this.open = id;
+    const panel = id && !phone ? this.panelDef(id) : undefined;
+    if (panel) void this.openDefault(panel);
+  }
+
+  /** Nobody asked for this one, so the focus is left where it is, and it gives way to what the user does. */
+  private async openDefault(def: PanelDef): Promise<void> {
+    const p = def.opens ? this.panelDef(def.opens.panel) : def;
+    if (!p) return;
+    // With its code there it is part of the first picture.
+    if (p.load || !customElements.get(p.tag)) await this.load(p);
+    if (!this.isConnected || this.chosen) return;
+    this.open = p.id;
+    this.via = def.opens ? def.id : null;
+    await this.updateComplete;
+    await this.drawn(p);
   }
 
   /** Rects (viewport px) of the UI over the map right now; hidden or empty elements measure zero and drop out. */
@@ -163,6 +180,7 @@ export class MpApp extends MpElement implements Shell {
    * (Active layers) opens another panel and asks it to reveal a section.
    */
   async openPanel(id: string | null, toggle = true): Promise<void> {
+    this.chosen = true;
     const prevKey = this.railKey();
     const def = id ? this.panelDef(id) : undefined;
     const target = def?.opens?.panel ?? id;
@@ -177,12 +195,7 @@ export class MpApp extends MpElement implements Shell {
     if (this.open) {
       const el = this.panelEls.get(this.open);
       let handled = false;
-      try {
-        await el?.updateComplete;
-      } catch (e) {
-        if (loadDef) this.cannotShow(loadDef, e);
-        await this.updateComplete;
-      }
+      if (loadDef) await this.drawn(loadDef);
       if (!this.isConnected) return;
       try {
         if (def?.opens) handled = el?.reveal?.(def.opens.section) ?? false;
@@ -341,6 +354,16 @@ export class MpApp extends MpElement implements Shell {
     }
   }
 
+  /** Waits until the open panel has drawn itself. When it cannot, the drawer says so. */
+  private async drawn(p: PanelDef): Promise<void> {
+    try {
+      await this.panelEls.get(p.id)?.updateComplete;
+    } catch (e) {
+      this.cannotShow(p, e);
+      await this.updateComplete;
+    }
+  }
+
   /**
    * Phones only (hidden by CSS elsewhere): a chevron at an end of the rail that has buttons scrolled out of
    * view. It is a visible cue and a tap target. Keyboard and screen-reader users reach every rail button by
@@ -467,6 +490,7 @@ export class MpApp extends MpElement implements Shell {
   }
 
   private async setFull(on: boolean) {
+    this.chosen = true;
     if (on) this.restoreOpen = this.open;
     this.fullMap = on;
     this.open = on ? null : this.restoreOpen;
