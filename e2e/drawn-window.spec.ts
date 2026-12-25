@@ -1,6 +1,6 @@
 // What the map drew is what everything else speaks about, however far the clock has moved since.
 import { expect, test, type Page } from "@playwright/test";
-import { editLayers, openApp, openFrom, openOnTheMap, prepare } from "./helpers";
+import { editLayers, openApp, openFrom, openOnTheMap, prepare, state } from "./helpers";
 import { makePng } from "./png";
 
 const NOW = "2026-12-14T12:34:00Z";
@@ -122,6 +122,37 @@ for (const [what, later] of [
     expect(drawn("both")).toHaveLength(2);
   });
 }
+
+test("a day that goes on: a layer of minutes says that it shows the last 24 hours instead", async ({
+  page,
+}) => {
+  const drawn = await open(page, "?v=-68,38,5&l=sst-mur&l=hours&d=2026-12-13");
+  await expect.poll(() => drawn("hours")).toEqual(["2026-12-12T23:59Z_2026-12-13T23:59Z"]);
+  const notice = page.locator("mp-status .msg", { hasText: " shows " });
+  const expectBadge = async (texts: string[]) => {
+    const card = await openOnTheMap(page);
+    await expect(card.locator("li", { hasText: HOURS }).locator(".badge")).toHaveText(texts);
+    await page.keyboard.press("Escape"); // the drawer covers the date bar on phones
+  };
+  await expectBadge([]);
+  await expect(notice).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Next date" }).click();
+  await expect.poll(() => drawn("hours")).toContain("2026-12-13T12:30Z_2026-12-14T12:30Z");
+  expect((await state(page)).when).toEqual({ unit: "day", end: "2026-12-14", days: 1 });
+  await expectBadge(["24 hours to 2026-12-14 12:30 UTC"]);
+  await expect(notice).toContainText(`${HOURS} shows 24 hours, not 1 day.`);
+
+  // Hours later the map still shows the same, and so do the popup and the card.
+  await page.clock.setSystemTime(new Date("2026-12-14T20:00:00Z"));
+  expect(await clickedRow(page, HOURS)).toContain("24 hours to 2026-12-14 12:30 UTC");
+  await expectBadge(["24 hours to 2026-12-14 12:30 UTC"]);
+
+  await notice.getByRole("button", { name: "Use 24 hours" }).click();
+  await expect.poll(() => drawn("hours")).toContain("2026-12-13T20:00Z_2026-12-14T20:00Z");
+  await expectBadge([]);
+  await expect(notice).toHaveCount(0);
+});
 
 test("when a later choice draws the layer again, all of them move along", async ({ page }) => {
   const drawn = await open(page, "?v=-68,38,5&l=hours&d=2026-12-14,3d");

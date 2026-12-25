@@ -100,6 +100,18 @@ describe("a layer that takes a window", () => {
     expect(at("2026-12-14T18:39:59Z")).toEqual(minuteWindow("2026-12-14T18:30Z", 1440));
     expect(at("2026-12-14T18:40:00Z")).toEqual(minuteWindow("2026-12-14T18:40Z", 1440));
   });
+  it("leaves something out of a day that goes on: its minutes begin the day before and end too soon", () => {
+    const today = dayWindow("2026-12-14");
+    const allAt = (time: string) =>
+      showsAll(minutes(10, 1440), today, layerWindow(minutes(10, 1440), today, new Date(time)));
+    expect(allAt("2026-12-14T18:37:00Z")).toBe(false);
+    expect(allAt("2026-12-14T23:59:00Z")).toBe(false); // the newest step is 23:50
+    expect(allAt("2026-12-15T18:37:00Z")).toBe(true);
+    // Drawn while the day went on, and looked at later.
+    expect(showsAll(minutes(10, 1440), today, minuteWindow("2026-12-14T23:59Z", 1440))).toBe(true);
+    expect(showsAll(minutes(10, 1440), today, minuteWindow("2026-12-13T23:59Z", 1440))).toBe(false);
+    expect(showsAll(minutes(10, 720), today, minuteWindow("2026-12-14T23:59Z", 720))).toBe(false);
+  });
 });
 
 describe("for any window and any layer", () => {

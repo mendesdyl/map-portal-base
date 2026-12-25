@@ -8,7 +8,7 @@
 // it draws it, and keeps it with that clock (services/activeSources.ts). Whoever speaks about the layer reads it
 // there: worked out again later, it could be another window than the one on the map.
 import { isSubDaily, parseStep, snapInstant } from "../core/steps";
-import { toInstant } from "../core/dates";
+import { instantAt, toInstant } from "../core/dates";
 import type { LengthRange, TimeTemplate, When } from "../core/types";
 import {
   dayWindow,
@@ -53,22 +53,23 @@ export function layerWindow(time: TimeTemplate | undefined, when: When, at: Date
 
 const minutesIn = (w: When) => (w.unit === "day" ? w.days * MAX_MINUTES : w.minutes);
 
-/** Whether `shown` has the length of `asked`, as far as its unit can say it. */
-function sameLength(asked: When, shown: When): boolean {
+/** Whether `shown` is all of `asked`, as far as its unit can say it. */
+function coversAll(asked: When, shown: When): boolean {
   // A layer of days shows the day of a slot, like every other daily layer.
   if (isSlot(asked) && shown.unit === "day" && shown.days === 1) return true;
-  // The last 24 hours touch two days, so one day is as long but leaves out a part.
-  const allDays = shown.unit === "minute" || shown.days === toDayWindow(asked).days;
-  return allDays && minutesIn(shown) === minutesIn(asked);
+  if (minutesIn(shown) !== minutesIn(asked)) return false;
+  // As many minutes can still be other ones. The last 24 hours touch two days, and a day that goes on is not over.
+  if (shown.unit === "day") return shown.days === toDayWindow(asked).days;
+  return asked.unit === "minute" || shown.end === instantAt(endDay(asked), "23:59");
 }
 
 /**
- * Whether a layer with this `time` can show the length that it is asked for, when `shown` is what it shows. One picture
+ * Whether a layer with this `time` shows all that it is asked for, when `shown` is what it shows. One picture
  * of a layer that takes no window stands for its whole step: a day, a month, a year, or for a slot the day it is on
  * while no time is chosen. A layer that does not change with time leaves nothing out.
  */
 export function showsAll(time: TimeTemplate | undefined, asked: When, shown: When): boolean {
-  if (!time || sameLength(asked, shown)) return true;
+  if (!time || coversAll(asked, shown)) return true;
   if (time.window) return false;
   const step = parseStep(time.step);
   if (step && isSubDaily(step)) return asked.unit === "day" && asked.days === 1;

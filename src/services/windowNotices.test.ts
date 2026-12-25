@@ -4,7 +4,7 @@ import type { AppState, Config, LayerInstance, When } from "../core/types";
 import { dayWindow, minuteWindow } from "../time/window";
 import { createActiveSources } from "./activeSources";
 import { createStatusBus } from "./status";
-import { watchWindowLengths } from "./windowNotices";
+import { shownText, watchWindowLengths } from "./windowNotices";
 
 const day = (max: number) => ({ day: { min: 1, max } });
 const source = (step: string, window?: object) => ({ source: { type: "x", time: { step, window } } });
@@ -47,6 +47,19 @@ describe("a length that a layer cannot show", () => {
     const last24 = minuteWindow("2026-12-14T18:37Z", 1440);
     expect(setup(last24, on("ten")).said()).toEqual(["Ten shows 2 days, not 24 hours."]);
     expect(setup(month, on("hours")).said()).toEqual(["Hours shows 24 hours, not 31 days."]);
+  });
+
+  it("is said of 24 hours that are not the day in the date bar", () => {
+    const today = dayWindow("2026-12-14");
+    const t = setup(dayWindow("2026-12-13"), on("hours"));
+    const badge = () => shownText(config.layers.get("hours")!, on("hours"), t.store.get(), t.active);
+    expect([t.said(), badge()]).toEqual([[], null]);
+    t.set({ when: today });
+    expect(t.said()).toEqual(["Hours shows 24 hours, not 1 day."]);
+    expect(badge()).toBe("24 hours to 2026-12-14 18:30 UTC");
+    t.status.list()[0]!.action!.run();
+    expect(t.store.get().when).toEqual(minuteWindow("2026-12-14T18:37Z", 1440));
+    expect([t.said(), badge()]).toEqual([[], null]);
   });
 
   it("is one message for all layers, so that it pushes no error off the list", () => {

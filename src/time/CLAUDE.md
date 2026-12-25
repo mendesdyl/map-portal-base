@@ -49,7 +49,8 @@ needs a new token here, or its own source type.
 - `window: { day?: { min, max }, minute?: { min, max } }`: the lengths it takes. `minute` goes with a step shorter than a day.
 - `layerWindow()` gives the nearest length when the one asked for is not among them. `showsAll()` says whether something is left out then, also
   for a layer without `window`. `services/windowNotices.ts` tells the user: the layer's card and the legend name the window it shows, and
-  for layers with a `window` one message offers the length that fits.
+  for layers with a `window` one message offers the length that fits. A layer of minutes only shows all of a day once that day is over: of
+  today it shows the last 24 hours, which began yesterday, and says so.
 
 ## Sub-daily layers
 
