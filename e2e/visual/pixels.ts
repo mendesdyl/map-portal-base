@@ -105,15 +105,20 @@ export function inkContrast(on: Pixels, off: Pixels, box: Box, scale: number): n
 }
 
 /**
- * How well a focus ring stands out: its best pixel in each piece of `piece` CSS px along the ring, and of those the
- * lowest but for one in twenty (pieces that hold only the soft end of a curve). null: there is no ring.
+ * How well a focus ring stands out: its best pixel in each square of 8 CSS px along the ring, and of those the lowest.
+ * Squares that hold less than a quarter of a 2 px ring's way through them (the soft end of a curve) do not count.
+ * null: there is no ring.
  */
-export function ringContrast(on: Pixels, off: Pixels, box: Box, scale: number, piece = 8): number | null {
-  const best = new Map<string, number>();
+export function ringContrast(on: Pixels, off: Pixels, box: Box, scale: number): number | null {
+  const side = 8 * scale;
+  const squares = new Map<string, { best: number; pixels: number }>();
   for (const { i, x, y } of changed(on, off, box, scale)) {
-    const key = `${Math.floor(x / scale / piece)},${Math.floor(y / scale / piece)}`;
-    best.set(key, Math.max(best.get(key) ?? 0, ratio(luminanceAt(on, i), luminanceAt(off, i))));
+    const key = `${Math.floor(x / side)},${Math.floor(y / side)}`;
+    const square = squares.get(key) ?? { best: 0, pixels: 0 };
+    squares.set(key, square);
+    square.pixels++;
+    square.best = Math.max(square.best, ratio(luminanceAt(on, i), luminanceAt(off, i)));
   }
-  const all = [...best.values()].sort((a, b) => a - b);
-  return all.length ? all[Math.floor(all.length / 20)]! : null;
+  const ring = [...squares.values()].filter((s) => s.pixels >= (side * 2 * scale) / 4);
+  return ring.length ? Math.min(...ring.map((s) => s.best)) : null;
 }

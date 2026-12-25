@@ -20,7 +20,7 @@ export const strip = (page: Page, what: "" | "ink" | "rings") =>
       ink: `*, *::before, *::after, *::placeholder { -webkit-text-fill-color: transparent !important;
               text-decoration-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; }
             svg { visibility: hidden !important; }`,
-      rings: "* { outline-color: transparent !important; } *:focus-visible { box-shadow: none !important; }",
+      rings: "* { outline-color: transparent !important; } .mp-map::after { visibility: hidden !important; }",
     };
     const w = window as unknown as { __strip?: CSSStyleSheet };
     const sheet = (w.__strip ??= new CSSStyleSheet());
@@ -54,9 +54,19 @@ export const marks = (page: Page): Promise<Mark[]> =>
       return Boolean(hit && el.contains(hit));
     };
     const host = (el: Element) => (el.getRootNode() as Partial<ShadowRoot>).host?.localName ?? "page";
+    /** Less than three quarters of its height is in view: the line at the edge of what scrolls. */
+    const scrolledOut = (el: Element, r: DOMRect) => {
+      let [top, bottom] = [r.top, r.bottom];
+      for (let n: Node | null = el; n; n = parent(n)) {
+        if (!(n instanceof Element) || getComputedStyle(n).overflowY === "visible") continue;
+        const b = n.getBoundingClientRect();
+        [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
+      }
+      return bottom - top < r.height * 0.75;
+    };
     const add = (el: Element, r: DOMRect, what: string, least: number) => {
       if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0) return;
-      if (r.top > innerHeight || r.left > innerWidth || !onTop(el, r)) return;
+      if (r.top > innerHeight || r.left > innerWidth || scrolledOut(el, r) || !onTop(el, r)) return;
       out.push({ name: `${host(el)}: ${what}`, least, x: r.x, y: r.y, width: r.width, height: r.height });
     };
     const walk = (root: ParentNode) => {

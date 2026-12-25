@@ -19,3 +19,13 @@
 - `playwright.config.ts` seeds localStorage `mp.tour.v1` so the first-visit tour prompt never shows; a test that wants it uses `test.use({ storageState: { cookies: [], origins: [] } })`. Notices are tested by routing `**/config/notices.json` to a fixture with dates relative to today.
 - `pages/two-portals.html` starts two portals on one page (`window.__portals`), the second with a source type, tool and panel of its own from
   `src/fixtures/pinsFeature.ts`. It is built only when `E2E_PAGES` is set, as `playwright.config.ts` does, so it is never published.
+
+## visual/: how a portal looks
+
+- `scenes.ts` opens the demo (`pages/look.html`, with map tools) with fixed data, clock and one of three backdrops (black, white, busy), and
+  `VIEWS` brings every surface on screen. A new surface gets a view, and with it every test here.
+- `contrast.spec.ts` compares a picture with one without text and icons, and works out WCAG contrast from the pixels. `focus.spec.ts` does so for
+  focus rings, and runs axe on every view in every mode. `layout.spec.ts` checks by geometry that nothing covers a control, from 320 to 1920 px.
+- `shots.spec.ts` compares pictures of each surface with those in `shots/`. They are made on Linux, where CI runs, and are only compared there.
+  When a look changes on purpose, make them again with `pnpm shots` (needs Docker), look at the changes, and commit them.
+- These run in the `desktop` project only: they set the size themselves.

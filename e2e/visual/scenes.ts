@@ -57,7 +57,7 @@ export async function openScene(page: Page, { look = "base", box, layers = "", n
   await mockCoverage(page.context());
   shown.set(page, shown.get(page) ?? "busy");
   // Everything that draws a map is the backdrop, or clear: the data layers stay in the list and the legend.
-  await page.route(/^https?:\/\/(?!localhost)\S*\/\d+\/\d+\/\d+(\.\w+)?$/, (route) =>
+  await page.route(/^https?:\/\/(?!localhost)\S*\/\d+\/\d+\/\d+(\.\w+)?(\?\w+)?$/, (route) =>
     route.fulfill({
       contentType: "image/png",
       headers: CORS,
@@ -79,17 +79,30 @@ export async function openScene(page: Page, { look = "base", box, layers = "", n
 
 /** Put another picture under the portal, without loading the page again. */
 export async function setBackdrop(page: Page, backdrop: Backdrop) {
-  if (shown.get(page) === backdrop) return;
   shown.set(page, backdrop);
-  await page.evaluate(() => {
+  await page.evaluate((name) => {
     const { map } = (window as unknown as Window_).__mp.map;
     for (const layer of map.getAllLayers()) {
-      const source = layer.getSource() as { getUrls?(): string[] | null; refresh(): void } | null;
-      if (source?.getUrls?.()?.some((u) => u.includes("arcgisonline"))) source.refresh(); // the basemap
+      const source = layer.getSource() as { getUrls?(): string[] | null; setUrl(url: string): void } | null;
+      const url = source?.getUrls?.()?.find((u) => u.includes("arcgisonline")); // the basemap
+      // An address of its own: the browser would show the tiles it has for one that it knows.
+      if (url) source!.setUrl(`${url.split("?")[0]}?${name}`);
     }
-  });
+  }, backdrop);
   await waitForRender(page);
+  expect(await mapShows(page), "the picture on the map").toBe(backdrop);
 }
+
+/** What the lowest canvas of the map has on it, so that no test measures over another backdrop than it says. */
+const mapShows = (page: Page): Promise<Backdrop> =>
+  page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(".mp-map canvas")!;
+    const { data } = canvas.getContext("2d")!.getImageData(0, canvas.height >> 2, canvas.width, 1);
+    const colours = new Set<string>();
+    for (let i = 0; i < data.length; i += 4) colours.add(data.slice(i, i + 3).join(","));
+    if (colours.size > 2) return "busy";
+    return (colours.has("0,0,0") ? "black" : "white") as "black" | "white";
+  });
 
 export type Surface = "glass" | "solid" | "contrast";
 /** Choose the mode as the Display settings do. Chromium cannot pretend to a system that wants solid panels. */
@@ -119,7 +132,7 @@ export const noData = async (page: Page) => {
     const { date, layers } = store.get();
     const { uid } = layers.find((l) => l.id === "level")!;
     status.push({
-      level: "info",
+      level: "error", // the others go away by themselves
       text: `Sea level anomaly has no data for ${date}.`,
       uid: `${uid}:look`,
       noData: { layerId: "level", date, layerUid: uid },

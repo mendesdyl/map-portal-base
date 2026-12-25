@@ -26,7 +26,7 @@ const SURFACES = [
   ".ol-zoom",
   ".mp-scale-metric",
   ".mp-scale-imperial",
-  "mp-status li",
+  "mp-status .msg",
   "mp-nodata-notice .notice",
   "mp-datebar .bar",
   "mp-datebar .pill",
