@@ -9,6 +9,8 @@ export default defineConfig({
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   snapshotPathTemplate: "e2e/visual/shots/{arg}{ext}",
+  // A picture that is missing fails: written on the first try, it would pass on the second.
+  updateSnapshots: "none",
   // Two machines may round a colour differently, by one or two steps of 255. Anything more is a change.
   expect: { toHaveScreenshot: { threshold: 0.01, maxDiffPixels: 0, animations: "disabled" } },
   use: {
