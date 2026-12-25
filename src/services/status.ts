@@ -1,4 +1,5 @@
 // Transient status messages ("Loading layer…", errors). Kept out of AppState: not part of the URL.
+import type { When } from "../core/types";
 
 export interface StatusMessage {
   level: "info" | "busy" | "error";
@@ -10,9 +11,10 @@ export interface StatusMessage {
   /**
    * Set when the message means "this layer has no data for this date". These are not shown in the status
    * bar at the top: the no-data notice above the date bar renders them (with a jump to the last day).
+   * `when` is what the layer shows of the window that is asked for.
    * `layerUid` names the layer instance when the message's own `uid` is a different key.
    */
-  noData?: { layerId: string; date: string; time?: string | null; layerUid?: string };
+  noData?: { layerId: string; when: When; layerUid?: string };
 }
 
 export interface StatusEntry extends StatusMessage {

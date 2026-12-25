@@ -1,14 +1,15 @@
 // "arcgis-image": an ArcGIS ImageServer/MapServer export endpoint, asked
 // for as tiles: one image per view would stop at the date line and be fetched again on every move.
-// The date goes in `time=` as epoch ms. A status error appears when nothing in view could be loaded.
+// The day or slot goes in `time=` as epoch ms, a window as its first and last one. A status error appears when nothing in view could be loaded.
 import type ImageTile from "ol/ImageTile";
 import TileLayer from "ol/layer/Tile";
 import TileArcGISRest from "ol/source/TileArcGISRest";
 import type Tile from "ol/Tile";
 import TileState from "ol/TileState";
 import { isCorsHost } from "../../core/config";
-import type { ArcGisImageSource, LayerInstance, AppState } from "../../core/types";
-import { millis } from "../../time/calendar";
+import type { ArcGisImageSource, When } from "../../core/types";
+import { windowMillis } from "../../time/calendar";
+import { momentOf } from "../../time/window";
 import type { LayerFactory } from "../registry";
 import { focusTiles } from "../tileFocus";
 import { reportTiles } from "./tileReports";
@@ -18,21 +19,21 @@ export function serviceRoot(url: string): string {
   return url.replace(/\/export(Image)?\/?$/, "");
 }
 
-/** Request params for a date: the layer's own params plus `time=` for dated services. */
-export function imageParams(src: ArcGisImageSource, inst: LayerInstance, state: AppState) {
+/** Request params: the layer's own params plus `time=` for dated services. */
+export function imageParams(src: ArcGisImageSource, when: When) {
   const params: Record<string, string | number> = { ...src.params };
-  if (src.time) params["time"] = millis(inst.date ?? state.date);
+  if (src.time) params["time"] = src.time.window ? windowMillis(when).join(",") : Date.parse(momentOf(when));
   return params;
 }
 
-export const arcgisImageLayer: LayerFactory = (cfg, inst, state, ctx) => {
+export const arcgisImageLayer: LayerFactory = (cfg, inst, when, ctx) => {
   const src = cfg.source as ArcGisImageSource;
   const title = cfg.shortTitle ?? cfg.title;
   /** Tiles not asked for because the service key is missing: that says nothing about the service. */
   const keyless = new WeakSet<Tile>();
   const source = new TileArcGISRest({
     url: serviceRoot(src.url),
-    params: imageParams(src, inst, state),
+    params: imageParams(src, when),
     tileLoadFunction: (tile, url) => {
       const keyed = ctx.withKey ? ctx.withKey(cfg, url, inst.uid) : url;
       if (keyed === undefined) {
@@ -50,8 +51,8 @@ export const arcgisImageLayer: LayerFactory = (cfg, inst, state, ctx) => {
   const unfocus = focusTiles(source, layer, ctx);
   return {
     layer,
-    update(next, st) {
-      const params = imageParams(src, next, st);
+    update(_inst, next) {
+      const params = imageParams(src, next);
       if (params["time"] === source.getParams()["time"]) return;
       reports.reset();
       source.updateParams(params);

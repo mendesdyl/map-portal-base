@@ -1,43 +1,45 @@
-// Bottom date control: step back/forward by the active layers' finest native step, pick a date,
-// optional range end (To), time of day (used by sub-daily layers), and a scrubbable strip of recent days.
+// Bottom date control: step back/forward by the active layers' finest native step, pick the day that the window
+// ends on, its time of day (used by sub-daily layers), its length (when a layer takes a window) or its first day
+// (From), and a scrubbable strip of recent days. What it does to the window is in core/dateBar.ts.
 // Keyboard: [ and ] step the date anywhere outside text inputs.
 import { html, css, nothing } from "lit";
 import { MpElement } from "./base";
 import { icon } from "./icons";
-import type { AppState, IsoDate, IsoTime } from "../core/types";
-import { setDate, setDateEnd } from "../core/actions";
-import { isIsoDate, parseIsoDate, latestDate, stripWindow } from "../core/dates";
+import type { AppState, IsoDate, IsoTime, When } from "../core/types";
+import { setWhen } from "../core/actions";
+import { addDays, isIsoDate, parseIsoDate, latestDate, stripWindow, todayUtc } from "../core/dates";
 import { resolveUi } from "../core/ui";
-import {
-  atLatest,
-  finestStep,
-  slotsOfDay,
-  snapDateTime,
-  snapToStep,
-  stepDate,
-  subDailyLayers,
-  type Step,
-} from "../core/steps";
+import { finestStep, slotLayers, slotsOfDay, subDailyLayers } from "../core/steps";
 import {
   hourOptions,
   limitFor,
   minuteOptions,
   nearestAvailable,
-  stepAvailable,
   unionSlots,
   type TimeOption,
 } from "../core/slots";
-import { latestSlotFor } from "../services/latestDates";
+import { newestWindow } from "../services/latestDates";
+import { endDay, hasDay, MAX_DAYS, moveEnd, resizeWindow, sameWhen } from "../time/window";
 import {
-  initialToOpen,
+  atTime,
+  fromHiddenWithValue,
+  fromToggleLabel,
+  fromValue,
+  initialFromOpen,
+  lengthFrom,
+  lengthOptions,
+  lengthValue,
+  neighbour,
   pillLabel,
   pillText,
   compactQuery,
   isCollapsed,
   gainedSubDaily,
   readCollapsed,
-  toHiddenWithValue,
-  toToggleLabel,
+  settled,
+  shownTime,
+  showsTime,
+  windowFrom,
   writeCollapsed,
 } from "../core/dateBar";
 
@@ -58,11 +60,11 @@ const fmtLong: Readonly<Intl.DateTimeFormat> = new Intl.DateTimeFormat("en", {
 export class MpDatebar extends MpElement {
   static override properties = {
     ...MpElement.properties,
-    toOpen: { state: true },
+    fromOpen: { state: true },
     collapsed: { reflect: true, type: Boolean },
   };
-  /** Ephemeral UI state: is the To control shown? (starts open when the URL carried d2=) */
-  declare toOpen: boolean;
+  /** Ephemeral UI state: is the From control shown? (starts open when the URL carried several days) */
+  declare fromOpen: boolean;
   /** Is the bar shown as its pill right now: the saved preference, or the automatic short-viewport rule. */
   declare collapsed: boolean;
   /** UI preference (localStorage, not the URL): the user retracted the bar. Never set by the automatic rule. */
@@ -76,12 +78,12 @@ export class MpDatebar extends MpElement {
   /** Uids of the sub-daily layers last seen (null before the first look), to notice one being added. */
   private subUids: string[] | null = null;
   private compactMq: MediaQueryList | null = null;
-  private toInit = false;
+  private ready = false;
   private unsubSlots: (() => void) | null = null;
 
   constructor() {
     super();
-    this.toOpen = false;
+    this.fromOpen = false;
     this.collapsed = false;
   }
 
@@ -104,9 +106,9 @@ export class MpDatebar extends MpElement {
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     super.willUpdate(changed);
-    if (!this.toInit && this.ctx) {
-      this.toInit = true;
-      this.toOpen = initialToOpen(this.state.dateEnd);
+    if (!this.ready && this.ctx) {
+      this.ready = true;
+      this.fromOpen = initialFromOpen(this.state.when, this.lengths().length > 0);
       this.pref = readCollapsed(this.ctx.storage.local);
       this.watchHeight();
       this.unsubSlots = this.ctx.slots.subscribe(() => this.requestUpdate());
@@ -127,44 +129,40 @@ export class MpDatebar extends MpElement {
   }
 
   protected override updated(): void {
-    this.reconcileTime();
+    this.settle();
   }
 
-  /** Sub-daily layers that follow the app date: they decide whether the time controls exist. */
+  /** Layers with hours and minutes that follow the portal's window. */
   private subs() {
     return subDailyLayers(this.state, this.ctx.config);
   }
 
-  /** Times with a file on `date` for those layers, snapped to the shown grid; null when unknown. */
-  private available(date: IsoDate): IsoTime[] | null {
-    const subs = this.subs();
-    if (!subs.length) return null;
-    const grid = finestStep(this.state, this.ctx.config);
-    return unionSlots(
-      subs.map((l) => this.ctx.slots.slotsFor(l.inst.id, date)),
-      grid,
-    );
+  /** The lengths on offer; none when no layer on the map takes a window. */
+  private lengths() {
+    return lengthOptions(this.state, this.ctx.config);
   }
 
-  /**
-   * Keep the time consistent with the layers: no sub-daily layer means no time in the state (so no
-   * stale THH:mmZ in the URL); otherwise a time with no file on the selected day moves to the nearest
-   * slot that has one (same or earlier first, never past now). A day with no slots keeps its time.
-   */
-  private reconcileTime(): void {
-    const s = this.state;
-    const subs = this.subs();
-    if (!subs.length) {
-      if (s.time !== null)
-        this.ctx.store.update((st) => (st.time === null ? st : setDate(st, st.date, null)));
-      return;
-    }
-    this.ctx.slots.ensure();
-    // No time yet means 00:00 on the map (and in the selects): move it only when 00:00 has no file that day.
-    const current = s.time ?? ("00:00" as IsoTime);
-    const grid = finestStep(s, this.ctx.config);
-    const t = nearestAvailable(this.available(s.date), snapToStep(current, grid), limitFor(s.date));
-    if (t && t !== current) this.ctx.store.update((st) => setDate(st, st.date, t));
+  /** Times with a file on `date` for the layers that show a slot, on the shown grid; null when unknown. */
+  private readonly available = (date: IsoDate): IsoTime[] | null => {
+    const layers = slotLayers(this.state, this.ctx.config);
+    if (!layers.length) return null;
+    const grid = finestStep(this.state, this.ctx.config);
+    return unionSlots(
+      layers.map((l) => this.ctx.slots.slotsFor(l.inst.id, date)),
+      grid,
+    );
+  };
+
+  private show(change: (s: AppState) => When): void {
+    this.ctx.store.update((s) => setWhen(s, change(s)));
+  }
+
+  /** Keep the window to what the layers on the map can show (see `settled`). */
+  private settle(): void {
+    const { config, slots } = this.ctx;
+    if (slotLayers(this.state, config).length) slots.ensure();
+    const when = settled(this.state, config, this.available);
+    if (!sameWhen(when, this.state.when)) this.show(() => when);
   }
 
   private focusSoon(sel: string) {
@@ -193,19 +191,19 @@ export class MpDatebar extends MpElement {
     this.focusSoon(on ? ".pill" : ".collapse");
   }
 
-  private toggleTo() {
-    this.toOpen = !this.toOpen;
-    if (this.toOpen) this.focusSoon("#end");
+  private toggleFrom() {
+    this.fromOpen = !this.fromOpen;
+    if (this.fromOpen) this.focusSoon("#from");
   }
 
-  private clearTo() {
-    this.ctx.store.update((st) => setDateEnd(st, null));
-    this.toOpen = false;
+  private clearFrom() {
+    this.show((s) => resizeWindow(s.when, "day", 1));
+    this.fromOpen = false;
     this.focusSoon(".to-toggle");
   }
 
   protected override watches(n: AppState, p: AppState): boolean {
-    return n.date !== p.date || n.time !== p.time || n.dateEnd !== p.dateEnd || n.layers !== p.layers;
+    return !sameWhen(n.when, p.when) || n.layers !== p.layers;
   }
 
   override connectedCallback(): void {
@@ -223,7 +221,7 @@ export class MpDatebar extends MpElement {
     this.compactMq = null;
     this.unsubSlots?.();
     this.unsubSlots = null;
-    this.toInit = false;
+    this.ready = false;
   }
 
   private onKey = (e: KeyboardEvent) => {
@@ -236,69 +234,65 @@ export class MpDatebar extends MpElement {
     }
   };
 
-  /** The slot one step away: the previous / next one with a file when a sub-daily layer is active. */
-  private neighbour(dir: 1 | -1): { date: IsoDate; time: IsoTime | null } | null {
-    const s = this.state;
-    const fine = finestStep(s, this.ctx.config);
-    if (!this.subs().length) return stepDate(s.date, s.time, fine, dir);
-    const grid = slotsOfDay(fine);
-    return stepAvailable(s.date, snapToStep(s.time ?? "00:00", fine), dir, (d) => this.available(d), grid);
-  }
-
   step(dir: 1 | -1): void {
-    // Stepping forward past today / now is a no-op (both paths clamp to now).
-    const next = this.neighbour(dir);
-    if (next) this.ctx.store.update((st) => setDate(st, next.date, next.time));
+    // Stepping forward past today / now is a no-op.
+    const next = neighbour(this.state, this.ctx.config, dir, this.available);
+    if (next) this.show(() => next);
   }
 
   private onDate(e: Event) {
     const v = (e.target as HTMLInputElement).value;
-    if (isIsoDate(v)) this.ctx.store.update((s) => setDate(s, v)); // future dates clamp to today
+    if (isIsoDate(v)) this.show((s) => moveEnd(s.when, v)); // future dates clamp to today
     // Re-sync the input when the clamped value equals the current state (no re-render happens).
-    (e.target as HTMLInputElement).value = this.state.date;
+    (e.target as HTMLInputElement).value = endDay(this.state.when);
   }
 
   /** Hour or minute picked: combine with the other part (an hour keeps the nearest minute that has a file). */
   private onTimePart(part: "hour" | "minute", e: Event) {
     const v = (e.target as HTMLSelectElement).value;
-    const step = finestStep(this.state, this.ctx.config);
-    this.ctx.store.update((s) => {
-      const [hh = "00", mm = "00"] = snapToStep(s.time ?? "00:00", step).split(":");
+    const { config } = this.ctx;
+    this.show((s) => {
+      const [hh = "00", mm = "00"] = shownTime(s, config).split(":");
       let next = part === "hour" ? `${v}:${mm}` : `${hh}:${v}`;
-      if (part === "hour") {
-        const avail = this.available(s.date);
-        const inHour = slotsOfDay(step).filter((t) => t.startsWith(`${v}:`) && (!avail || avail.includes(t)));
-        next = nearestAvailable(inHour, next, limitFor(s.date)) ?? next;
+      if (part === "hour" && slotLayers(s, config).length) {
+        const day = endDay(s.when);
+        const avail = this.available(day);
+        const inHour = slotsOfDay(finestStep(s, config)).filter(
+          (t) => t.startsWith(`${v}:`) && (!avail || avail.includes(t)),
+        );
+        next = nearestAvailable(inHour, next, limitFor(day)) ?? next;
       }
-      const r = snapDateTime(s.date, next, step);
-      return setDate(s, r.date, r.time);
+      return atTime(s, config, next);
     });
     // Re-sync when the choice was clamped to now and the state did not change.
     this.requestUpdate();
   }
 
-  /** The newest slot to jump to: the first sub-daily layer's latest, else today (daily). */
-  private goLatest() {
-    const s = this.state;
-    const first = subDailyLayers(s, this.ctx.config)[0];
-    const slot = first ? latestSlotFor(this.ctx.config, this.ctx.latest, first.inst.id) : null;
-    this.ctx.store.update((st) =>
-      slot ? setDate(st, slot.date, slot.time) : setDate(st, latestDate(), st.time),
-    );
+  private onLength(e: Event) {
+    const { value } = e.target as HTMLSelectElement;
+    this.show((s) => lengthFrom(s.when, value));
+    this.requestUpdate();
   }
 
   /**
-   * Hour / minute selects, shown only while a sub-daily layer follows the date. They follow the finest
+   * Hour / minute selects, shown only while a layer needs them. They follow the finest
    * layer's slot grid; hours and minutes without a file that day are disabled (when the snapshot knows
-   * the day), and so is anything later than now. An hourly-only grid has no minute select.
+   * the day), and so is anything later than now. An hourly-only grid has no minute select. A window that ends
+   * between two steps, as one that ends now does, has its minute in the list too.
    */
-  private timeControls(step: Step, date: IsoDate, time: IsoTime | null) {
-    const slots = slotsOfDay(step);
-    const [hh = "00", mm = "00"] = snapToStep(time ?? "00:00", step).split(":");
+  private timeControls() {
+    const { config } = this.ctx;
+    const date = endDay(this.state.when);
+    const slots = slotsOfDay(finestStep(this.state, config));
+    const [hh = "00", mm = "00"] = shownTime(this.state, config).split(":");
     const avail = this.available(date);
     const limit = limitFor(date);
     const hours = hourOptions(slots, avail, limit);
     const minutes = minuteOptions(slots, avail, hh, limit);
+    if (minutes.length > 1 && !minutes.some((o) => o.value === mm)) {
+      minutes.push({ value: mm, disabled: false, noData: false });
+      minutes.sort((a, b) => Number(a.value) - Number(b.value));
+    }
     const opt = (o: TimeOption, cur: string) =>
       html`<option value=${o.value} ?selected=${o.value === cur} ?disabled=${o.disabled}>
         ${o.noData ? `${o.value} (no data)` : o.value}
@@ -334,26 +328,48 @@ export class MpDatebar extends MpElement {
     </span>`;
   }
 
-  private onEnd(e: Event) {
+  private onFrom(e: Event) {
     const v = (e.target as HTMLInputElement).value;
-    // Empty clears the range; a typed date is clamped to [date, latest] by setDateEnd.
-    this.ctx.store.update((s) => setDateEnd(s, isIsoDate(v) ? v : null));
-    (e.target as HTMLInputElement).value = this.state.dateEnd ?? "";
+    // Empty gives a single day; a typed date is brought into the 31 days up to the end.
+    this.show((s) => (isIsoDate(v) ? windowFrom(s.when, v) : resizeWindow(s.when, "day", 1)));
+    (e.target as HTMLInputElement).value = fromValue(this.state.when);
+  }
+
+  private lengthControl() {
+    const options = this.lengths();
+    if (!options.length) return nothing;
+    const value = lengthValue(this.state.when);
+    return html`<span class="time">
+      <label for="length">Length</label>
+      <select
+        id="length"
+        class="time-part"
+        title="How much time the map shows, up to the date"
+        .value=${value}
+        @change=${this.onLength}
+      >
+        ${options.map((o) => html`<option value=${o.value} ?selected=${o.value === value}>${o.label}</option>`)}
+      </select>
+    </span>`;
   }
 
   override render() {
-    const s = this.state;
-    const today = latestDate();
-    const step = finestStep(s, this.ctx.config);
-    const subDaily = this.subs().length > 0;
+    const { state: s } = this;
+    const { config } = this.ctx;
+    const { when } = s;
+    const end = endDay(when);
+    const withTime = showsTime(s, config);
+    // West of Greenwich the UTC day can be a day later than the user's. Only minutes can say how far it has come.
+    const latest = when.unit === "minute" ? todayUtc() : latestDate();
     // Rolling window centred on the selection, never past the latest selectable date.
-    const days = stripWindow(s.date, today, resolveUi(this.ctx.config.app).dateStripDays);
-    const atMax = subDaily ? this.neighbour(1) === null : atLatest(s.date, s.time, step);
+    const days = stripWindow(end, latest, resolveUi(config.app).dateStripDays);
+    const atMax = neighbour(s, config, 1, this.available) === null;
+    const length = this.lengthControl();
     if (this.collapsed) {
-      const text = pillText(s.date, s.time, subDaily);
+      const text = pillText(when, withTime);
       return html`<button
         class="pill"
-        aria-label=${pillLabel(text, subDaily && !!s.time)}
+        aria-label=${pillLabel(text, withTime && when.unit === "minute")}
         title="Show the date bar"
         @click=${() => this.setCollapsed(false)}
       >
@@ -361,7 +377,7 @@ export class MpDatebar extends MpElement {
       </button>`;
     }
     return html`
-      <div class="bar ${subDaily ? "" : "no-time"}" role="group" aria-label="Date">
+      <div class="bar ${withTime || length !== nothing ? "" : "no-time"}" role="group" aria-label="Date">
         <button
           class="icon-btn"
           aria-label="Previous date"
@@ -371,8 +387,8 @@ export class MpDatebar extends MpElement {
           ${icon("chevronLeft")}
         </button>
         <label class="visually-hidden" for="date">Date (UTC)</label>
-        <input id="date" type="date" .value=${s.date} max=${today} @change=${this.onDate} />
-        ${subDaily ? this.timeControls(step, s.date, s.time) : nothing}
+        <input id="date" type="date" .value=${end} max=${latest} @change=${this.onDate} />
+        ${withTime ? this.timeControls() : nothing} ${length}
         <button
           class="icon-btn"
           aria-label="Next date"
@@ -385,46 +401,46 @@ export class MpDatebar extends MpElement {
         </button>
         <button
           class="btn today"
-          ?disabled=${!subDaily && s.date === today}
-          title=${subDaily ? "Today, at the newest time" : "Today"}
-          @click=${() => (subDaily ? this.goLatest() : this.ctx.store.update((st) => setDate(st, today)))}
+          ?disabled=${!withTime && end === latest}
+          title=${withTime ? "Today, at the newest time" : "Today"}
+          @click=${() => this.show((st) => newestWindow(st, config, this.ctx.latest))}
         >
           Today
         </button>
         <button
-          class=${`icon-btn to-toggle ${toHiddenWithValue(this.toOpen, s.dateEnd) ? "has-value" : ""}`}
-          aria-label=${toToggleLabel(this.toOpen, s.dateEnd)}
-          title=${toToggleLabel(this.toOpen, s.dateEnd)}
-          aria-expanded=${this.toOpen}
-          aria-controls="to-control"
-          @click=${this.toggleTo}
+          class=${`icon-btn to-toggle ${fromHiddenWithValue(this.fromOpen, when) ? "has-value" : ""}`}
+          aria-label=${fromToggleLabel(this.fromOpen, when)}
+          title=${fromToggleLabel(this.fromOpen, when)}
+          aria-expanded=${this.fromOpen}
+          aria-controls="from-control"
+          @click=${this.toggleFrom}
         >
           ${icon("calendar")}
         </button>
-        <span class="to" id="to-control" ?hidden=${!this.toOpen}>
-          <label for="end">To</label>
+        <span class="to" id="from-control" ?hidden=${!this.fromOpen}>
+          <label for="from">From</label>
           <input
-            id="end"
+            id="from"
             type="date"
-            title="Range end (UTC), optional: used by downloads. Empty = a single date."
-            .value=${s.dateEnd ?? ""}
-            min=${s.date}
-            max=${today}
-            @change=${this.onEnd}
+            title="First day (UTC), optional: used by downloads and by layers that show several days. Empty = a single day."
+            .value=${fromValue(when)}
+            min=${addDays(end, 1 - MAX_DAYS)}
+            max=${end}
+            @change=${this.onFrom}
           />
           <button
             class="icon-btn to-clear"
-            aria-label="Clear the To date"
-            title="Clear the To date"
-            @click=${this.clearTo}
+            aria-label="Clear the From date"
+            title="Clear the From date"
+            @click=${this.clearFrom}
           >
             ${icon("close")}
           </button>
         </span>
         <ol class="strip" aria-label="Days around the selected date">
           ${days.map((d) => {
-            const sel = d === s.date;
-            const inRange = s.dateEnd !== null && d > s.date && d <= s.dateEnd;
+            const sel = d === end;
+            const inRange = !sel && hasDay(when, d);
             const date = parseIsoDate(d);
             return html`<li>
               <button
@@ -432,7 +448,7 @@ export class MpDatebar extends MpElement {
                 aria-pressed=${sel}
                 aria-current=${sel ? "date" : nothing}
                 title=${fmtLong.format(date)}
-                @click=${() => this.ctx.store.update((st) => setDate(st, d))}
+                @click=${() => this.show((st) => moveEnd(st.when, d))}
               >
                 <span class="wd" aria-hidden="true">${fmtWeekday.format(date)}</span>
                 <span aria-hidden="true">${fmtDay.format(date)}</span>

@@ -1,7 +1,7 @@
 // Pure state transitions. Every change the UI, URL or map makes goes through one of these,
 // so behaviour is testable without a DOM. Each returns the same object when nothing changes.
-import { clampDate, clampDateTime } from "./dates";
-import type { AppState, IsoDate, IsoTime, LayerConfig, LayerInstance, ViewState } from "./types";
+import { clampWindow, sameWhen } from "../time/window";
+import type { AppState, LayerConfig, LayerInstance, ViewState, When } from "./types";
 
 export type LayerLookup = (id: string) => LayerConfig | undefined;
 
@@ -21,7 +21,7 @@ export function makeInstance(
 
 /**
  * Add a layer on top. Removes other layers in the same exclusive group (radio behaviour).
- * Adding a layer id that is already active (and not date-pinned) just selects it.
+ * Adding a layer id that is already active (and not pinned to a window) just selects it.
  */
 export function addLayer(
   s: AppState,
@@ -31,7 +31,7 @@ export function addLayer(
 ): AppState {
   const cfg = lookup(id);
   if (!cfg) return s;
-  const existing = s.layers.find((l) => l.id === id && !l.date && !init.date);
+  const existing = s.layers.find((l) => l.id === id && !l.when && !init.when);
   if (existing) return s.selected === existing.uid ? s : { ...s, selected: existing.uid };
   const group = cfg.exclusiveGroup;
   const kept = group ? s.layers.filter((l) => lookup(l.id)?.exclusiveGroup !== group) : s.layers;
@@ -41,7 +41,7 @@ export function addLayer(
 
 /** Toggle: remove every non-pinned instance of id, or add one. */
 export function toggleLayer(s: AppState, lookup: LayerLookup, id: string): AppState {
-  const live = s.layers.filter((l) => l.id === id && !l.date);
+  const live = s.layers.filter((l) => l.id === id && !l.when);
   if (live.length)
     return removeLayers(
       s,
@@ -88,14 +88,14 @@ export function moveLayer(s: AppState, uid: string, toIndex: number): AppState {
   return { ...s, layers };
 }
 
-/** Study layer: copy an instance's style, pinned to a date (default: the current app date). */
-export function cloneAtDate(s: AppState, uid: string, date: IsoDate = s.date): AppState {
+/** Study layer: copy an instance's style, pinned to a window. */
+export function cloneAt(s: AppState, uid: string, when: When): AppState {
   const src = s.layers.find((l) => l.uid === uid);
   if (!src) return s;
-  const twin = s.layers.find((l) => l.id === src.id && l.date === date);
+  const twin = s.layers.find((l) => l.id === src.id && l.when && sameWhen(l.when, when));
   if (twin) return s.selected === twin.uid ? s : { ...s, selected: twin.uid };
   const { uid: _u, ...rest } = src;
-  const inst: LayerInstance = { ...rest, uid: newUid(), date };
+  const inst: LayerInstance = { ...rest, uid: newUid(), when };
   return { ...s, layers: [...s.layers, inst], selected: inst.uid };
 }
 
@@ -103,24 +103,10 @@ export function selectLayer(s: AppState, uid: string | null): AppState {
   return s.selected === uid ? s : { ...s, selected: uid };
 }
 
-/** Set the app date. Dates and times later than `now` (UTC) are clamped to now. */
-export function setDate(
-  s: AppState,
-  rawDate: IsoDate,
-  rawTime: IsoTime | null = s.time,
-  now: Date = new Date(),
-): AppState {
-  const { date, time } = clampDateTime(rawDate, rawTime, now);
-  if (s.date === date && s.time === time) return s;
-  const dateEnd = s.dateEnd && s.dateEnd < date ? null : s.dateEnd;
-  return { ...s, date, time, dateEnd };
-}
-
-/** Set the range end: not before the start date, not after today (UTC). */
-export function setDateEnd(s: AppState, dateEnd: IsoDate | null, now: Date = new Date()): AppState {
-  const capped = dateEnd && clampDate(dateEnd, now);
-  const end = capped && capped < s.date ? s.date : capped;
-  return s.dateEnd === end ? s : { ...s, dateEnd: end };
+/** Set the portal's window. One that ends later than `now` (UTC) ends now. */
+export function setWhen(s: AppState, when: When, now: Date = new Date()): AppState {
+  const next = clampWindow(when, now);
+  return sameWhen(s.when, next) ? s : { ...s, when: next };
 }
 
 export function setView(s: AppState, view: ViewState): AppState {

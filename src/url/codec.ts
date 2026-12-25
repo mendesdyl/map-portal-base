@@ -1,26 +1,28 @@
 // URL ⇄ state. Pure: no DOM, no history. See src/url/CLAUDE.md for the format.
 //
 //   ?v=-70.12,35.4,5.2          center lon,lat and zoom   (or bbox=w,s,e,n)
-//   &d=2026-12-12[T18:30Z]      date (UTC), optional time for sub-daily layers
-//   &d2=2026-12-20              range end
+//   &d=2026-12-12[,7d]          the window (UTC): a day or a number of days, by the last one
+//   &d=2026-12-12T18:30Z[,90m]  or a slot or a number of minutes, by the last one (see when.ts)
 //   &bm=esri-dark-gray          basemap (omitted when default)
 //   &l=<id>:o=80:p=alg&l=...    one per active layer, bottom → top
 //
+// Read, but no longer written: `d2=2026-12-20`, the last day of a range that starts at `d`.
 // Permalinks of an older portal (?layer1=<legacyId>&lat=&lon=&z=&date=YYYYMMDD&daysback=N) decode too.
 import { makeInstance } from "../core/actions";
-import { addDays, fromCompact, isIsoDate, isIsoTime } from "../core/dates";
+import { addDays, fromCompact, instantAt, isIsoDate, isIsoTime, latestDate } from "../core/dates";
 import { wrapLon } from "../core/format";
-import type { AppState, Config, IsoDate, IsoTime, LayerInstance } from "../core/types";
+import type { AppState, Config, IsoDate, IsoTime, LayerInstance, When } from "../core/types";
 import { clampCrop } from "../core/crop";
+import { clampWindow, dayWindow, endDay, minuteWindow, sameWhen } from "../time/window";
 import { LAYER_FIELDS, fmtNum, type UrlField } from "./layerFields";
+import { decodeWhen, encodeWhen } from "./when";
 
 export interface CodecContext {
   config: Config;
   /** legacyId → id (see core/config legacyIndex). */
   legacy: Map<string, string>;
-  today: IsoDate;
-  /** Current UTC time of day; when set, a time later than it on today is clamped. */
-  nowTime?: IsoTime;
+  /** No window in a link ends later than this. */
+  now: Date;
   /** The per-layer fields this portal knows. Default: the built-in ones. */
   fields?: readonly UrlField[];
 }
@@ -56,6 +58,7 @@ export function parseQuery(search: string): [string, string][] {
 export function encodeLayer(
   inst: LayerInstance,
   config: Config,
+  when: When,
   fields: readonly UrlField[] = LAYER_FIELDS,
 ): string {
   const cfg = config.layers.get(inst.id);
@@ -63,7 +66,7 @@ export function encodeLayer(
   const known = new Set<string>();
   for (const f of fields) {
     known.add(f.key);
-    const v = f.encode(inst, cfg);
+    const v = f.encode(inst, cfg, when);
     if (v !== undefined) parts.push(`${f.key}=${escField(v)}`);
   }
   for (const [k, v] of Object.entries(inst.extra ?? {})) {
@@ -72,7 +75,8 @@ export function encodeLayer(
   return parts.join(":");
 }
 
-export function decodeLayer(raw: string, ctx: CodecContext): LayerInstance | null {
+/** `when` is the portal's window in the same link. */
+export function decodeLayer(raw: string, ctx: CodecContext, when: When): LayerInstance | null {
   const [rawId = "", ...fields] = raw.split(":");
   const idOrLegacy = unesc(rawId);
   const id = ctx.config.layers.has(idOrLegacy) ? idOrLegacy : ctx.legacy.get(idOrLegacy);
@@ -87,12 +91,12 @@ export function decodeLayer(raw: string, ctx: CodecContext): LayerInstance | nul
     const value = i < 0 ? "" : unesc(f.slice(i + 1));
     const field = known.find((x) => x.key === key);
     if (field) {
-      const { extra: more, ...patch } = field.decode(value, cfg) ?? {};
+      const { extra: more, ...patch } = field.decode(value, cfg, when) ?? {};
       Object.assign(inst, patch);
       Object.assign(extra, more);
     } else if (key) extra[key] = value;
   }
-  if (inst.date && inst.date > ctx.today) inst.date = ctx.today;
+  if (inst.when) inst.when = clampWindow(inst.when, ctx.now);
   if (inst.crop) {
     const range = inst.range ?? [cfg?.style?.min ?? 0, cfg?.style?.max ?? 1];
     const crop = clampCrop(inst.crop, range);
@@ -108,12 +112,14 @@ export function encodeState(s: AppState, config: Config, fields?: readonly UrlFi
   q.push(
     `v=${fmtNum(round(s.view.center[0], 4))},${fmtNum(round(s.view.center[1], 4))},${fmtNum(round(s.view.zoom, 2))}`,
   );
-  q.push(`d=${s.date}${s.time ? `T${s.time}Z` : ""}`);
-  if (s.dateEnd) q.push(`d2=${s.dateEnd}`);
+  q.push(`d=${encodeWhen(s.when)}`);
   if (s.basemap !== config.app.defaultBasemap) q.push(`bm=${esc(s.basemap)}`);
-  for (const l of s.layers) q.push(`l=${encodeLayer(l, config, fields)}`);
+  for (const l of s.layers) q.push(`l=${encodeLayer(l, config, s.when, fields)}`);
   return `?${q.join("&")}`;
 }
+
+/** About 1000 years: more than any archive, and still a day that can be written. */
+const MAX_DAYS_BACK = 365_000;
 
 const MODERN_KEYS: ReadonlySet<string> = new Set(["v", "bbox", "d", "d2", "bm", "l"]);
 const isLegacyKey = (k: string) =>
@@ -124,11 +130,48 @@ export function hasState(search: string): boolean {
   return parseQuery(search).some(([k]) => MODERN_KEYS.has(k) || isLegacyKey(k));
 }
 
-/** True when the query sets the date itself (`d`, or a legacy `date`/`daysback` key). */
+/** True when the query sets the window itself (`d`, or a legacy `date`/`daysback` key). */
 export function hasDate(search: string): boolean {
   return parseQuery(search).some(
     ([k]) => k === "d" || (!MODERN_KEYS.has(k) && (k.includes("date") || k.includes("daysback"))),
   );
+}
+
+/**
+ * The window that a query asks for, never one in the future. `d` wins over the older portal's keys; what neither sets
+ * comes from `base`.
+ */
+function whenOf(pairs: readonly [string, string][], base: When, now: Date): When {
+  let day: IsoDate | null = null;
+  let time: IsoTime | null = null;
+  let own: When | null = null;
+  let last: IsoDate | null = null;
+  for (const [k, raw] of pairs) {
+    const v = unesc(raw);
+    if (k === "d") own = decodeWhen(v) ?? own;
+    else if (k === "d2") last = isIsoDate(v) ? v : last;
+    else if (MODERN_KEYS.has(k) || k.includes("layer")) continue;
+    // Order matters: "daysback" contains no other key, but "date" must not swallow it.
+    else if (k.includes("daysback")) {
+      const n = Number(v);
+      if (v.trim() && Number.isInteger(n) && n >= 0 && n <= MAX_DAYS_BACK) day = addDays(latestDate(now), -n);
+    } else if (k.includes("date")) day = fromCompact(v) ?? (isIsoDate(v) ? v : day);
+    else if (k.includes("time")) {
+      const [, hh = "", mm = ""] = /^(\d{1,2}):?(\d{2})$/.exec(v) ?? [];
+      const hhmm = `${hh.padStart(2, "0")}:${mm}`;
+      if (isIsoTime(hhmm)) time = hhmm;
+    }
+  }
+  const older = () => {
+    if (time) return minuteWindow(instantAt(day ?? endDay(base), time));
+    return day ? dayWindow(day) : base;
+  };
+  const when = clampWindow(own ?? older(), now);
+  // A range counts up to its last day. A slot never had one that meant anything.
+  if (!last || when.unit === "minute" || when.days > 1 || last <= when.end) return when;
+  const range = clampWindow(dayWindow(last), now);
+  const days = (Date.parse(range.end) - Date.parse(when.end)) / 86_400_000 + 1;
+  return dayWindow(range.end, days);
 }
 
 /**
@@ -137,7 +180,9 @@ export function hasDate(search: string): boolean {
  */
 export function decodeState(search: string, base: AppState, ctx: CodecContext): AppState {
   const pairs = parseQuery(search);
-  const s: AppState = { ...base, view: { ...base.view }, layers: [] };
+  // Before the layers: a pin may take its time of day from it.
+  const when = whenOf(pairs, base.when, ctx.now);
+  const s: AppState = { ...base, when, view: { ...base.view }, layers: [] };
   let sawLayers = false;
   let sawModernView = false;
 
@@ -149,24 +194,13 @@ export function decodeState(search: string, base: AppState, ctx: CodecContext): 
   for (const [k, raw] of pairs) {
     if (MODERN_KEYS.has(k)) continue;
     const v = unesc(raw);
-    // Order matters: "daysback" contains no other key, but "date" must not swallow it.
+    // The keys of `whenOf` first: "daysback", "date" and "time" must not be taken for one of these.
     if (k.includes("layer")) {
       sawLayers = true;
-      const inst = decodeLayer(raw, ctx);
+      const inst = decodeLayer(raw, ctx, when);
       if (inst) s.layers.push(inst);
-    } else if (k.includes("daysback")) {
-      const n = Number(v);
-      if (Number.isInteger(n) && n >= 0) s.date = addDays(ctx.today, -n);
-    } else if (k.includes("date")) {
-      const d = fromCompact(v) ?? (isIsoDate(v) ? v : null);
-      if (d) s.date = d;
-    } else if (k.includes("time")) {
-      const [, hh, mm] = /^(\d{1,2}):?(\d{2})$/.exec(v) ?? [];
-      if (hh && mm) {
-        const hhmm = `${hh.padStart(2, "0")}:${mm}`;
-        if (isIsoTime(hhmm)) s.time = hhmm;
-      }
-    } else if (k.includes("lat")) {
+    } else if (["daysback", "date", "time"].some((x) => k.includes(x))) continue;
+    else if (k.includes("lat")) {
       legacyView = true;
       lat = Number(v);
     } else if (k.includes("lon")) {
@@ -199,17 +233,6 @@ export function decodeState(search: string, base: AppState, ctx: CodecContext): 
           s.view = viewFromBbox(b as [number, number, number, number], ctx);
         break;
       }
-      case "d": {
-        const [, date, time] = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})Z?)?$/.exec(v) ?? [];
-        if (date && isIsoDate(date)) {
-          s.date = date;
-          s.time = time && isIsoTime(time) ? time : null;
-        }
-        break;
-      }
-      case "d2":
-        if (isIsoDate(v)) s.dateEnd = v;
-        break;
       case "bm":
         if (ctx.config.app.basemaps.some((b) => b.id === v)) s.basemap = v;
         break;
@@ -218,17 +241,12 @@ export function decodeState(search: string, base: AppState, ctx: CodecContext): 
           sawLayers = true;
           s.layers = [];
         }
-        const inst = decodeLayer(raw, ctx);
+        const inst = decodeLayer(raw, ctx, when);
         if (inst) s.layers.push(inst);
         break;
       }
     }
   }
-  // Future dates are not selectable: clamp to today, and cap a time of day at the current time.
-  if (s.date > ctx.today) s.date = ctx.today;
-  if (s.dateEnd && s.dateEnd > ctx.today) s.dateEnd = ctx.today;
-  if (s.time && s.date === ctx.today && ctx.nowTime && s.time > ctx.nowTime) s.time = ctx.nowTime;
-  if (s.dateEnd && s.dateEnd < s.date) s.dateEnd = null;
   if (!sawLayers) s.layers = base.layers;
   s.selected = s.layers.at(-1)?.uid ?? null;
   return s;
@@ -241,7 +259,7 @@ export function decodeState(search: string, base: AppState, ctx: CodecContext): 
 export function reconcileUids(prev: LayerInstance[], next: LayerInstance[]): LayerInstance[] {
   const pool = [...prev];
   return next.map((n) => {
-    const i = pool.findIndex((p) => p.id === n.id && p.date === n.date);
+    const i = pool.findIndex((p) => p.id === n.id && sameWhen(p.when, n.when));
     if (i < 0) return n;
     const [match] = pool.splice(i, 1);
     return match ? { ...n, uid: match.uid } : n;

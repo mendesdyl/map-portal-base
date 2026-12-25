@@ -5,7 +5,10 @@ import type LayerGroup from "ol/layer/Group";
 import { runAll } from "../core/cleanup";
 import { chainLength, layerVia, serviceOf } from "../core/sourceChain";
 import type { Store } from "../core/store";
-import type { AppState, Config, LayerConfig, LayerInstance } from "../core/types";
+import { timeTemplate } from "../core/steps";
+import type { AppState, Config, LayerConfig, LayerInstance, LayerSource, When } from "../core/types";
+import { layerWindow } from "../time/layerWindow";
+import { sameWhen, whenText } from "../time/window";
 import { ChainRun, createFallbackMemory, type ChainHooks, type Report } from "./fallback";
 import { setDataAt } from "./layerData";
 import type { LayerContext, LayerHandle } from "./registry";
@@ -15,11 +18,18 @@ interface Entry {
   inst: LayerInstance;
   /** Position in draw order. */
   order: number;
+  /** The window it is asked for: its own when it is pinned, else the portal's. */
+  asked: When;
+  /** What the source that draws it now shows of that. Kept, because "the latest day" depends on the clock. */
+  shown: When;
+  source: LayerSource;
   run?: ChainRun;
 }
 
 /** z-index base for data layers; basemap sits below, labels and drawings above. */
 export const Z_DATA = 100;
+
+const fit = (source: LayerSource, asked: When): When => layerWindow(timeTemplate(source), asked).when;
 
 const STYLE_KEYS = ["palette", "range", "scale", "outside", "crop"] as const;
 
@@ -52,10 +62,12 @@ export function syncLayers(
     handle.dispose?.();
   };
 
-  const build = (entry: Entry, cfg: LayerConfig, state: AppState, context: LayerContext) => {
+  const build = (entry: Entry, cfg: LayerConfig, context: LayerContext) => {
     const factory = ctx.factory(cfg.source.type);
     if (!factory) throw new Error(`no renderer for "${cfg.source.type}" yet`);
-    const handle = factory(cfg, entry.inst, state, context);
+    entry.source = cfg.source;
+    entry.shown = fit(cfg.source, entry.asked);
+    const handle = factory(cfg, entry.inst, entry.shown, context);
     entry.handle = handle;
     setDataAt(handle.layer, handle.dataAt && ((place) => handle.dataAt?.(place)));
     group.getLayers().push(handle.layer);
@@ -87,14 +99,14 @@ export function syncLayers(
 
   const serviceName = (cfg: LayerConfig) => serviceOf(config, cfg)?.shortName;
 
-  const chain = (entry: Entry, cfg: LayerConfig, state: AppState): ChainRun => {
+  const chain = (entry: Entry, cfg: LayerConfig): ChainRun => {
     const uid = entry.inst.uid;
     const title = cfg.shortTitle ?? cfg.title;
     const hooks: ChainHooks = {
       draw(index, report) {
         remove(entry);
         ctx.clearStatus?.(uid);
-        build(entry, layerVia(cfg, index), store.get(), watched(report));
+        build(entry, layerVia(cfg, index), watched(report));
         present(entry);
       },
       state: (index, status) => ctx.active?.set(uid, { index, status }),
@@ -112,13 +124,13 @@ export function syncLayers(
           ctx.status({ level: "error", text: `${cfg.title}: ${error.message}`, uid });
           return;
         }
-        const date = entry.inst.date ?? store.get().date;
+        const when = fit(cfg.source, entry.asked);
         ctx.status(
           noData ?? {
             level: "error",
-            text: `${title}: No data for ${date}`,
+            text: `${title}: No data for ${whenText(when)}`,
             uid,
-            noData: { layerId: cfg.id, date },
+            noData: { layerId: cfg.id, when },
           },
         );
       },
@@ -128,52 +140,62 @@ export function syncLayers(
       cfg,
       memory,
       policy: ctx.app.fallback,
-      date: entry.inst.date ?? state.date,
+      when: entry.asked,
       visible: entry.inst.visible,
       lacks: ctx.lacks,
       hooks,
     });
   };
 
-  const apply = (state: AppState, prev: AppState | null) => {
-    const timeChanged = !prev || prev.date !== state.date || prev.time !== state.time;
+  /** Takes over the window that is asked for. True when that changes what the layer's own or current source shows. */
+  const ask = (entry: Entry, cfg: LayerConfig, asked: When): boolean => {
+    if (sameWhen(asked, entry.asked)) return false;
+    const { shown } = entry;
+    const own = fit(cfg.source, entry.asked);
+    entry.asked = asked;
+    entry.shown = fit(entry.source, asked);
+    return !sameWhen(shown, entry.shown) || !sameWhen(own, fit(cfg.source, asked));
+  };
+
+  const apply = (state: AppState) => {
     const seen = new Set<string>();
     state.layers.forEach((inst, i) => {
       seen.add(inst.uid);
       const cfg = config.layers.get(inst.id);
       if (!cfg) return;
+      const asked = inst.when ?? state.when;
       let entry = entries.get(inst.uid);
       if (!entry) {
-        entry = { handle: null, inst, order: i };
+        const { source } = cfg;
+        entry = { handle: null, inst, order: i, asked, shown: fit(source, asked), source };
         if (chainLength(cfg) > 1) {
           entries.set(inst.uid, entry);
-          entry.run = chain(entry, cfg, state);
+          entry.run = chain(entry, cfg);
           entry.run.start();
         } else {
           try {
-            build(entry, cfg, state, alone(inst.uid));
+            build(entry, cfg, alone(inst.uid));
           } catch (e) {
             ctx.status({ level: "error", text: `${cfg.title}: ${(e as Error).message}`, uid: inst.uid });
             return;
           }
           entries.set(inst.uid, entry);
         }
-      } else if (entry.inst !== inst || (timeChanged && !inst.date)) {
+      } else if (entry.inst !== inst || !sameWhen(entry.asked, asked)) {
         const old = entry.inst;
         entry.inst = inst;
+        const moved = ask(entry, cfg, asked);
         const { run } = entry;
         let replaced = false;
         if (run) {
           // Visibility first, so a layer shown and restyled at once times its new requests.
           run.setVisible(inst.visible);
-          if (old.date !== inst.date || (timeChanged && !inst.date))
-            replaced = run.changeDate(inst.date ?? state.date);
+          run.follow(asked);
+          if (moved) replaced = run.changeWhen(asked);
           else if (STYLE_KEYS.some((k) => old[k] !== inst[k])) run.restyle();
-        }
-        if (!run && (old.date !== inst.date || (timeChanged && !inst.date)))
-          ctx.active?.set(inst.uid, { index: 0, status: "trying" });
+        } else if (moved) ctx.active?.set(inst.uid, { index: 0, status: "trying" });
         try {
-          if (!replaced) entry.handle?.update(inst, state);
+          if (!replaced) entry.handle?.update(inst, entry.shown);
         } catch (e) {
           ctx.status({ level: "error", text: `${cfg.title}: ${(e as Error).message}`, uid: inst.uid });
         }
@@ -191,9 +213,9 @@ export function syncLayers(
     }
   };
 
-  apply(store.get(), null);
+  apply(store.get());
   const unsubscribe = store.subscribe((next, prev) => {
-    if (next.layers !== prev.layers || next.date !== prev.date || next.time !== prev.time) apply(next, prev);
+    if (next.layers !== prev.layers || !sameWhen(next.when, prev.when)) apply(next);
   });
   return () => {
     unsubscribe();

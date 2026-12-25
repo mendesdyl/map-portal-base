@@ -13,9 +13,11 @@ import TileState from "ol/TileState";
 import { isCorsHost } from "../../core/config";
 import { activeCrop, effectiveStyle, type EffectiveStyle } from "../../core/layerStyle";
 import { effectiveOutside } from "../../core/outsideRange";
-import type { AppState, LayerConfig, LayerInstance } from "../../core/types";
+import { timeTemplate } from "../../core/steps";
+import type { LayerConfig, LayerInstance, When } from "../../core/types";
 import { NoKey } from "../../services/serviceKeys";
-import { serviceSlot, type ServiceSlot, type TileCoord } from "../../services/serviceRequests";
+import type { TileCoord } from "../../services/serviceRequests";
+import { whenText } from "../../time/window";
 import type { LayerContext, LayerHandle } from "../registry";
 import { colourer, repaint, type PaintStyle, type PixelDecoder } from "../repaint";
 import { focusTiles, wasCancelled } from "../tileFocus";
@@ -33,12 +35,7 @@ export interface RepaintedSpec {
   /** Any URL on the host the tiles come from (CORS check and connection limit). */
   hostUrl: string;
   /** Whatever must be known before a tile can be asked for (colour map, grid), then the tile's request. */
-  request(
-    tile: TileCoord,
-    slot: ServiceSlot,
-    style: EffectiveStyle,
-    keyed: Keyed,
-  ): Promise<TileRequest | null>;
+  request(tile: TileCoord, when: When, style: EffectiveStyle, keyed: Keyed): Promise<TileRequest | null>;
 }
 
 /** A request URL with the user's key added; throws NoKey when the service needs one that is missing. */
@@ -124,20 +121,18 @@ export function paintStyle(
 export function repaintedLayer(
   cfg: LayerConfig,
   inst: LayerInstance,
-  state: AppState,
+  when: When,
   ctx: LayerContext,
   spec: RepaintedSpec,
 ): LayerHandle {
-  const source0 = cfg.source;
-  if (!("time" in source0) || !source0.time) throw new Error("source has no time template");
-  const time = source0.time;
+  if (!timeTemplate(cfg.source)) throw new Error("source has no time template");
   const title = cfg.shortTitle ?? cfg.title;
   const cors = isCorsHost(ctx.app, spec.hostUrl);
 
-  let slot = serviceSlot(time, inst, state);
+  let shown = when;
   let style = effectiveStyle(cfg, inst);
   let paint = paintStyle(cfg, inst, ctx);
-  const keyOf = () => JSON.stringify([slot, paint]);
+  const keyOf = () => JSON.stringify([shown, paint]);
   let key = keyOf();
   const urlFn = (tc: number[] | null) =>
     tc ? `${spec.hostUrl.split(/[?#{]/)[0]}#${tc.join("/")}` : undefined;
@@ -160,11 +155,11 @@ export function repaintedLayer(
       if (wasCancelled(tile)) abort.abort();
     };
     tile.addEventListener("change", onChange);
-    // The style and date this tile was asked for; a later change asks for new tiles.
-    const [s, st, p] = [slot, style, paint];
+    // The style and window this tile was asked for; a later change asks for new tiles.
+    const [w, st, p] = [shown, style, paint];
     try {
       if (!cors) throw new Error("host does not allow reading pixels");
-      const req = await spec.request({ z, x, y }, s, st, keyed);
+      const req = await spec.request({ z, x, y }, w, st, keyed);
       let data: Uint8ClampedArray<ArrayBuffer>;
       if (req) {
         data = new Uint8ClampedArray(await rawPixels(req, keyed, own, abort.signal));
@@ -217,9 +212,9 @@ export function repaintedLayer(
       if (failed > 0 && loaded === 0) {
         ctx.status({
           level: "error",
-          text: `${title}: No data for ${slot.date}`,
+          text: `${title}: No data for ${whenText(shown)}`,
           uid: inst.uid,
-          noData: { layerId: cfg.id, date: slot.date },
+          noData: { layerId: cfg.id, when: shown },
         });
       } else ctx.clearStatus?.(inst.uid);
       loaded = failed = 0;
@@ -233,8 +228,8 @@ export function repaintedLayer(
 
   return {
     layer,
-    update(next, st) {
-      slot = serviceSlot(time, next, st);
+    update(next, nextWhen) {
+      shown = nextWhen;
       style = effectiveStyle(cfg, next);
       paint = paintStyle(cfg, next, ctx);
       const k = keyOf();

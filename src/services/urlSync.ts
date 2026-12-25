@@ -3,11 +3,11 @@
 // replace the current entry. Writes are debounced so dragging a slider doesn't flood history.
 import type { Store } from "../core/store";
 import type { AppState, Config } from "../core/types";
-import { latestDate, nowTimeUtc, todayUtc } from "../core/dates";
 import { legacyIndex } from "../core/config";
 import { snapStateTime } from "../core/steps";
 import { decodeState, encodeState, hasState, reconcileUids, type CodecContext } from "../url/codec";
 import type { UrlField } from "../url/layerFields";
+import { sameWhen } from "../time/window";
 
 export interface UrlSyncOptions {
   delayMs?: number;
@@ -21,9 +21,7 @@ export function codecContext(config: Config, now = new Date(), fields?: readonly
     config,
     ...(fields ? { fields } : {}),
     legacy: legacyIndex(config),
-    today: latestDate(now),
-    // The time cap only applies when the latest date is the UTC date (not the user's earlier local day).
-    nowTime: latestDate(now) === todayUtc(now) ? nowTimeUtc(now) : undefined,
+    now,
   };
 }
 
@@ -70,11 +68,7 @@ export function startUrlSync(store: Store<AppState>, config: Config, opts: UrlSy
   const unsub = store.subscribe((next, prev) => {
     if (restoring) return;
     const significant =
-      next.layers !== prev.layers ||
-      next.date !== prev.date ||
-      next.time !== prev.time ||
-      next.dateEnd !== prev.dateEnd ||
-      next.basemap !== prev.basemap;
+      next.layers !== prev.layers || !sameWhen(next.when, prev.when) || next.basemap !== prev.basemap;
     if (!significant && next.view === prev.view) return;
     pendingPush ||= significant;
     if (timer) clearTimeout(timer);

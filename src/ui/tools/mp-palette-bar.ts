@@ -20,7 +20,7 @@ export class MpPaletteBar extends MpElement {
     uid: { attribute: false },
   };
   declare layerId: string;
-  /** Show this exact instance (a study copy); absent, the date-less instance of `layerId`. */
+  /** Show this exact instance (a study copy); absent, the one of `layerId` that is not pinned. */
   declare uid: string | undefined;
 
   protected override watches(n: AppState, p: AppState): boolean {
@@ -31,12 +31,12 @@ export class MpPaletteBar extends MpElement {
     return true;
   }
 
-  /** By `uid` when given; else the layer that follows the app date (study copies pinned to a date are separate). */
+  /** By `uid` when given; else the layer that follows the portal's window (pinned study copies are separate). */
   private instance(): LayerInstance | undefined {
     const { layers } = this.state;
     return this.uid
       ? layers.find((l) => l.uid === this.uid)
-      : layers.find((l) => l.id === this.layerId && !l.date);
+      : layers.find((l) => l.id === this.layerId && !l.when);
   }
 
   private open(e: Event): void {

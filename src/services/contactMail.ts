@@ -5,7 +5,7 @@ import type { ContactConfig } from "../core/types";
 export interface MailFacts {
   title: string;
   layerId: string;
-  /** The selected day, as shown ("22 Dec 2026"). */
+  /** The selected day or window, as shown ("22 Dec 2026"). */
   date: string;
   /** What this site found, one sentence. */
   finding: string;

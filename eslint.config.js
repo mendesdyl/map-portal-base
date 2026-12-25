@@ -44,7 +44,18 @@ export default tseslint.config(
   {
     // Tests may assert presence with `!`; a wrong assumption fails the test anyway.
     files: ["**/*.test.ts", "e2e/**"],
-    rules: { "@typescript-eslint/no-non-null-assertion": "off" },
+    rules: {
+      "@typescript-eslint/no-non-null-assertion": "off",
+      // It gives a promise: without `await` a property that fails lets its test pass.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
+          message: "Write `await fc.assert(...)`.",
+        },
+      ],
+    },
   },
   {
     files: ["src/core/**", "src/time/**", "src/url/**"],

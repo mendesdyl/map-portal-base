@@ -221,8 +221,8 @@ describe("a window in words", () => {
 
 describe("for any window", () => {
   const anything = fc.double({ noNaN: false });
-  it("what comes out is in range and never in the future", () => {
-    fc.assert(
+  it("what comes out is in range and never in the future", async () => {
+    await fc.assert(
       fc.property(windows, nows, anything, days, (w, now, n, day) => {
         for (const out of [
           clampWindow(w, now),
@@ -238,16 +238,16 @@ describe("for any window", () => {
       }),
     );
   });
-  it("whatever length it is made with is in range", () => {
-    fc.assert(
+  it("whatever length it is made with is in range", async () => {
+    await fc.assert(
       fc.property(days, anything, (day, n) => {
         expectInRange(dayWindow(day, n));
         expectInRange(minuteWindow(`${day}T23:59Z`, n));
       }),
     );
   });
-  it("shifting forth and back gives the same window, unless it met now or the first day", () => {
-    fc.assert(
+  it("shifting forth and back gives the same window, unless it met now or the first day", async () => {
+    await fc.assert(
       fc.property(windows, nows, fc.integer({ min: -50_000, max: 50_000 }), (raw, now, n) => {
         const w = clampWindow(raw, now);
         const there = shiftWindow(w, n, now);
@@ -258,8 +258,8 @@ describe("for any window", () => {
       }),
     );
   });
-  it("another length keeps the end", () => {
-    fc.assert(
+  it("another length keeps the end", async () => {
+    await fc.assert(
       fc.property(windows, nows, anything, (raw, now, n) => {
         const w = clampWindow(raw, now);
         // Only next to the first day is there no room for the length.
@@ -269,8 +269,8 @@ describe("for any window", () => {
       }),
     );
   });
-  it("as days it leaves out nothing", () => {
-    fc.assert(
+  it("as days it leaves out nothing", async () => {
+    await fc.assert(
       fc.property(windows, fc.integer({ min: 0, max: 1439 }), (w, back) => {
         fc.pre(w.unit === "minute" && back < w.minutes && !isSlot(w));
         const at = toInstant(new Date(Date.parse(w.end) - back * 60_000));

@@ -1,12 +1,13 @@
 // Layer catalogue: search box over a collapsible tree built from layertree.json.
 import { html, css, nothing, type TemplateResult } from "lit";
 import { MpElement } from "../base";
-import type { AppState, LayerConfig, LayerInstance, LayerTreeNode } from "../../core/types";
+import type { AppState, LayerConfig, LayerInstance, LayerTreeNode, When } from "../../core/types";
 import { toggleLayer } from "../../core/actions";
 import { ancestorsOf } from "../../core/layerTree";
 import { groupTitles, searchLayers } from "../../core/search";
 import { layerVia } from "../../core/sourceChain";
 import { checkAvailability } from "../../services/availability";
+import { sameWhen } from "../../time/window";
 import { icon } from "../icons";
 import { layerToolsStyles, renderLayerTools, renderViaBadge } from "../layerCardTools";
 import { hasInfo, openInfo } from "../tools/infoDialog";
@@ -26,7 +27,8 @@ export class MpLayersPanel extends MpElement {
   /** layer id → reason, from runtime availability checks (e.g. a missing snapshot). */
   declare unavailable: Map<string, string>;
   private groups: Map<string, string[]> | null = null;
-  private checked = false;
+  /** The window that the availability was last asked for. */
+  private checkedFor: When | undefined;
   /** Tree nodes opened for the layers active when the panel first rendered; fixed for this instance. */
   private autoOpen: Set<string> | null = null;
   private revealed = false;
@@ -40,17 +42,23 @@ export class MpLayersPanel extends MpElement {
   /** Ask each family that can know (snapshots) whether its layers can be shown right now. */
   protected override updated(): void {
     this.showSelected();
-    if (this.checked || !this.ctx) return;
-    this.checked = true;
+    if (!this.ctx || sameWhen(this.checkedFor, this.state.when)) return;
+    const { when } = this.state;
+    this.checkedFor = when;
     const { config, registry, snapshots, report } = this.ctx;
-    const env = { app: config.app, snapshots };
+    const env = { app: config.app, snapshots, when };
     const todo = [...config.layers.values()].filter(
       (l) => l.status !== "unavailable" && registry.availability(l.source.type),
     );
     for (const l of todo)
       // Each on its own: one that takes long keeps nothing from the others.
       void checkAvailability(registry.availability(l.source.type), l, env, report).then((reason) => {
-        if (reason) this.unavailable = new Map(this.unavailable).set(l.id, reason);
+        // An answer about an earlier window says nothing about this one.
+        if (this.checkedFor !== when || (this.unavailable.get(l.id) ?? null) === reason) return;
+        const next = new Map(this.unavailable);
+        if (reason) next.set(l.id, reason);
+        else next.delete(l.id);
+        this.unavailable = next;
       });
   }
 
@@ -64,7 +72,7 @@ export class MpLayersPanel extends MpElement {
     for (const el of tree.querySelectorAll<HTMLElement>("button.pick[aria-pressed=true]")) {
       if (el.dataset.layer) inList.add(el.dataset.layer);
     }
-    const pinnable = this.state.layers.filter((l) => !l.date && inList.has(l.id));
+    const pinnable = this.state.layers.filter((l) => !l.when && inList.has(l.id));
     const target = pinnable.find((l) => l.uid === this.state.selected) ?? pinnable.at(-1);
     if (!target) return;
     const row = [...tree.querySelectorAll<HTMLElement>("button.pick[aria-pressed=true]")]
@@ -78,7 +86,7 @@ export class MpLayersPanel extends MpElement {
   }
 
   protected override watches(n: AppState, p: AppState): boolean {
-    return n.layers !== p.layers;
+    return n.layers !== p.layers || !sameWhen(n.when, p.when);
   }
 
   protected override watchesSources(): boolean {
@@ -98,10 +106,10 @@ export class MpLayersPanel extends MpElement {
     return this.renderRoot.querySelector<MpActiveSection>("mp-active-section")?.reveal() ?? false;
   }
 
-  /** The date-less instance of each layer that is in the map, by layer id. */
+  /** The instance that is not pinned of each layer that is in the map, by layer id. */
   private instances(): Map<string, LayerInstance> {
     const m = new Map<string, LayerInstance>();
-    for (const l of this.state.layers) if (!l.date && !m.has(l.id)) m.set(l.id, l);
+    for (const l of this.state.layers) if (!l.when && !m.has(l.id)) m.set(l.id, l);
     return m;
   }
 
@@ -111,7 +119,7 @@ export class MpLayersPanel extends MpElement {
     const disabled = cfg.status === "unavailable" || (reason !== undefined && !on);
     const source = inst ? this.ctx.active.get(inst.uid) : null;
     // Gone everywhere, unless a service draws it after all (the last check can be a few hours old).
-    const noData = this.ctx.coverage.of(cfg, this.state.date).none && source?.status !== "ok";
+    const noData = this.ctx.coverage.of(cfg, this.state.when).none && source?.status !== "ok";
     const toggle = () => {
       this.ctx.store.update((s) => toggleLayer(s, (i) => this.ctx.config.layers.get(i), cfg.id));
       // Nothing will appear on the map: say why at once.

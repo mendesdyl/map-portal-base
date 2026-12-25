@@ -1,21 +1,34 @@
 // Per-layer URL fields: `l=<id>:<key>=<value>:...`. Each field maps one LayerInstance property to a
 // short key; these are the built-in ones. A feature adds its own through PortalApi.urlField and keeps the
 // value in `inst.extra`. Keys nobody knows survive round trips through `inst.extra` too.
-import type { LayerConfig, LayerInstance } from "../core/types";
-import { isIsoDate } from "../core/dates";
+import { instantAt, timeOf } from "../core/dates";
+import { isSubDaily, parseStep, timeTemplate } from "../core/steps";
+import type { LayerConfig, LayerInstance, When } from "../core/types";
+import { minuteWindow } from "../time/window";
+import { decodeWhen, encodeWhen } from "./when";
 import { configOutside, decodeOutside, encodeOutside, sameOutside } from "../core/outsideRange";
 
 export interface UrlField {
   key: string;
-  /** Value to write, or undefined to omit (e.g. equal to the layer's config default). */
-  encode(inst: LayerInstance, cfg: LayerConfig | undefined): string | undefined;
+  /**
+   * Value to write, or undefined to omit (e.g. equal to the layer's config default). `when` is the portal's window
+   * in the same link; a pinned layer has its own in `inst.when`.
+   */
+  encode(inst: LayerInstance, cfg: LayerConfig | undefined, when: When): string | undefined;
   /** Patch for the instance (`extra` is merged), or null when the value is invalid (then it's dropped). */
-  decode(value: string, cfg: LayerConfig | undefined): Partial<LayerInstance> | null;
+  decode(value: string, cfg: LayerConfig | undefined, when: When): Partial<LayerInstance> | null;
 }
 
 const num = (s: string): number | null => (s.trim() !== "" && Number.isFinite(Number(s)) ? Number(s) : null);
 /** Compact number: up to 6 significant digits, no trailing zeros. */
 export const fmtNum = (n: number): string => String(Number(n.toPrecision(6)));
+
+/** Shows one slot. In old links a pin said only the day, and the time of day came from the portal's `d`. */
+function showsSlot(cfg: LayerConfig | undefined): boolean {
+  const time = timeTemplate(cfg?.source);
+  const step = time && !time.window ? parseStep(time.step) : null;
+  return step !== null && isSubDaily(step);
+}
 
 export const LAYER_FIELDS: readonly UrlField[] = [
   {
@@ -74,8 +87,19 @@ export const LAYER_FIELDS: readonly UrlField[] = [
     },
   },
   {
+    // d = pinned to a window of its own, written as the portal's (see when.ts). ",1d" tells a day as such from an
+    // old link's day, which takes the time of the portal's window.
     key: "d",
-    encode: (i) => i.date,
-    decode: (v) => (isIsoDate(v) ? { date: v } : null),
+    encode: ({ when }, cfg) => {
+      if (!when) return undefined;
+      const text = encodeWhen(when, { colon: false });
+      return when.unit === "day" && when.days === 1 && showsSlot(cfg) ? `${text},1d` : text;
+    },
+    decode: (v, cfg, portal) => {
+      const when = decodeWhen(v);
+      if (!when) return null;
+      const old = when.unit === "day" && !v.includes(",") && portal.unit === "minute" && showsSlot(cfg);
+      return { when: old ? minuteWindow(instantAt(when.end, timeOf(portal.end))) : when };
+    },
   },
 ];

@@ -1,11 +1,12 @@
 // Helpers for the download UI (menu, cart, extent setting) over the portal's cart and download settings, and
 // the glue to the map.
-import type { Extent4326, LayerConfig, LayerInstance } from "../../core/types";
+import type { Extent4326, LayerConfig, LayerInstance, When } from "../../core/types";
 import type { CartItem } from "../../services/cart";
-import { defaultLink, downloadLinks, type DataLink, type DataRequest } from "../../services/dataAccess";
+import { defaultLink, downloadLinks, type DataLink } from "../../services/dataAccess";
 import { resolveExtent } from "../../services/downloadSettings";
 import { extentTools } from "../../map/extentTools";
 import { perMap } from "../../map/perMap";
+import { whenText } from "../../time/window";
 import type { AppContext } from "../context";
 
 /** Draw the rectangle on the map while one is set. Safe to call from every component that needs it. */
@@ -18,15 +19,8 @@ export function bindExtentOverlay({ map, downloads }: AppContext): void {
   });
 }
 
-/** What the date bar selects for this layer instance (a study layer pinned to a date is one date). */
-export function requestFor(ctx: AppContext, inst: LayerInstance): DataRequest {
-  const s = ctx.store.get();
-  return {
-    date: inst.date ?? s.date,
-    time: s.time,
-    dateEnd: inst.date ? null : s.dateEnd,
-  };
-}
+/** The window for this layer instance: its own when it is pinned (a study layer), else the portal's. */
+export const requestFor = (ctx: AppContext, inst: LayerInstance): When => inst.when ?? ctx.store.get().when;
 
 /** The extent the current setting selects (global, the visible map area, or the drawn box). */
 export function currentExtent(ctx: AppContext): Extent4326 {
@@ -47,9 +41,9 @@ export function itemFor(cfg: LayerConfig, link: DataLink): CartItem {
 
 /** Add the layer's default download (whole file for global, a subset for view or box). Returns a message. */
 export function addDefaultToCart(ctx: AppContext, inst: LayerInstance, cfg: LayerConfig): string {
-  const req = requestFor(ctx, inst);
-  const link = defaultLink(cfg, req, ctx.downloads.get().mode, currentExtent(ctx));
-  if (!link) return `No download is available for ${cfg.title} on ${req.date}.`;
+  const when = requestFor(ctx, inst);
+  const link = defaultLink(cfg, when, ctx.downloads.get().mode, currentExtent(ctx));
+  if (!link) return `No download is available for ${cfg.title} for ${whenText(when)}.`;
   return addToCart(ctx, cfg, link);
 }
 

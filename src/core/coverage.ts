@@ -1,13 +1,16 @@
-// Which services can draw a layer, over which dates. The one answer behind the date tag, the "no data" notice,
+// Which services can draw a layer, over which dates, and whether that meets the window that is asked for. The one answer behind the date tag, the "no data" notice,
 // its jump button, the red (i) and the "Services and dates" table, so they never disagree. Pure.
 //
 // Known facts, best first: coverage.json (own source gone, other services' dates), latest.json (own dates),
 // config (`start`/`end` of a fallback, dates in an ended layer's title or note).
+import { layerWindow } from "../time/layerWindow";
+import { daysOf } from "../time/window";
 import { addDays } from "./dates";
 import { layerRange, type LayerRange, type RangeSnapshot } from "./layerRange";
-import { fallbackAt, chainLength } from "./sourceChain";
+import { fallbackAt, chainLength, layerVia } from "./sourceChain";
 import { sourceKey } from "./sourceKey";
-import type { IsoDate, LayerConfig } from "./types";
+import { timeTemplate } from "./steps";
+import type { IsoDate, LayerConfig, When } from "./types";
 
 /** Why a layer's own source has nothing to show. */
 export interface SourceDown {
@@ -29,6 +32,10 @@ export interface ServiceSpan {
   down: SourceDown | null;
   /** Days without data between start and end: "2020-05-09" or "2020-06-01/2020-06-04". */
   gaps?: readonly string[];
+  /** Its dates include a day of what it would show: of the window it takes, or the last day. */
+  covers: boolean;
+  /** It is known to miss every one of those days, though it has days before and after them. */
+  lacks: boolean;
 }
 
 export interface LayerCoverage {
@@ -36,10 +43,12 @@ export interface LayerCoverage {
   spans: ServiceSpan[];
   /** First to last day over the services that work. */
   range: LayerRange;
-  /** A working service has the date, or may have it (its dates are unknown). */
+  /** A working service has data for what is asked, or may have it (its dates are unknown). */
   covered: boolean;
   /** No service has any data. */
   none: boolean;
+  /** What the layer shows of the window that was asked for, drawn by its own source. */
+  when: When;
 }
 
 /** What a service publishes about a data set. */
@@ -69,29 +78,37 @@ const gapStart = (s: Pick<ServiceSpan, "gaps">, date: IsoDate): IsoDate | null =
   return null;
 };
 
-export const spanCovers = (s: Pick<ServiceSpan, "start" | "end" | "gaps">, date: IsoDate): boolean =>
+const spanCovers = (s: Pick<ServiceSpan, "start" | "end" | "gaps">, date: IsoDate): boolean =>
   from(s.start, date) && until(s.end, date) && gapStart(s, date) === null;
-
-/** The service at `index` is known to miss this day, though it has days before and after it. */
-export const inGap = (c: LayerCoverage, index: number, date: IsoDate): boolean => {
-  const s = c.spans.find((x) => x.index === index);
-  return s !== undefined && gapStart(s, date) !== null;
-};
 
 const pick = (values: (string | null)[], best: (a: string, b: string) => boolean): string | null =>
   values.reduce((a, b) => (a && b ? (best(a, b) ? a : b) : (a ?? b)), null);
 
-export function layerCoverage(cfg: LayerConfig, facts: CoverageFacts, date: IsoDate): LayerCoverage {
+export function layerCoverage(
+  cfg: LayerConfig,
+  facts: CoverageFacts,
+  when: When,
+  now: Date = new Date(),
+): LayerCoverage {
   const published = (source: LayerConfig["source"]) => {
     const key = sourceKey(source);
     return key ? facts.sources?.[key] : undefined;
   };
   const spans: ServiceSpan[] = [];
+  const shownBy = (index: number) => layerWindow(timeTemplate(layerVia(cfg, index).source), when, now).when;
+  const add = (s: Omit<ServiceSpan, "covers" | "lacks">) => {
+    const days = daysOf(shownBy(s.index));
+    spans.push({
+      ...s,
+      covers: days.some((d) => spanCovers(s, d)),
+      lacks: days.every((d) => gapStart(s, d) !== null),
+    });
+  };
   for (let index = 0; index < chainLength(cfg); index++) {
     const f = fallbackAt(cfg, index);
     if (f) {
       const p = published(f.source);
-      spans.push({
+      add({
         index,
         start: f.start ?? p?.start ?? null,
         // Config's end is a hard stop; within it, the service's own newest day says more.
@@ -104,7 +121,7 @@ export function layerCoverage(cfg: LayerConfig, facts: CoverageFacts, date: IsoD
     }
     const p = published(cfg.source);
     const own = layerRange(cfg, facts.own ?? (p && { start: p.start, latest: p.end }));
-    spans.push({ index, ...own, growing: cfg.status !== "ended", down: facts.down ?? null });
+    add({ index, ...own, growing: cfg.status !== "ended", down: facts.down ?? null });
   }
   const working = spans.filter((s) => !s.down);
   return {
@@ -119,8 +136,9 @@ export function layerCoverage(cfg: LayerConfig, facts: CoverageFacts, date: IsoD
         (a, b) => a > b,
       ),
     },
-    covered: working.some((s) => spanCovers(s, date)),
+    covered: working.some((s) => s.covers),
     none: !working.length,
+    when: shownBy(0),
   };
 }
 
@@ -137,7 +155,7 @@ export function lastCoveredDay(c: LayerCoverage, date: IsoDate): IsoDate | null 
 }
 
 /**
- * Whether the layer list shows the dates: the selected day has no data, or nothing new is coming in (an ended
+ * Whether the layer list shows the dates: what is asked for has no data, or nothing new is coming in (an ended
  * product without a live backup, or one that lives on only in a backup that stops).
  */
 export function showsDates(c: LayerCoverage): boolean {

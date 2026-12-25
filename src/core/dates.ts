@@ -74,28 +74,7 @@ export function latestDate(now: Date = new Date()): IsoDate {
 
 /** The current UTC time of day, "HH:mm". */
 export function nowTimeUtc(now: Date = new Date()): IsoTime {
-  return now.toISOString().slice(11, 16);
-}
-
-/** A date no later than `latestDate`. Future dates are not selectable. */
-export function clampDate(date: IsoDate, now: Date = new Date()): IsoDate {
-  const today = latestDate(now);
-  return date > today ? today : date;
-}
-
-/**
- * Clamp a date and optional time so the pair is not later than `now`. A future date becomes today;
- * on today a time later than the current UTC time becomes the current time. `null` time stays null.
- */
-export function clampDateTime(
-  date: IsoDate,
-  time: IsoTime | null,
-  now: Date = new Date(),
-): { date: IsoDate; time: IsoTime | null } {
-  const d = clampDate(date, now);
-  const nowT = nowTimeUtc(now);
-  const t = time !== null && d === todayUtc(now) && time > nowT ? nowT : time;
-  return { date: d, time: t };
+  return timeOf(toInstant(now));
 }
 
 /** "YYYYMMDD" (legacy portal format) → IsoDate, or null when invalid. */
@@ -105,12 +84,9 @@ export function fromCompact(s: string): IsoDate | null {
   return isIsoDate(iso) ? iso : null;
 }
 
-/** Shift a date+time by minutes, returning the new pair. */
-export function addMinutes(date: IsoDate, time: IsoTime, minutes: number): { date: IsoDate; time: IsoTime } {
-  const d = parseIsoDate(date, time);
-  d.setUTCMinutes(d.getUTCMinutes() + minutes);
-  return { date: toIsoDate(d), time: d.toISOString().slice(11, 16) };
-}
+/** The moment `n` minutes later. */
+export const addMinutes = (at: IsoInstant, n: number): IsoInstant =>
+  toInstant(new Date(Date.parse(at) + n * 60_000));
 
 /**
  * The rolling day strip: `days` consecutive dates with `selected` in the middle, except that the

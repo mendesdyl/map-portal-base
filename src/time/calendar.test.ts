@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { millis, parts } from "./calendar";
+import { parts, windowMillis } from "./calendar";
+import { dayWindow, minuteWindow } from "./window";
 
 describe("calendar helpers", () => {
   it("splits a date, with its day of the year", () => {
@@ -14,8 +15,14 @@ describe("calendar helpers", () => {
       mm: "30",
     });
   });
-  it("gives ArcGIS epoch milliseconds in UTC", () => {
-    expect(millis("2026-12-10")).toBe(Date.UTC(2026, 11, 10));
-    expect(millis("2026-12-10", 18)).toBe(Date.UTC(2026, 11, 10, 18));
+  it("gives the first and last millisecond of a window in UTC", () => {
+    expect(windowMillis(dayWindow("2027-01-01", 2))).toEqual([
+      Date.UTC(2026, 11, 31),
+      Date.UTC(2027, 0, 1, 23, 59, 59, 999),
+    ]);
+    expect(windowMillis(minuteWindow("2026-12-10T18:00Z", 1440))).toEqual([
+      Date.UTC(2026, 11, 9, 18),
+      Date.UTC(2026, 11, 10, 18),
+    ]);
   });
 });

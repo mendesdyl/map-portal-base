@@ -2,13 +2,15 @@
 // type (e.g. "is the snapshot file there?"), and the layer list disables layers it gives a reason for.
 // A provider that fails says nothing about the layer, so the layer stays on offer: when it cannot be shown after
 // all, it says so itself once it is on the map.
-import type { AppConfig, LayerConfig } from "../core/types";
+import type { AppConfig, LayerConfig, When } from "../core/types";
 import { createReporter } from "./report";
 import type { SnapshotClient } from "./snapshots";
 
 export interface AvailabilityEnv {
   app: AppConfig;
   snapshots: SnapshotClient;
+  /** The portal's window. The layer list asks again when it changes. */
+  when: When;
 }
 
 export interface AvailabilityProvider {

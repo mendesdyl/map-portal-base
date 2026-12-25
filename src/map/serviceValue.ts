@@ -5,7 +5,7 @@ import type { Answer } from "../core/answer";
 import { isCorsHost } from "../core/config";
 import type { GibsWmtsSource } from "../core/types";
 import type { Colormaps } from "../services/gibsColormap";
-import { gibsTileUrl, serviceSlot, tileAt, toLayerUnits } from "../services/serviceRequests";
+import { gibsTileUrl, tileAt, toLayerUnits } from "../services/serviceRequests";
 import type { PointValue, ValueProvider } from "./identify";
 import { fetchPixels, HttpError } from "./sources/readPixels";
 
@@ -13,16 +13,15 @@ export const gibsValue = (colormaps: Colormaps): ValueProvider => ({
   id: "gibs-value",
   gives: "value",
   applies: (cfg) => cfg.source.type === "gibs-wmts",
-  async identify({ app, cfg, inst, state, lonLat, signal, keyed }): Promise<Answer<PointValue>> {
+  async identify({ app, cfg, when, lonLat, signal, keyed }): Promise<Answer<PointValue>> {
     const src = cfg.source as GibsWmtsSource;
     if (!isCorsHost(app, src.url)) return { kind: "failed", reason: "the service does not share values" };
-    const slot = serviceSlot(src.time, inst, state);
     const layerValue = (v: number | null) => (v === null ? null : toLayerUnits(v, src.units));
     try {
       const at = tileAt(lonLat[0], lonLat[1], src.maxZoom);
       const [map, img] = await Promise.all([
         colormaps(keyed(src.colormap)),
-        fetchPixels(keyed(gibsTileUrl(src, slot, at)), signal),
+        fetchPixels(keyed(gibsTileUrl(src, when, at)), signal),
       ]);
       const k = (at.j * img.width + at.i) * 4;
       const [r = 0, g = 0, b = 0, alpha = 0] = img.data.subarray(k, k + 4);

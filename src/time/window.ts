@@ -7,7 +7,7 @@
 //
 // Whatever goes in, what comes out is in range: 1 to 31 days or 10 to 1440 minutes, starting no earlier than
 // FIRST_DAY. A function that takes `now` also never gives a window that ends later than that.
-import { addDays, dayOf, instantAt, latestDate, timeOf, toInstant } from "../core/dates";
+import { addDays, addMinutes, dayOf, instantAt, latestDate, timeOf, toInstant } from "../core/dates";
 import type { IsoDate, IsoInstant, IsoTime, When } from "../core/types";
 
 export type DayWindow = Extract<When, { unit: "day" }>;
@@ -26,8 +26,6 @@ const DAY_MS = MAX_MINUTES * MINUTE_MS;
 const within = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.trunc(n) || 0));
 const earlier = (a: string, b: string) => (a < b ? a : b);
 const later = (a: string, b: string) => (a > b ? a : b);
-const addMinutes = (at: IsoInstant, n: number): IsoInstant =>
-  toInstant(new Date(Date.parse(at) + n * MINUTE_MS));
 
 // ---------- Making and changing ----------
 
@@ -105,6 +103,9 @@ export const endDay = (w: When): IsoDate => dayOf(w.end);
 
 /** The time of day at the end of a window of minutes. A window of days has none. */
 export const endTime = (w: When): IsoTime | null => (w.unit === "minute" ? timeOf(w.end) : null);
+
+/** The moment at the end, for a layer that shows one slot. A day says no time, so its moment is its first, 00:00. */
+export const momentOf = (w: When): IsoInstant => (w.unit === "day" ? instantAt(w.end, "00:00") : w.end);
 
 /** The first day that the window touches. */
 export function firstDay(w: When): IsoDate {

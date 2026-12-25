@@ -320,7 +320,7 @@ describe("a source type that a feature brings", () => {
     expect(drawn()).toBe(1);
     const inst = ctx.store.get().layers[0]!;
     const cfg = ctx.config.layers.get("a")!;
-    const request = { cfg, inst, state: ctx.store.get(), app: ctx.config.app };
+    const request = { cfg, inst, when: ctx.store.get().when, app: ctx.config.app };
     expect(ctx.registry.legend("pins")!(request)).toEqual({ caption: "1 pins" });
     ctx.store.update((s) => ({ ...s, layers: [{ ...inst, extra: { min: "8" } }] }));
     expect(drawn()).toBe(0);
@@ -347,7 +347,7 @@ describe("a source type that a feature brings", () => {
       id: "own-tiles",
       setup(api) {
         const urlOf = (cfg: LayerConfig) => (cfg.source as unknown as { url: string }).url;
-        api.source("own-plain", (cfg, _inst, _state, ctx) => {
+        api.source("own-plain", (cfg, _inst, _when, ctx) => {
           if (!isCorsHost(ctx.app, urlOf(cfg))) throw new Error("not ours to read");
           const source = new XYZ({ url: `${urlOf(cfg)}{z}/{x}/{y}.png` });
           const layer = new TileLayer({ source });
@@ -355,8 +355,8 @@ describe("a source type that a feature brings", () => {
         });
         api.source(
           "own-painted",
-          (cfg, inst, state, ctx) =>
-            repaintedLayer(cfg, inst, state, ctx, {
+          (cfg, inst, when, ctx) =>
+            repaintedLayer(cfg, inst, when, ctx, {
               maxZoom: 3,
               hostUrl: urlOf(cfg),
               request: async ({ z, x, y }) => ({

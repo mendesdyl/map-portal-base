@@ -32,6 +32,7 @@ import { loadLatestDates, noLatestDates } from "../services/latestDates";
 import { loadDescription } from "../services/serviceDescription";
 import { createSlotIndex } from "../services/slots";
 import { createSnapshotClient } from "../services/snapshots";
+import { dayWindow } from "../time/window";
 
 /** What the user is told. `unknown`: nothing is claimed, so the portal goes on as if there may be data. */
 type Outcome = "something" | "none" | "failed" | "unknown";
@@ -316,7 +317,7 @@ const request = (source: object, over: object = {}): IdentifyRequest => ({
   app: { hosts: { "data.test": { cors: true } } } as unknown as AppConfig,
   cfg: { id: "x", title: "X", source, ...over } as unknown as LayerConfig,
   inst: { uid: "u", id: "x", opacity: 1, visible: true } as LayerInstance,
-  state: { date: DAY, time: null } as never,
+  when: dayWindow(DAY),
   lonLat: HERE,
   pixel: [5, 5],
   resolution: 1000,
@@ -560,7 +561,7 @@ const SITE_FILES: Reader[] = [
     read: () =>
       soon(
         loadCoverage(client(), stopped).then((c) =>
-          c.of(dated, DAY).covered && !c.lacks(dated, 1, DAY) ? "unknown" : "none",
+          c.of(dated, dayWindow(DAY)).covered && !c.lacks(dated, 1, dayWindow(DAY)) ? "unknown" : "none",
         ),
       ),
   },
@@ -587,7 +588,11 @@ const SITE_FILES: Reader[] = [
       ],
     ],
     read: () =>
-      soon(loadCoverage(client(), noLatestDates).then((c) => (c.of(alone, DAY).none ? "none" : "unknown"))),
+      soon(
+        loadCoverage(client(), noLatestDates).then((c) =>
+          c.of(alone, dayWindow(DAY)).none ? "none" : "unknown",
+        ),
+      ),
   },
   {
     name: "time slots (slots.json)",

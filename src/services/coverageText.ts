@@ -1,9 +1,10 @@
 // The words for which services have a layer's data and when: the date tag, its tooltip, the "Services and
 // dates" table and the "no data" explanation of the layer description. Pure.
-import { spanCovers, type LayerCoverage, type ServiceSpan } from "../core/coverage";
+import type { LayerCoverage, ServiceSpan } from "../core/coverage";
 import { formatRange } from "../core/layerRange";
 import { fallbackAt, layerVia, serviceOf, sourceUrl } from "../core/sourceChain";
-import type { Config, IsoDate, LayerConfig, ServiceConfig } from "../core/types";
+import type { Config, LayerConfig, ServiceConfig } from "../core/types";
+import { whenText } from "../time/window";
 import { formatDay } from "./latestDates";
 
 type Services = Pick<Config, "app" | "services">;
@@ -36,12 +37,7 @@ const datesOf = (s: ServiceSpan) =>
   s.start || s.end ? `${formatRange(s)}${s.gaps?.length ? ", some days missing" : ""}` : "Dates not known";
 
 /** One line per service, in the order they are tried. */
-export function serviceLines(
-  config: Services,
-  cfg: LayerConfig,
-  c: LayerCoverage,
-  date: IsoDate,
-): ServiceLine[] {
+export function serviceLines(config: Services, cfg: LayerConfig, c: LayerCoverage): ServiceLine[] {
   return c.spans.map((s) => {
     const product = fallbackAt(cfg, s.index)?.product;
     return {
@@ -50,7 +46,7 @@ export function serviceLines(
       ...(product ? { product } : {}),
       dates: s.down ? "Unavailable at the last check" : datesOf(s),
       down: Boolean(s.down),
-      covers: !s.down && spanCovers(s, date),
+      covers: !s.down && s.covers,
     };
   });
 }
@@ -60,7 +56,7 @@ const list = (names: string[]) =>
   names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /** The sentence that says why the dates are shown: what is wrong, and what is left. */
-export function finding(config: Services, cfg: LayerConfig, c: LayerCoverage, date: IsoDate): string {
+export function finding(config: Services, cfg: LayerConfig, c: LayerCoverage): string {
   const own = nameOf(config, cfg, 0);
   if (c.none) return `${own} is unavailable for this layer at the moment, and no other service has its data.`;
   const parts: string[] = [];
@@ -70,7 +66,7 @@ export function finding(config: Services, cfg: LayerConfig, c: LayerCoverage, da
       `${own} is unavailable for this layer at the moment. Only ${rest.length > 1 ? "the backups" : "the backup"} ${list(rest)} ${rest.length > 1 ? "have" : "has"} data.`,
     );
   } else if (cfg.status === "ended") parts.push("This product has ended.");
-  if (!c.covered) parts.push(`No data for ${formatDay(date)}.`);
+  if (!c.covered) parts.push(`No data for ${whenText(c.when, formatDay)}.`);
   return parts.join(" ");
 }
 

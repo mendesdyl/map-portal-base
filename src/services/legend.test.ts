@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../core/types";
+import type { AppConfig, LayerConfig, LayerInstance } from "../core/types";
 import { checkedLegend, legendOf, type LegendRequest } from "./legend";
+import { dayWindow } from "../time/window";
 
 const cfg = {
   id: "a",
@@ -10,7 +11,7 @@ const cfg = {
 const request: LegendRequest = {
   cfg,
   inst: { uid: "u", id: "a", palette: "turbo" } as LayerInstance,
-  state: { date: "2026-12-10" } as AppState,
+  when: dayWindow("2026-12-10"),
   app: {} as AppConfig,
 };
 
@@ -25,7 +26,7 @@ describe("legendOf", () => {
     expect(legendOf(build, request).image).toBe("https://a.example/legend.png?palette=turbo");
   });
   it("keeps the config's image when the builder only adds a caption", () => {
-    expect(legendOf((r) => ({ caption: `file of ${r.state.date}` }), request)).toEqual({
+    expect(legendOf((r) => ({ caption: `file of ${r.when.end}` }), request)).toEqual({
       image: "https://a.example/legend.png",
       caption: "file of 2026-12-10",
     });

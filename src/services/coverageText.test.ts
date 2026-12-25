@@ -3,6 +3,7 @@ import { layerCoverage, type CoverageFacts } from "../core/coverage";
 import type { Config, LayerConfig } from "../core/types";
 import { contactMail } from "./contactMail";
 import { finding, serviceLines, tagText, whyNoData } from "./coverageText";
+import { dayWindow } from "../time/window";
 
 const config = {
   app: { hosts: { "own.example": { service: "own" } } },
@@ -33,7 +34,7 @@ const layer = (over: object = {}) =>
 const own = { start: "2024-01-15", latest: "2026-12-13" };
 const down = { state: "removed", detail: "HTTP 404", since: "2026-12-16" } as const;
 const say = (l: LayerConfig, facts: CoverageFacts, date = "2026-12-22") =>
-  finding(config, l, layerCoverage(l, facts, date), date);
+  finding(config, l, layerCoverage(l, facts, dayWindow(date)));
 
 describe("finding", () => {
   it("names the service that is out and the backup that is left", () => {
@@ -57,7 +58,8 @@ describe("finding", () => {
 });
 
 describe("tagText", () => {
-  const tag = (l: LayerConfig, facts: CoverageFacts) => tagText(l, layerCoverage(l, facts, "2026-12-22"));
+  const tag = (l: LayerConfig, facts: CoverageFacts) =>
+    tagText(l, layerCoverage(l, facts, dayWindow("2026-12-22")));
   it("writes the range with 'to'", () => {
     expect(tag(layer(), { own })).toEqual({
       text: "2024-01-15 to 2026-12-13",
@@ -76,7 +78,7 @@ describe("tagText", () => {
 describe("serviceLines", () => {
   it("lists every service with its dates and whether it has the day", () => {
     const l = layer({ fallbacks: [backup] });
-    expect(serviceLines(config, l, layerCoverage(l, { down }, "2026-09-01"), "2026-09-01")).toEqual([
+    expect(serviceLines(config, l, layerCoverage(l, { down }, dayWindow("2026-09-01")))).toEqual([
       { index: 0, name: "Own Server", dates: "Unavailable at the last check", down: true, covers: false },
       {
         index: 1,
@@ -94,7 +96,7 @@ describe("whyNoData", () => {
   const why = (state: "removed" | "empty" | "error", detail?: string) => {
     const l = layer();
     const d = { state, since: "2026-12-16", ...(detail ? { detail } : {}) };
-    return whyNoData(config, l, layerCoverage(l, { down: d }, "2026-12-22"));
+    return whyNoData(config, l, layerCoverage(l, { down: d }, dayWindow("2026-12-22")));
   };
   it("says what the server answered and since when", () => {
     expect(why("removed", "HTTP 404")[0]).toBe(

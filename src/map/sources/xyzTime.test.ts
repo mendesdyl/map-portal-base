@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import app from "../../../public/config/app.json";
 import imagery from "../../../public/config/layers/imagery.json";
 import { addLayer } from "../../core/actions";
-import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
+import type { AppConfig, AppState, LayerConfig, LayerInstance, When } from "../../core/types";
+import { dayWindow, minuteWindow } from "../../time/window";
 import type { LayerContext } from "../registry";
 import { xyzTimeLayer } from "./xyzTime";
 import { TILE_LAYERS } from "./fixtures/tileLayers";
@@ -13,10 +14,9 @@ const cfgs = [...(imagery.layers as unknown as LayerConfig[]), ...TILE_LAYERS];
 const byId = (id: string) => cfgs.find((l) => l.id === id)!;
 const ctx = (): LayerContext =>
   ({ app: app as unknown as AppConfig, status: vi.fn(), clearStatus: vi.fn(), snapshots: {} }) as never;
-const st = (date: string, time: string | null = null) => ({ date, time }) as unknown as AppState;
 const mk = (id: string): LayerInstance => ({ uid: `u-${id}`, id, opacity: 1, visible: true });
-const build = (id: string, state: AppState, c = ctx()) => {
-  const h = xyzTimeLayer(byId(id), mk(id), state, c);
+const build = (id: string, when: When, c = ctx()) => {
+  const h = xyzTimeLayer(byId(id), mk(id), when, c);
   const source = (h.layer as TileLayer<XYZ>).getSource()!;
   return { h, source, c };
 };
@@ -26,7 +26,7 @@ const urlAt = (source: XYZ, z: number, x: number, y: number) =>
 
 describe("xyz-time factory", () => {
   it("reads EPSG:4326 512 px tiles for the selected date, with CORS on a host that allows it", () => {
-    const { source } = build("daily", st("2026-12-10"));
+    const { source } = build("daily", dayWindow("2026-12-10"));
     expect(source.getProjection()?.getCode()).toBe("EPSG:4326");
     expect(source.getTileGrid()?.getTileSize(0)).toBe(512);
     expect(urlAt(source, 2, 3, 1)).toContain("/daily/2026/20261210/2/1_3.png");
@@ -34,32 +34,34 @@ describe("xyz-time factory", () => {
   });
 
   it("never sets crossOrigin for a host that is not CORS-enabled", () => {
-    const { source } = build("ten-minutes", st("2026-12-14", "20:00"));
+    const { source } = build("ten-minutes", minuteWindow("2026-12-14T20:00Z"));
     expect((source as unknown as { crossOrigin: unknown }).crossOrigin).toBeNull();
     expect(urlAt(source, 1, 1, 0)).toBe("https://closed.example/disk/20263482000/2/1/1.png");
   });
 
   it("re-requests when the date changes, and for a sub-daily layer when the time changes", () => {
-    const { h, source } = build("daily", st("2026-12-10"));
+    const { h, source } = build("daily", dayWindow("2026-12-10"));
     const before = urlAt(source, 1, 0, 0);
-    h.update(mk("daily"), st("2026-12-09"));
+    h.update(mk("daily"), dayWindow("2026-12-09"));
     expect(urlAt(source, 1, 0, 0)).toContain("/20261209/");
     expect(urlAt(source, 1, 0, 0)).not.toBe(before);
 
-    const g = build("ten-minutes", st("2026-12-14", "20:00"));
-    g.h.update(mk("ten-minutes"), st("2026-12-14", "20:10"));
+    const g = build("ten-minutes", minuteWindow("2026-12-14T20:00Z"));
+    g.h.update(mk("ten-minutes"), minuteWindow("2026-12-14T20:10Z"));
     expect(urlAt(g.source, 1, 0, 0)).toContain("/20263482010/");
   });
 
-  it("does not rebuild the tile URL for a time change on a daily layer", () => {
-    const { h, source } = build("daily", st("2026-12-10"));
+  it("does not rebuild the tile URL while the window stays the same", () => {
+    const { h, source } = build("daily", dayWindow("2026-12-10"));
     const spy = vi.spyOn(source, "setTileUrlFunction");
-    h.update(mk("daily"), st("2026-12-10", "13:00"));
+    h.update({ ...mk("daily"), opacity: 0.5 }, dayWindow("2026-12-10"));
     expect(spy).not.toHaveBeenCalled();
+    h.update(mk("daily"), dayWindow("2026-12-10", 2));
+    expect(spy).toHaveBeenCalledOnce();
   });
 
   it("keeps 404 tiles silent: no error status, busy cleared", () => {
-    const { source, c } = build("daily", st("2026-12-10"));
+    const { source, c } = build("daily", dayWindow("2026-12-10"));
     source.dispatchEvent("tileloadstart");
     source.dispatchEvent("tileloadstart");
     source.dispatchEvent("tileloaderror");

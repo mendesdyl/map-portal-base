@@ -1,13 +1,14 @@
 // What the legend shows for a layer whose colours we do not paint ourselves. The config's legend image is the
 // default; a source type may register a builder that asks for another image (e.g. one that follows the
 // palette), or adds a line of text or colour classes.
-import type { AppConfig, AppState, LayerConfig, LayerInstance, PointClasses } from "../core/types";
+import type { AppConfig, LayerConfig, LayerInstance, PointClasses, When } from "../core/types";
 
 export interface LegendRequest {
   /** The layer as it is drawn now: a replacement service has its own source. */
   cfg: LayerConfig;
   inst: LayerInstance;
-  state: AppState;
+  /** What the layer shows now: one day or slot, or the window it takes. */
+  when: When;
   app: AppConfig;
 }
 
