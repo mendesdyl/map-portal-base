@@ -10,6 +10,7 @@ import {
   MIN_MINUTES,
   minuteWindow,
   momentOf,
+  moveEnd,
   resizeWindow,
   sameWhen,
   shiftWindow,
@@ -33,7 +34,7 @@ import type { AppState, Config, IsoDate, IsoTime, When } from "./types";
 
 // ---------- The From control: the first day of a window of days ----------
 
-const isRange = (w: When): boolean => w.unit === "day" && w.days > 1;
+export const isRange = (w: When): boolean => w.unit === "day" && w.days > 1;
 
 /** The From control starts open only when the link has a range, and nothing else on the bar shows its length. */
 export const initialFromOpen = (w: When, hasLengths: boolean): boolean => isRange(w) && !hasLengths;
@@ -50,10 +51,16 @@ export const fromHiddenWithValue = (open: boolean, w: When): boolean => !open &&
 /** What the From control holds: nothing for a single day. */
 export const fromValue = (w: When): IsoDate | "" => (isRange(w) ? firstDay(w) : "");
 
-/** The days from `day` to the end of the window: at most 31, and at least the last one. */
-export function windowFrom(w: When, day: IsoDate, now: Date = new Date()): When {
-  const days = Math.round((Date.parse(endDay(w)) - Date.parse(day)) / 86_400_000) + 1;
-  return resizeWindow(w, "day", days, now);
+/**
+ * The days from `day` to the end of the window, at most 31. When that makes no range (no day, or one that is not before
+ * the end) only the range goes: `before`, the window that was there before it, comes back with its time of day, on the
+ * day that the window ends on now. A window that was no range stays as it is.
+ */
+export function windowFrom(w: When, day: IsoDate | null, before: When | null, now: Date = new Date()): When {
+  const ago = day === null ? 0 : Math.round((Date.parse(endDay(w)) - Date.parse(day)) / 86_400_000);
+  if (ago > 0) return resizeWindow(w, "day", ago + 1, now);
+  if (!isRange(w)) return w;
+  return before ? moveEnd(before, endDay(w), now) : resizeWindow(w, "day", 1, now);
 }
 
 // ---------- The length ----------

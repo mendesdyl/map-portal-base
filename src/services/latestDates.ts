@@ -145,8 +145,8 @@ function newestOn(state: AppState, config: Config, latest: LatestDates, now = ne
 }
 
 /**
- * What "Today" gives: the window moved to the newest end that its layers have. Several days stay whole days, and so
- * does one day while every layer can show it as such.
+ * What "Today" gives: the window moved to the newest end that its layers have. One day stays a day while every layer
+ * can show it as such, and several days stay days unless a layer shows a slot: then the newest time is what is asked.
  */
 export function newestWindow(
   state: AppState,
@@ -155,8 +155,11 @@ export function newestWindow(
   now: Date = new Date(),
 ): When {
   const { when } = state;
-  const whole = when.unit === "day" && (when.days > 1 || !needsMinutes(state, config));
-  const at = whole ? null : newestMoment(state, config, latest, now);
+  const timed =
+    when.unit === "minute" ||
+    slotLayers(state, config).length > 0 ||
+    (when.days === 1 && needsMinutes(state, config));
+  const at = timed ? newestMoment(state, config, latest, now) : null;
   return windowAt(state, config, at ?? latestDate(now), now);
 }
 

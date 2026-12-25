@@ -1,11 +1,11 @@
 // What the map drew is what everything else speaks about, however far the clock has moved since.
 import { expect, test, type Page } from "@playwright/test";
-import { editLayers, openApp, openOnTheMap, prepare } from "./helpers";
+import { editLayers, openApp, openFrom, openOnTheMap, prepare } from "./helpers";
 import { makePng } from "./png";
 
 const NOW = "2026-12-14T12:34:00Z";
 const CORS = { "access-control-allow-origin": "*" };
-/** Something that happened in the last 24 hours of the first picture, and in none that ends after midnight. */
+/** Something that happened in the last 24 hours of the first picture, and not in those of a later one. */
 const EVENT = Date.parse("2026-12-13T18:00Z");
 const minute = { min: 60, max: 1440 };
 const day = { min: 1, max: 31 };
@@ -126,15 +126,17 @@ for (const [what, later] of [
 test("when a later choice draws the layer again, all of them move along", async ({ page }) => {
   const drawn = await open(page, "?v=-68,38,5&l=hours&d=2026-12-14,3d");
   await expect.poll(() => drawn("hours")).toHaveLength(1);
-  await page.clock.setSystemTime(new Date("2026-12-15T00:10:00Z"));
-  await page.getByRole("button", { name: "Next date" }).click();
-  await expect.poll(() => drawn("hours")).toContain("2026-12-14T00:10Z_2026-12-15T00:10Z");
+  await page.clock.setSystemTime(new Date("2026-12-14T20:07:00Z"));
+  await openFrom(page);
+  await page.getByLabel("From", { exact: true }).fill("2026-12-10");
+  await page.getByLabel("From", { exact: true }).dispatchEvent("change");
+  await expect.poll(() => drawn("hours")).toContain("2026-12-13T20:00Z_2026-12-14T20:00Z");
   const row = await clickedRow(page, HOURS);
-  expect(row).toContain("24 hours to 2026-12-15 00:10 UTC");
+  expect(row).toContain("24 hours to 2026-12-14 20:00 UTC");
   expect(row).not.toMatch(/about -?\d/); // what happened at 18:00 is no longer on the map either
   const card = await openOnTheMap(page);
   await card.getByRole("button", { name: `Add to study layers: ${HOURS}` }).click();
-  await expect.poll(() => search(page)).toContain("l=hours:d=2026-12-15T0010Z,1440m");
+  await expect.poll(() => search(page)).toContain("l=hours:d=2026-12-14T2000Z,1440m");
 });
 
 test.beforeEach(({ page }) => page.clock.install({ time: new Date(NOW) }));

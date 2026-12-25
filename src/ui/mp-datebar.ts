@@ -19,7 +19,7 @@ import {
   type TimeOption,
 } from "../core/slots";
 import { newestWindow } from "../services/latestDates";
-import { endDay, hasDay, MAX_DAYS, moveEnd, resizeWindow, sameWhen } from "../time/window";
+import { endDay, hasDay, MAX_DAYS, moveEnd, sameWhen } from "../time/window";
 import {
   atTime,
   fromHiddenWithValue,
@@ -34,6 +34,7 @@ import {
   pillText,
   compactQuery,
   isCollapsed,
+  isRange,
   gainedSubDaily,
   readCollapsed,
   settled,
@@ -79,6 +80,8 @@ export class MpDatebar extends MpElement {
   private subUids: string[] | null = null;
   private compactMq: MediaQueryList | null = null;
   private ready = false;
+  /** The last window that was no range: clearing From goes back to it. */
+  private beforeRange: When | null = null;
   private unsubSlots: (() => void) | null = null;
 
   constructor() {
@@ -114,6 +117,7 @@ export class MpDatebar extends MpElement {
       this.unsubSlots = this.ctx.slots.subscribe(() => this.requestUpdate());
     }
     if (this.ctx) {
+      if (!isRange(this.state.when)) this.beforeRange = this.state.when;
       // Adding a layer with hours and minutes brings the bar up so its time controls are in view.
       const uids = this.subs().map((l) => l.inst.uid);
       if (gainedSubDaily(this.subUids, uids) && this.collapsed) {
@@ -197,7 +201,7 @@ export class MpDatebar extends MpElement {
   }
 
   private clearFrom() {
-    this.show((s) => resizeWindow(s.when, "day", 1));
+    this.show((s) => windowFrom(s.when, null, this.beforeRange));
     this.fromOpen = false;
     this.focusSoon(".to-toggle");
   }
@@ -330,8 +334,8 @@ export class MpDatebar extends MpElement {
 
   private onFrom(e: Event) {
     const v = (e.target as HTMLInputElement).value;
-    // Empty gives a single day; a typed date is brought into the 31 days up to the end.
-    this.show((s) => (isIsoDate(v) ? windowFrom(s.when, v) : resizeWindow(s.when, "day", 1)));
+    // Empty takes the range away; a typed date is brought into the 31 days up to the end.
+    this.show((s) => windowFrom(s.when, isIsoDate(v) ? v : null, this.beforeRange));
     (e.target as HTMLInputElement).value = fromValue(this.state.when);
   }
 

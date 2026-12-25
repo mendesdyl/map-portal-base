@@ -47,11 +47,30 @@ describe("date bar From control", () => {
     expect(fromHiddenWithValue(false, day)).toBe(false);
   });
   it("gives the days from there to the end, within 1 and 31", () => {
-    expect(windowFrom(day, "2026-12-07", now)).toEqual(week);
-    expect(windowFrom(slot, "2026-12-07", now)).toEqual(week);
-    expect(windowFrom(week, "2026-12-20", now)).toEqual(day);
-    expect(windowFrom(day, "2025-01-01", now)).toEqual(dayWindow("2026-12-13", 31));
+    expect(windowFrom(day, "2026-12-07", day, now)).toEqual(week);
+    expect(windowFrom(slot, "2026-12-07", slot, now)).toEqual(week);
+    expect(windowFrom(week, "2026-12-12", slot, now)).toEqual(dayWindow("2026-12-13", 2));
+    expect(windowFrom(day, "2025-01-01", day, now)).toEqual(dayWindow("2026-12-13", 31));
     expect([fromValue(week), fromValue(day), fromValue(slot)]).toEqual(["2026-12-07", "", ""]);
+  });
+  it("leaves the window alone while it makes no range and there is none", () => {
+    const last24 = minuteWindow("2026-12-13T18:30Z", 1440);
+    for (const w of [day, slot, last24])
+      for (const from of [null, "2026-12-13", "2026-12-20"]) expect(windowFrom(w, from, w, now)).toBe(w);
+  });
+  it("taking the range away brings back what was there before it, on the day it ends on now", () => {
+    const last24 = minuteWindow("2026-12-01T18:30Z", 1440);
+    for (const from of [null, "2026-12-13", "2026-12-20"]) {
+      expect(windowFrom(week, from, slot, now)).toEqual(slot);
+      expect(windowFrom(week, from, last24, now)).toEqual(minuteWindow("2026-12-13T18:30Z", 1440));
+      expect(windowFrom(week, from, dayWindow("2026-12-01"), now)).toEqual(day);
+      expect(windowFrom(week, from, null, now)).toEqual(day); // the link had the range
+    }
+    // Never in the future.
+    const evening = minuteWindow("2026-12-01T23:50Z");
+    expect(windowFrom(dayWindow("2026-12-14", 7), null, evening, now)).toEqual(
+      minuteWindow("2026-12-14T18:37Z"),
+    );
   });
 });
 

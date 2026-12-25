@@ -294,6 +294,14 @@ describe("sub-daily defaults", () => {
       );
       expect(go(state("sst"))).toEqual(dayWindow("2026-12-14"));
     });
+    it("Today gives the newest time beside a range too, where the date bar shows a time", () => {
+      const go = (...ids: string[]) => newestWindow({ ...state(...ids), when: week }, cfg, snap, now);
+      const week = dayWindow("2026-12-01", 7);
+      expect(go("goes")).toEqual(minuteWindow("2026-12-14T23:20Z"));
+      expect(go("sst", "goes")).toEqual(minuteWindow("2026-12-14T23:20Z"));
+      expect(go("both", "goes")).toEqual(minuteWindow("2026-12-14T23:20Z", 1440));
+      for (const id of ["sst", "both", "hours"]) expect(go(id)).toEqual(dayWindow("2026-12-14", 7));
+    });
   });
 });
 
