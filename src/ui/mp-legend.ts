@@ -519,6 +519,10 @@ export class MpLegend extends MpElement {
         position: absolute;
         transform: translateX(-50%);
       }
+      /* The units, under the end of the scale as in the Layers panel. */
+      .croplabels + figcaption {
+        text-align: end;
+      }
       .no-scale {
         margin: 0;
         padding: 0 10px 10px;
@@ -546,6 +550,10 @@ export class MpLegend extends MpElement {
         font-size: 13.5px;
         background: none;
         border-color: transparent;
+      }
+      /* In line with the rows below it. */
+      :host(:not([collapsed])) .bar .toggle {
+        padding-inline-start: 9px;
       }
       .alone {
         min-block-size: 40px;

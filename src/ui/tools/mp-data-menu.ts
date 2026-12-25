@@ -220,7 +220,7 @@ export class MpDataMenu extends MpElement {
         min-block-size: 0;
         overflow: auto;
         overscroll-behavior: contain;
-        padding: 0 14px 14px;
+        padding: 0 17px 17px;
         border-end-start-radius: var(--mp-r-card);
         border-end-end-radius: var(--mp-r-card);
         display: grid;
@@ -248,10 +248,11 @@ export class MpDataMenu extends MpElement {
       }
       .methods li {
         border-radius: var(--mp-r-well);
-        padding: 10px 12px;
+        padding: 10px 12px 12px;
+        border: 1px solid var(--mp-well-line);
         background: var(--mp-well);
         display: grid;
-        gap: 4px;
+        gap: 6px;
       }
       .m-title {
         font-weight: 600;
@@ -262,10 +263,10 @@ export class MpDataMenu extends MpElement {
       .url {
         display: block;
         font: 11px/1.3 var(--mp-mono);
-        max-block-size: 3.9em;
+        max-block-size: calc(3lh + 8px); /* whole lines, with its padding and edges */
         overflow: auto;
         overflow-wrap: anywhere;
-        padding: 4px 6px;
+        padding: 4px 6px 2px; /* a fourth line would show in more */
         border-radius: 6px;
         border: 1px solid var(--mp-line);
       }
@@ -276,8 +277,10 @@ export class MpDataMenu extends MpElement {
       }
       .notice {
         margin: 0;
-        min-block-size: 1.4em;
         font-size: 12px;
+      }
+      .notice:empty {
+        margin-block-start: -8px; /* no gap for what is not there */
       }
       @container (max-width: 720px) {
         .menu {

@@ -68,7 +68,7 @@
 
 ## On the map (active layers)
 
-- The Active layers panel is retired. `panels/mp-active-section.ts` is pinned (sticky) to the bottom of the Layers panel: header `On the map (n)` (collapsed by default, `app.json ui.activeLayers.startExpanded`; the user's choice is remembered in localStorage `mp.activeSection.open`, never the URL), and an expanded list (max height `ui.activeLayers.maxHeight` of the drawer cap) of cards in draw order, top of the map first: drag handle (pointer drag via `tools/dragReorder.ts`, which auto-scrolls the list; Alt+ArrowUp/Down on the handle or title), title (selects), hide/show (`h=1`), remove, palette bar (`mp-palette-bar` with `uid`, click opens the palette editor), tool row, opacity. Pure helpers in `panels/activeSectionLogic.ts`.
+- The Active layers panel is retired. `panels/mp-active-section.ts` is pinned to the bottom of the Layers panel: header `On the map (n)` (collapsed by default, `app.json ui.activeLayers.startExpanded`; the user's choice is remembered in localStorage `mp.activeSection.open`, never the URL), and an expanded list (max height `ui.activeLayers.maxHeight` of the drawer cap) of cards in draw order, top of the map first: drag handle (pointer drag via `tools/dragReorder.ts`, which auto-scrolls the list; Alt+ArrowUp/Down on the handle or title), title (selects), hide/show (`h=1`), remove, palette bar (`mp-palette-bar` with `uid`, click opens the palette editor), tool row, opacity. Pure helpers in `panels/activeSectionLogic.ts`.
 - The rail's Active layers button (count in a circle, shortcut `a`) is a `PanelDef` with `opens: { panel: "layers", section: "active" }`: `mp-app.openPanel` opens the target panel, sets `via`, then calls the panel's `reveal(section)`, which expands the section, gives it focus and returns true; otherwise the panel's `focusFirst()` runs.
 
 ## Phone rail
@@ -84,7 +84,7 @@
 ## No-data notice
 
 - A `StatusMessage` with `noData: { layerId, date, time?, layerUid? }` ("this layer has no data for this date": every tile refused, a dated KML 404s, `watchLatestNotices` for a lagging layer) is not shown by `mp-status`. `mp-nodata-notice` (mounted in `mp-app`) renders one notice per layer instance just above the date bar (a row of the shell's grid), with a Dock-style bounce on appearance (none when the portal is still), a "Jump to {last day}" button and a dismiss. The model is pure: `services/noData.ts` (`noDataNotices`, `lastDayOf`: snapshot latest, else an ended layer's configured end, else no button). New "no data for this date" cases set `noData` instead of inventing text.
-- The grey date pill (`dateTag.ts`, tokens `--mp-tag-bg/-fg`) is shared by the layer list range tag and the "Latest:" line on "On the map" cards.
+- The grey date pill (`dateTag.ts`) is shared by the layer list range tag and the "Latest:" line on "On the map" cards.
 
 ## Open questions
 

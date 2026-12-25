@@ -29,6 +29,23 @@ export interface MapApi {
   destroy(): void;
 }
 
+/** A sign for a zoom button. As a letter it would be as thin or as low as the font of the system has it. */
+function sign(d: string): HTMLElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "21");
+  svg.setAttribute("height", "21");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "currentColor");
+  svg.append(path);
+  const label = document.createElement("span");
+  label.append(svg);
+  return label;
+}
+
 export function createMap(
   target: HTMLElement,
   config: Config,
@@ -63,7 +80,14 @@ export function createMap(
     view,
     layers: [basemap, dataGroup, labels],
     // Credits are shown by <mp-attribution> ("Source: …"), not by OL's Attribution control.
-    controls: defaultControls({ attribution: false, rotate: false, zoom: true }).extend([
+    controls: defaultControls({
+      attribution: false,
+      rotate: false,
+      zoomOptions: {
+        zoomInLabel: sign("M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"),
+        zoomOutLabel: sign("M5 11h14v2H5z"),
+      },
+    }).extend([
       new ScaleLine({ units: "metric", className: "mp-scale-metric" }),
       new ScaleLine({ units: "imperial", className: "mp-scale-imperial" }),
     ]),

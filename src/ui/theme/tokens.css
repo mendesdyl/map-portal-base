@@ -75,6 +75,7 @@
 
   /* ---- Parts inside a surface: plain tints, never glass in glass ---- */
   --mp-well: light-dark(rgb(20 26 36 / 0.09), rgb(0 0 0 / 0.26));
+  --mp-well-line: transparent; /* its edge, for when the tint is not there to show it */
   --mp-hover: light-dark(rgb(20 26 36 / 0.08), rgb(255 255 255 / 0.14));
   --mp-line: light-dark(rgb(20 26 36 / 0.16), rgb(255 255 255 / 0.18));
   /* The edge of a field: it is what shows that there is one. */
@@ -162,6 +163,7 @@
   --mp-warn: light-dark(#4d3000, #ffe2a6);
   --mp-error: light-dark(#7a0c06, #ffdad6);
   --mp-well: transparent;
+  --mp-well-line: var(--mp-fg);
   --mp-line: var(--mp-fg);
   --mp-field-line: var(--mp-fg);
   --mp-edge: var(--mp-fg);

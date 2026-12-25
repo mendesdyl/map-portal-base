@@ -123,7 +123,7 @@ export class MpNodataNotice extends MpElement {
         animation: dock-bounce calc(1s * var(--mp-motion)) ease-out;
       }
       .notice::before {
-        border: 1px solid var(--mp-warn);
+        border: max(1px, var(--mp-edge-w)) solid var(--mp-warn);
       }
       .text {
         overflow-wrap: anywhere;

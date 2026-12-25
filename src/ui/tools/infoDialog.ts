@@ -422,7 +422,7 @@ export class MpInfoDialog extends LitElement {
       }
       dl {
         display: grid;
-        grid-template-columns: max-content 1fr;
+        grid-template-columns: minmax(7em, max-content) 1fr; /* the lists below each other line up */
         gap: 4px 12px;
         margin: 0 0 8px;
       }

@@ -60,8 +60,7 @@ export class MpBasemapPanel extends MpElement {
         background: var(--mp-hover);
       }
       .opt input {
-        accent-color: var(--mp-accent);
-        margin-block-start: 3px;
+        margin-block-start: 1px; /* level with the first line */
       }
       small {
         display: block;

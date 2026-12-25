@@ -19,7 +19,7 @@ export const strip = (page: Page, what: "" | "ink" | "rings") =>
       "": "",
       ink: `*, *::before, *::after, *::placeholder { -webkit-text-fill-color: transparent !important;
               text-decoration-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; }
-            svg { visibility: hidden !important; }`,
+            svg, input:is([type="checkbox"], [type="radio"]) { visibility: hidden !important; }`,
       rings: "* { outline-color: transparent !important; } .mp-map::after { visibility: hidden !important; }",
     };
     const w = window as unknown as { __strip?: CSSStyleSheet };
@@ -33,7 +33,7 @@ export const strip = (page: Page, what: "" | "ink" | "rings") =>
     dress(document);
   }, what);
 
-/** Every line of text and every icon that is on screen, but for those of disabled controls, which WCAG leaves out. */
+/** Every line of text, icon, checkbox and radio button that is on screen, but for those of disabled controls, which WCAG leaves out. */
 export const marks = (page: Page): Promise<Mark[]> =>
   page.evaluate(() => {
     const out: Mark[] = [];
@@ -82,7 +82,14 @@ export const marks = (page: Page): Promise<Mark[]> =>
         const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
         if (el.matches("svg"))
           add(el, el.getBoundingClientRect(), `icon in ${el.parentElement?.className ?? ""}`, 3);
-        else if (el.matches("select, input:not([type=range], [type=checkbox], [type=radio], [type=color])"))
+        else if (el.matches("[type=checkbox], [type=radio]"))
+          add(
+            el,
+            el.getBoundingClientRect(),
+            `${el.getAttribute("type")} ${el.parentElement?.textContent?.trim().slice(0, 30)}`,
+            3,
+          );
+        else if (el.matches("select, input:not([type=range], [type=color])"))
           add(el, el.getBoundingClientRect(), `<${el.localName}> ${el.id}`, large ? 3 : 4.5);
         else
           for (const node of el.childNodes) {

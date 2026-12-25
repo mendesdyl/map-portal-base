@@ -95,7 +95,10 @@
   border-radius: 50%;
   background: none;
   color: var(--mp-fg);
-  font: 400 24px/1 var(--mp-font-family);
+}
+.mp-portal .ol-zoom button > span {
+  display: grid;
+  place-content: center;
 }
 .mp-portal .ol-zoom button:hover {
   background: var(--mp-hover);

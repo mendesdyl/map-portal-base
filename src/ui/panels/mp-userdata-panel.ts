@@ -440,7 +440,7 @@ export class MpUserDataPanel extends UserDataElement {
         display: block;
       }
       .wrap {
-        padding: 2px 16px 20px;
+        padding: 2px 18px 20px;
         display: grid;
         gap: 14px;
         font-size: 13px;
@@ -450,7 +450,7 @@ export class MpUserDataPanel extends UserDataElement {
         outline-offset: -3px;
       }
       .pad {
-        padding: 16px;
+        padding: 16px 18px;
       }
       h3 {
         margin: 0 0 6px;
@@ -461,6 +461,7 @@ export class MpUserDataPanel extends UserDataElement {
       }
       .privacy {
         padding: 8px 10px;
+        border: 1px solid var(--mp-well-line);
         border-radius: var(--mp-r-field);
         background: var(--mp-well);
       }
@@ -489,6 +490,9 @@ export class MpUserDataPanel extends UserDataElement {
         display: flex;
         gap: 6px;
         align-items: center;
+      }
+      .row + .small {
+        margin-block-start: 6px;
       }
       .wrapbtn {
         flex-wrap: wrap;
@@ -613,6 +617,7 @@ export class MpUserDataPanel extends UserDataElement {
       .layers > li {
         border-radius: var(--mp-r-well);
         padding: 4px;
+        border: 1px solid var(--mp-well-line);
         background: var(--mp-well);
       }
       .lrow {

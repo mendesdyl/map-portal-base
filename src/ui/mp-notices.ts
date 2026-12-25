@@ -92,20 +92,30 @@ export class MpNotices extends MpElement {
         gap: 6px;
       }
       .notice {
+        position: relative;
         display: flex;
         align-items: flex-start;
         gap: 8px;
-        padding: 5px 4px 5px 12px;
+        padding: 5px 0 5px 18px;
         background: var(--mp-well);
-        border-inline-start: 4px solid var(--mp-accent-ink);
+        border: 1px solid var(--mp-well-line);
         border-radius: var(--mp-r-well);
         font-size: 13.5px;
       }
-      .notice.warning {
-        border-inline-start-color: var(--mp-warn);
+      /* How serious it is: a bar beside the text. Along the rounded edge it would be a crescent. */
+      .notice::before {
+        content: "";
+        position: absolute;
+        inset-block: 13px;
+        inset-inline-start: 7px;
+        border-inline-start: 4px solid var(--mp-accent-ink);
+        border-radius: 2px;
       }
-      .notice.critical {
-        border-inline-start-color: var(--mp-error);
+      .notice.warning::before {
+        border-color: var(--mp-warn);
+      }
+      .notice.critical::before {
+        border-color: var(--mp-error);
       }
       .body {
         flex: 1 1 auto;

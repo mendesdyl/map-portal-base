@@ -32,6 +32,9 @@ const controlStyles = css`
   :focus-visible {
     outline: 2px solid var(--mp-focus);
     outline-offset: 2px;
+  }
+  /* Only for what has no shape of its own: a panel that gets the focus keeps its corners. */
+  :where(:focus-visible) {
     border-radius: 6px;
   }
   .icon-btn {
@@ -143,11 +146,44 @@ const controlStyles = css`
     background: var(--mp-tint);
     color: var(--mp-fg);
   }
-  input:is([type="range"], [type="checkbox"], [type="radio"]) {
-    accent-color: var(--mp-accent);
-  }
   input[type="range"] {
+    accent-color: var(--mp-accent);
     min-block-size: 24px;
+  }
+  /* Drawn here: the edge that a browser gives them is too weak on dark glass. */
+  input:is([type="checkbox"], [type="radio"]) {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex: none;
+    inline-size: 18px;
+    block-size: 18px;
+    margin: 0;
+    border: 1.5px solid var(--mp-field-line);
+    border-radius: 5px;
+  }
+  input[type="radio"] {
+    border-radius: 50%;
+  }
+  input:is([type="checkbox"], [type="radio"]):checked {
+    border-color: var(--mp-accent-ink);
+    background: var(--mp-accent);
+  }
+  input:is([type="checkbox"], [type="radio"]):checked::before {
+    content: "";
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: var(--mp-on-accent);
+  }
+  input[type="checkbox"]:checked::before {
+    inline-size: 6px;
+    block-size: 11px;
+    border: solid var(--mp-on-accent);
+    border-width: 0 2px 2px 0;
+    border-radius: 0;
+    background: none;
+    transform: translateY(-1px) rotate(45deg);
   }
   @media (pointer: coarse) {
     input[type="range"] {
@@ -165,6 +201,9 @@ const controlStyles = css`
     .btn,
     .badge {
       border: 1px solid ButtonBorder;
+    }
+    input:is([type="checkbox"], [type="radio"]) {
+      appearance: auto;
     }
   }
 `;

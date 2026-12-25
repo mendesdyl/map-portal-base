@@ -730,7 +730,7 @@ export class MpPaletteWindow extends MpElement {
         display: grid;
         gap: 14px;
         align-content: start;
-        padding: 12px 14px 16px;
+        padding: 12px 18px 18px;
       }
       .study {
         font-size: 12px;

@@ -476,7 +476,6 @@ export class MpDatebar extends MpElement {
       }
       .time-part {
         inline-size: auto;
-        min-block-size: 34px;
         padding: 2px 4px;
       }
       /* Disabled: still readable, not faded below AA contrast. */

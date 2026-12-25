@@ -378,7 +378,7 @@ export class MpActiveSection extends UserDataElement {
         align-items: center;
         gap: 6px;
         flex: 1 1 140px;
-        padding: 0 4px;
+        padding: 0 8px;
         font-size: 12px;
       }
       .opacity input {
@@ -386,7 +386,7 @@ export class MpActiveSection extends UserDataElement {
         min-inline-size: 0;
       }
       output {
-        inline-size: 4ch;
+        inline-size: 5ch; /* "%" is wider than a digit */
         text-align: end;
         font-variant-numeric: tabular-nums;
       }

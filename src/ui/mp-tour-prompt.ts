@@ -52,7 +52,7 @@ export class MpTourPrompt extends MpElement {
         align-items: center;
         justify-content: flex-end;
         gap: 6px 8px;
-        padding: 6px 6px 6px 18px;
+        padding: 6px 7px 6px 25px;
       }
       .msg {
         flex: 1 1 150px;

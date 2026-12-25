@@ -106,7 +106,7 @@ export class MpStatus extends MpElement {
         padding-inline-end: 7px;
       }
       .msg.error::before {
-        border: 1px solid var(--mp-error);
+        border: max(1px, var(--mp-edge-w)) solid var(--mp-error);
       }
       .icon-btn {
         inline-size: 32px;
