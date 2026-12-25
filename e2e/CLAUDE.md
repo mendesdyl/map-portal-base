@@ -28,5 +28,7 @@
   focus rings, and runs axe on every view in every mode. `layout.spec.ts` checks by geometry that nothing covers a control, from 320 to 1920 px.
 - `shots.spec.ts` compares a picture of each surface in each version with the one in `shots/`. They are made and compared on Linux, in CI, with one font;
   on a Mac the test is skipped. When CI fails because a look changed on purpose, it leaves new pictures behind: `pnpm shots` puts those of the
-  branch's last run in `shots/`. Look at the changes (`git diff` shows pictures on GitHub), then commit them.
-- These run in the `desktop` project only: they set the size themselves.
+  branch's last run in `shots/`. Look at every one before you commit it (the pull request shows old and new side by side): a fault in it would be protected from then on.
+- These run in the `desktop` project only: they set the size themselves. They are not retried in CI, and what a failure leaves
+  behind is small (`REPORT` in `scenes.ts`): the steps, the page at each step and a last picture, or for `shots.spec.ts` the expected and the actual
+  picture and their difference.

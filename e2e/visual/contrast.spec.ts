@@ -3,15 +3,27 @@
 import { expect, test, type Page } from "@playwright/test";
 import { marks, strip } from "./page";
 import { inkContrast, readPng, type Box } from "./pixels";
-import { backdrops, LOOKS, openView, setBackdrop, setMode, VIEWS, type Look, type Surface } from "./scenes";
+import {
+  backdrops,
+  LOOKS,
+  openView,
+  REPORT,
+  setBackdrop,
+  setMode,
+  VIEWS,
+  type Look,
+  type Surface,
+} from "./scenes";
 
 const SCALE = 2;
 test.use({
+  ...REPORT,
   viewport: { width: 1280, height: 800 },
   deviceScaleFactor: SCALE,
   isMobile: false,
   hasTouch: false,
 });
+test.describe.configure({ retries: 0 }); // fixed pixels: a second try could only hide something
 
 const picture = async (page: Page, clip?: Box) =>
   readPng(await page.screenshot({ animations: "disabled", caret: "initial", ...(clip ? { clip } : {}) }));

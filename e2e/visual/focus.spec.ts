@@ -3,9 +3,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { strip } from "./page";
 import { readPng, ringContrast } from "./pixels";
-import { backdrops, openView, setBackdrop, setMode, VIEWS, type Surface } from "./scenes";
+import { backdrops, openView, REPORT, setBackdrop, setMode, VIEWS, type Surface } from "./scenes";
 
 const SCALE = 2;
+test.use(REPORT);
+test.describe.configure({ retries: 0 }); // fixed pixels: a second try could only hide something
 
 test.describe("focus rings", () => {
   test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SCALE });
@@ -114,4 +116,11 @@ test.describe("the system's own colours (forced-colors)", () => {
       expect(look, surface).toEqual(["solid", true, "none"]);
     }
   });
+});
+
+test("a panel that has the focus keeps its shape", async ({ page }) => {
+  await openView(page, VIEWS["popup"]!);
+  const popup = page.locator("mp-point-popup .popup");
+  await popup.focus();
+  await expect(popup).toHaveCSS("border-radius", "22px");
 });

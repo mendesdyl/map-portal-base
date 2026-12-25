@@ -2,7 +2,7 @@
 // box, so each width is tried as a whole page and as a box in the corner of a wide one.
 import { expect, test, type Page } from "@playwright/test";
 import { boxes, controls } from "./page";
-import { noData, openPanel, openScene, status } from "./scenes";
+import { noData, openPanel, openScene, REPORT, status } from "./scenes";
 
 const DATA = "&l=sst-mur&l=level&l=cities";
 const NOTICE = {
@@ -14,7 +14,8 @@ const NOTICE = {
 };
 
 // The first visit: the tour is offered.
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ ...REPORT, storageState: { cookies: [], origins: [] } });
+test.describe.configure({ retries: 0 }); // fixed pixels: a second try could only hide something
 
 /** Everything that floats on the map. */
 const SURFACES = [

@@ -28,15 +28,24 @@ export type Backdrop = keyof typeof BACKDROPS;
 export const backdrops = Object.keys(BACKDROPS) as Backdrop[];
 const clear = makePng(256, () => [0, 0, 0, 0]);
 
-/** Two accents that a portal might set: the base's own blue, and a warm orange with a tint of its own. */
+/** What a portal might set: nothing (the base's own blue), or a warm orange with the greyest tints that the schema allows. */
 export const LOOKS: Record<"base" | "warm", LookConfig | undefined> = {
   base: undefined,
   warm: {
     accent: { light: "#a63c00", dark: "#ff9d4d" },
-    tint: { light: "#fdfaf6", dark: "#1a1512" },
+    tint: { light: "#f8f8f8", dark: "#181818" },
   },
 };
 export type Look = keyof typeof LOOKS;
+
+/**
+ * What a failing test here leaves behind: the steps, the page at each step, and a last picture. No film strip: over the
+ * busy backdrop its frames take 9 MB a test, and a new look can fail them all at once.
+ */
+export const REPORT = {
+  trace: { mode: "retain-on-failure", screenshots: false, attachments: false },
+  screenshot: "only-on-failure",
+} as const;
 
 type Window_ = { __mp: AppContext };
 
@@ -192,6 +201,11 @@ export const VIEWS: Record<string, View> = {
         action: 1,
       });
       await status(page, { level: "busy", text: "Loading Sea level anomaly" });
+      // From a heading on: where the list stands otherwise depends on the height of the letters.
+      await page
+        .locator("mp-layers-panel .tree button", { hasText: /^\s*Sea surface temperature/ })
+        .first()
+        .evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
     surfaces: {
       rail: "mp-app .rail",
