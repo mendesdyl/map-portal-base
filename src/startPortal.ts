@@ -31,6 +31,7 @@ import { createStatusBus } from "./services/status";
 import { openStorages } from "./services/storage";
 import { createTourState } from "./services/tourState";
 import { startUrlSync, stateFromUrl } from "./services/urlSync";
+import { watchWindowLengths } from "./services/windowNotices";
 import type { AppContext } from "./ui/context";
 import { MpApp } from "./ui/mp-app";
 import { mountOverlays } from "./ui/overlays";
@@ -198,6 +199,7 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     const active = createActiveSources();
     undo.push(watchSubDailyTime(store, config, latest));
     undo.push(watchCoverageNotices(store, config, coverage, status, active));
+    undo.push(watchWindowLengths(store, config, status, active));
 
     // The key dialog and the tools get the whole context, which is complete before the first layer asks.
     const askForKey = (service: ServiceConfig) =>

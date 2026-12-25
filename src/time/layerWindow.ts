@@ -54,7 +54,9 @@ export function layerWindow(time: TimeTemplate | undefined, when: When, now: Dat
   if (sameWhen(shown, when)) return { when, exact: true };
   // A layer of days shows the day of a slot, like every other daily layer.
   const oneDay = isSlot(when) && shown.unit === "day" && shown.days === 1;
-  return { when: shown, exact: oneDay || minutesIn(shown) === minutesIn(when) };
+  // The last 24 hours touch two days, so one day is as long but leaves out a part.
+  const allDays = shown.unit === "minute" || shown.days === toDayWindow(when).days;
+  return { when: shown, exact: oneDay || (allDays && minutesIn(shown) === minutesIn(when)) };
 }
 
 /** What a layer on the map shows: of its own window when it is pinned to one, else of the portal's. */

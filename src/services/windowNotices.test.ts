@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "../core/store";
+import type { AppState, Config, LayerInstance, When } from "../core/types";
+import { dayWindow, minuteWindow } from "../time/window";
+import { createActiveSources } from "./activeSources";
+import { createStatusBus } from "./status";
+import { watchWindowLengths } from "./windowNotices";
+
+const day = (max: number) => ({ day: { min: 1, max } });
+const source = (step: string, window?: object) => ({ source: { type: "x", time: { step, window } } });
+const layer = (title: string, own: object, ...backups: object[]) => ({ title, ...own, fallbacks: backups });
+const config = {
+  layers: new Map<string, unknown>([
+    ["ten", layer("Ten", source("P1D", day(10)), source("P1D"), source("P1D", day(31)))],
+    ["five", layer("Five", source("P1D", day(5)))],
+    ["hours", layer("Hours", source("PT10M", { minute: { min: 10, max: 1440 } }), source("PT10M"))],
+    ["daily", layer("Daily", source("P1D"))],
+    ["slots", layer("Slots", source("PT10M"))],
+    ["still", layer("Still", { source: { type: "x" } })],
+  ]),
+} as unknown as Config;
+const on = (id: string, over: Partial<LayerInstance> = {}): LayerInstance => ({
+  uid: id,
+  id,
+  opacity: 1,
+  visible: true,
+  ...over,
+});
+
+beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-14T18:37:00Z") }));
+afterEach(() => vi.useRealTimers());
+
+function setup(when: When, ...layers: LayerInstance[]) {
+  const store = createStore({ when, layers } as unknown as AppState);
+  const status = createStatusBus();
+  const active = createActiveSources();
+  const push = vi.spyOn(status, "push");
+  const stop = watchWindowLengths(store, config, status, active);
+  const set = (over: Partial<AppState>) => store.update((s) => ({ ...s, ...over }));
+  return { store, status, active, push, stop, set, said: () => status.list().map((e) => e.text) };
+}
+const month = dayWindow("2026-12-12", 31);
+
+describe("a length that a layer cannot show", () => {
+  it("is said with what the layer shows instead, from the first look on", () => {
+    expect(setup(month, on("ten")).said()).toEqual(["Ten shows 10 days, not 31 days."]);
+    const last24 = minuteWindow("2026-12-14T18:37Z", 1440);
+    expect(setup(last24, on("ten")).said()).toEqual(["Ten shows 2 days, not 24 hours."]);
+    expect(setup(month, on("hours")).said()).toEqual(["Hours shows 24 hours, not 31 days."]);
+  });
+
+  it("is one message for all layers, so that it pushes no error off the list", () => {
+    const t = setup(dayWindow("2026-12-12"));
+    for (const n of [1, 2, 3, 4]) t.status.push({ level: "error", text: `failed ${n}` });
+    t.set({ when: month, layers: [on("ten"), on("five"), on("hours")] });
+    expect(t.said()).toEqual([
+      "failed 1",
+      "failed 2",
+      "failed 3",
+      "failed 4",
+      "Ten shows 10 days, not 31 days. Five shows 5 days, not 31 days. Hours shows 24 hours, not 31 days.",
+    ]);
+  });
+
+  it("stays until it is dismissed, and is not said again while nothing about it changes", () => {
+    const t = setup(month, on("ten"));
+    t.status.clear(t.status.list()[0]!.id);
+    t.set({ when: dayWindow("2026-12-01", 31) });
+    t.set({ layers: [on("ten", { opacity: 0.5 })] });
+    expect(t.said()).toEqual([]);
+    t.set({ when: dayWindow("2026-12-01", 21) });
+    expect(t.said()).toEqual(["Ten shows 10 days, not 21 days."]);
+  });
+
+  it("goes when the length fits, and when the layer is hidden or removed", () => {
+    for (const over of [
+      { when: dayWindow("2026-12-12", 10) },
+      { layers: [on("ten", { visible: false })] },
+      { layers: [] },
+    ]) {
+      const t = setup(month, on("ten"));
+      t.set(over);
+      expect(t.said()).toEqual([]);
+      t.set({ when: month, layers: [on("ten")] });
+      expect(t.said()).toHaveLength(1);
+    }
+  });
+
+  it("is not said of a layer that takes no window: it shows the end, as it always did", () => {
+    expect(setup(month, on("daily"), on("slots"), on("still"), on("unknown")).said()).toEqual([]);
+  });
+
+  it("follows the service that draws the layer", () => {
+    const t = setup(dayWindow("2026-12-12", 7), on("ten"), on("hours"));
+    expect(t.said()).toEqual(["Hours shows 24 hours, not 7 days."]);
+    t.active.set("ten", { index: 1, status: "trying" });
+    t.active.set("hours", { index: 1, status: "trying" });
+    expect(t.said()).toEqual(["Ten shows 1 day, not 7 days. Hours shows 10 minutes, not 7 days."]);
+    t.active.set("ten", { index: 2, status: "ok" });
+    expect(t.said()).toEqual(["Hours shows 10 minutes, not 7 days."]);
+  });
+
+  it("offers the length that fits, and keeps the day the map has moved to since", () => {
+    const t = setup(month, on("ten"));
+    t.set({ when: dayWindow("2026-12-02", 31) });
+    const { action } = t.status.list()[0]!;
+    expect(action!.label).toBe("Use 10 days");
+    action!.run();
+    expect(t.store.get().when).toEqual(dayWindow("2026-12-02", 10));
+    expect(t.said()).toEqual([]);
+  });
+
+  it("offers a pinned layer its own length, and leaves the map's alone", () => {
+    const t = setup(dayWindow("2026-12-12"), on("ten", { when: dayWindow("2026-11-01", 31) }));
+    expect(t.said()).toEqual(["Ten shows 10 days, not 31 days."]);
+    t.status.list()[0]!.action!.run();
+    expect(t.store.get()).toMatchObject({
+      when: dayWindow("2026-12-12"),
+      layers: [{ when: dayWindow("2026-11-01", 10) }],
+    });
+    expect(t.said()).toEqual([]);
+  });
+
+  it("is no longer looked for once the portal is gone", () => {
+    const t = setup(dayWindow("2026-12-12"), on("ten"));
+    t.stop();
+    t.set({ when: month });
+    t.active.set("ten", { index: 1, status: "ok" });
+    expect(t.push).not.toHaveBeenCalled();
+  });
+});

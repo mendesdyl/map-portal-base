@@ -49,6 +49,9 @@ describe("a layer that takes a window", () => {
   });
   it("shows the days that minutes touch when it only knows days", () => {
     expect(fit(days(1, 10), last24)).toEqual({ when: dayWindow("2026-12-14", 2), exact: false });
+    // One day has as many minutes, but not the same ones: only the hours of the 14th show.
+    expect(fit(days(1, 1), last24)).toEqual({ when: dayWindow("2026-12-14"), exact: false });
+    expect(fit(days(1, 1), minuteWindow("2026-12-13T23:59Z", 1440)).exact).toBe(true);
     // One slot is a choice of day for every daily layer.
     expect(fit(days(1, 10), minuteWindow("2026-12-14T18:30Z"))).toEqual({
       when: dayWindow("2026-12-14"),

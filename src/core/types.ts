@@ -318,6 +318,8 @@ export interface KmlSource {
   snapshot?: string;
   /** Overrides the KML's own styles (reference layers that should look uniform). */
   symbol?: VectorSymbol;
+  /** Missing: one day, when the URL has a date. */
+  time?: TimeTemplate;
 }
 
 /** Plain vector styling from config, so no colours live in `src/`. CSS colours. */

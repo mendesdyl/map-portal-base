@@ -159,6 +159,7 @@ export function crossChecks(docs, repainted = REPAINTED_TYPES, readers = []) {
   errors.push(...uniqueIdChecks(app.servicesFile, docs.get(app.servicesFile ?? ""), "services", "service"));
   errors.push(...serviceChecks(app, docs, repainted));
   errors.push(...readerChecks(app, docs, readers));
+  errors.push(...timeChecks(app, docs));
   errors.push(...uniqueIdChecks(app.tourFile, docs.get(app.tourFile ?? ""), "steps", "step"));
   errors.push(...uniqueIdChecks(app.noticesFile, docs.get(app.noticesFile ?? ""), "notices", "notice"));
   return errors;
@@ -244,6 +245,69 @@ export function serviceChecks(app, docs, repainted = REPAINTED_TYPES) {
         if (fb.start && fb.end && fb.start > fb.end)
           errors.push(`${f} ${l.id} fallbacks[${i}]: start is after end`);
       });
+    }
+  return errors;
+}
+
+/** The time tokens that the portal fills in: the same lists as in src/time/template.ts, which a test compares. */
+export const DATE_TOKENS = ["YYYYMMDD", "YYYY", "MM", "DD", "DOY", "JJJ", "HH", "mm"];
+export const WINDOW_TOKENS = ["start", "end", "days", "minutes"];
+const TIME_TOKENS = [...DATE_TOKENS.flatMap((t) => [t, `start:${t}`, `end:${t}`]), ...WINDOW_TOKENS];
+const TILE_TOKENS = ["z", "x", "y", "-y"];
+const EXTENT_TOKENS = ["west", "south", "east", "north"];
+
+/** The base's own source types whose address the portal fills in. A feature reads the address of its own type. */
+const ADDRESS_TYPES = new Set(["gibs-wmts", "xyz-time", "kml", "arcgis-image"]);
+/** Those that only ask for a window when their address says where. */
+const WINDOW_IN_ADDRESS = new Set(["gibs-wmts", "xyz-time", "kml"]);
+
+/**
+ * Time in config: every token is one that the portal fills in, and a window that a layer declares is one that it
+ * can show.
+ */
+export function timeChecks(app, docs) {
+  const errors = [];
+  const tokens = (where, text, known) => {
+    for (const [token, name] of (text ?? "").matchAll(/\{([^{}]*)\}/g))
+      if (!known.includes(name)) errors.push(`${where}: unknown token ${token}`);
+  };
+  for (const b of app.basemaps ?? [])
+    for (const field of ["url", "labelsUrl"])
+      tokens(`app.json basemap ${b.id}: ${field}`, b[field], ["date", ...TILE_TOKENS]);
+
+  const windowCheck = (where, source) => {
+    const { step = "", window } = source.time ?? {};
+    if (!window) return;
+    for (const unit of ["day", "minute"]) {
+      const { min, max } = window[unit] ?? {};
+      if (min > max) errors.push(`${where}: time.window.${unit}: min ${min} is more than max ${max}`);
+    }
+    const subDaily = /^PT/.test(step);
+    if (subDaily && !window.minute)
+      errors.push(
+        `${where}: time.window: the step ${step} is shorter than a day, so say which minutes it takes`,
+      );
+    if (!subDaily && window.minute)
+      errors.push(`${where}: time.window.minute: needs a step shorter than a day, not ${step}`);
+    if (WINDOW_IN_ADDRESS.has(source.type) && !/\{(start(:\w+)?|days|minutes)\}/.test(source.url))
+      errors.push(
+        `${where}: source.url: the layer takes a window, but its address has no {start}, {days} or {minutes}`,
+      );
+  };
+  const sourceCheck = (where, source) => {
+    if (!source) return;
+    if (ADDRESS_TYPES.has(source.type))
+      for (const field of ["url", "todayUrl"])
+        tokens(`${where}: source.${field}`, source[field], [...TIME_TOKENS, ...TILE_TOKENS, "key"]);
+    windowCheck(where, source);
+  };
+  for (const f of app.layerFiles ?? [])
+    for (const l of docs.get(f)?.layers ?? []) {
+      sourceCheck(`${f} ${l.id}`, l.source);
+      (l.fallbacks ?? []).forEach((fb, i) => sourceCheck(`${f} ${l.id} fallbacks[${i}]`, fb.source));
+      for (const d of l.downloads ?? [])
+        for (const field of ["url", "filename"])
+          tokens(`${f} ${l.id} downloads.${d.id}: ${field}`, d[field], [...TIME_TOKENS, ...EXTENT_TOKENS]);
     }
   return errors;
 }
