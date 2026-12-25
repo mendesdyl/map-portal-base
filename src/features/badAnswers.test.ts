@@ -9,7 +9,6 @@ import type { Answer } from "../core/answer";
 import type { AppConfig, LayerConfig, LayerInstance, ServiceDescription } from "../core/types";
 import {
   CORS,
-  geojson,
   HERE,
   KINDS,
   kindOf,
@@ -600,5 +599,4 @@ it("covers every type of layer that draws what it loads", () => {
     expect(LAYERS.map(({ name }) => name).join()).toContain(
       type === "kml" ? "KML" : type === "user" ? "user" : type,
     );
-  void geojson;
 });

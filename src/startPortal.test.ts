@@ -546,6 +546,9 @@ describe("a feature whose parts break takes nothing else with it", () => {
     expect(panel()).toBeNull();
     await ctx.shell.openPanel(null);
     await ctx.shell.openPanel("bad");
+    first.requestUpdate(); // the broken one is gone, but something may still hold it
+    await first.updateComplete;
+    await settled({ ctx } as Portal);
     expect(panel()?.shadowRoot?.textContent).toContain("Here I am");
     expect(drawer().querySelector('[role="alert"]')).toBeNull();
   });

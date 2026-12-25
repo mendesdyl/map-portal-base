@@ -61,6 +61,8 @@ describe("parsers", () => {
   it("throws on anything that is not an answer with readings", () => {
     expect(() => parseUsgsIv({})).toThrow("no time series");
     expect(() => parseCoopsLatest({}, "°C")).toThrow("no data");
+    for (const last of [{}, null, { t: "2026-12-16 01:42" }, { t: "today", v: "1" }])
+      expect(() => parseCoopsLatest({ data: [last] }, "°C")).toThrow("cannot be read");
     expect(() => parseCoopsLatest({ error: { message: "Wrong Station ID" } }, "°C")).toThrow(
       "Wrong Station ID",
     );

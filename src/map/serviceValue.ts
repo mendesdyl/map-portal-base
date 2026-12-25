@@ -25,8 +25,8 @@ export const gibsValue = (colormaps: Colormaps): ValueProvider => ({
         fetchPixels(keyed(gibsTileUrl(src, slot, at)), signal),
       ]);
       const k = (at.j * img.width + at.i) * 4;
-      const [r = 0, g = 0, b = 0, alpha] = img.data.subarray(k, k + 4);
-      if (alpha === undefined || at.i >= img.width) throw new Error("not a map tile");
+      const [r = 0, g = 0, b = 0, alpha = 0] = img.data.subarray(k, k + 4);
+      if (at.i >= img.width || at.j >= img.height) throw new Error("not a map tile");
       const c = alpha < 128 ? null : map.classOf(r, g, b);
       // Some other picture, or another colour map: that says nothing about the place.
       if (alpha >= 128 && !c && !map.noValue(r, g, b)) throw new Error("a colour without a meaning");
