@@ -71,22 +71,25 @@ export function parseColormap(xml: string): Colormap {
   };
 }
 
-/** Pure cache by address, shared by the page: a published table is the same whoever asks for it. */
-const cache = new Map<string, Promise<Colormap>>();
+/** Gives the colour map at an address, with the user's key in it when the service needs one. */
+export type Colormaps = (address: string) => Promise<Colormap>;
 
 /**
- * The colour map at `url`, fetched once; a failure is not cached. `request` is the address to ask, when it
- * carries the user's key: the key is never part of what the cache remembers.
+ * Fetches each colour map once. For one portal: what came back for one user's key, a refusal included, is not
+ * for another portal's. A failure is not kept.
  */
-export function loadColormap(url: string, request = url): Promise<Colormap> {
-  let p = cache.get(url);
-  if (!p) {
-    p = fetch(request).then(async (res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return parseColormap(await res.text());
-    });
-    p.catch(() => cache.delete(url));
-    cache.set(url, p);
-  }
-  return p;
+export function createColormaps(): Colormaps {
+  const cache = new Map<string, Promise<Colormap>>();
+  return (address) => {
+    let p = cache.get(address);
+    if (!p) {
+      p = fetch(address).then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return parseColormap(await res.text());
+      });
+      p.catch(() => cache.delete(address));
+      cache.set(address, p);
+    }
+    return p;
+  };
 }

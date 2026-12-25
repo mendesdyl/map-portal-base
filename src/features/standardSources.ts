@@ -17,6 +17,7 @@ import {
 import { snapshotVectorAvailability, snapshotVectorLayer } from "../map/sources/snapshotVector";
 import { xyzTimeLayer } from "../map/sources/xyzTime";
 import type { AvailabilityProvider } from "../services/availability";
+import { createColormaps, type Colormaps } from "../services/gibsColormap";
 import type { LegendBuilder } from "../services/legend";
 import type { Feature } from "../ui/registry";
 
@@ -28,34 +29,40 @@ interface SourceType {
   identify?: IdentifyProvider;
 }
 
-const TYPES = {
-  "arcgis-featureserver": { factory: featureServerLayer, availability: featureServerAvailability },
-  "arcgis-image": { factory: arcgisImageLayer },
-  "arcgis-mapserver": { factory: mapServerLayer, identify: mapServerQuery },
-  "gibs-wmts": { factory: gibsLayer, traits: { repainted: true }, identify: gibsValue },
-  kml: { factory: kmlLayer, traits: { clickable: true }, availability: kmlAvailability },
-  "snapshot-points": {
-    factory: snapshotPointsLayer,
-    traits: { clickable: true },
-    legend: snapshotPointsLegend,
-    availability: snapshotPointsAvailability,
-  },
-  "snapshot-vector": {
-    factory: snapshotVectorLayer,
-    traits: { clickable: true },
-    availability: snapshotVectorAvailability,
-  },
-  "xyz-time": { factory: xyzTimeLayer },
-} as const satisfies Record<string, SourceType>;
+/** Made for each portal: what its layers and its clicks both need of a service is kept there, and only there. */
+const sourceTypes = (colormaps: Colormaps) =>
+  ({
+    "arcgis-featureserver": { factory: featureServerLayer, availability: featureServerAvailability },
+    "arcgis-image": { factory: arcgisImageLayer },
+    "arcgis-mapserver": { factory: mapServerLayer, identify: mapServerQuery },
+    "gibs-wmts": {
+      factory: gibsLayer(colormaps),
+      traits: { repainted: true },
+      identify: gibsValue(colormaps),
+    },
+    kml: { factory: kmlLayer, traits: { clickable: true }, availability: kmlAvailability },
+    "snapshot-points": {
+      factory: snapshotPointsLayer,
+      traits: { clickable: true },
+      legend: snapshotPointsLegend,
+      availability: snapshotPointsAvailability,
+    },
+    "snapshot-vector": {
+      factory: snapshotVectorLayer,
+      traits: { clickable: true },
+      availability: snapshotVectorAvailability,
+    },
+    "xyz-time": { factory: xyzTimeLayer },
+  }) satisfies Record<string, SourceType>;
 
-export type StandardSource = keyof typeof TYPES;
+export type StandardSource = keyof ReturnType<typeof sourceTypes>;
 
 /** `omit`: types to leave out, for a portal that draws one of them in its own way. */
 export function standardSources({ omit = [] }: { omit?: readonly StandardSource[] } = {}): Feature {
   return {
     id: "standard-sources",
     setup(api) {
-      for (const [type, def] of Object.entries<SourceType>(TYPES)) {
+      for (const [type, def] of Object.entries<SourceType>(sourceTypes(createColormaps()))) {
         if (omit.some((x) => x === type)) continue;
         api.source(type, def.factory, def.traits);
         if (def.legend) api.legend(type, def.legend);

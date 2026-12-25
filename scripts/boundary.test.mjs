@@ -199,7 +199,6 @@ describe("a portal keeps everything itself", () => {
     "src/core/actions.ts uidCounter",
     "src/core/sourceChain.ts resolved",
     "src/map/sources/repaintedTiles.ts raw",
-    "src/services/gibsColormap.ts cache",
     "src/services/sanitizeHtml.ts purify",
     "src/services/serviceDescription.ts cache",
     "src/services/userDataStore.ts counter",

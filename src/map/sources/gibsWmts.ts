@@ -1,25 +1,27 @@
 // "gibs-wmts": NASA GIBS tiles, already coloured with a published colour map that we invert to get values
 // back, then paint in the layer's own colours. The request never depends on the style.
 import type { GibsWmtsSource } from "../../core/types";
-import { loadColormap } from "../../services/gibsColormap";
+import type { Colormaps } from "../../services/gibsColormap";
 import { gibsTileUrl, toLayerUnits } from "../../services/serviceRequests";
 import type { LayerFactory } from "../registry";
 import { fetchPixels } from "./readPixels";
 import { repaintedLayer } from "./repaintedTiles";
 
-export const gibsLayer: LayerFactory = (cfg, inst, state, ctx) => {
-  const src = cfg.source as GibsWmtsSource;
-  return repaintedLayer(cfg, inst, state, ctx, {
-    maxZoom: src.maxZoom,
-    hostUrl: src.url,
-    async request(tile, slot, _style, keyed) {
-      const map = await loadColormap(src.colormap, keyed(src.colormap));
-      const url = gibsTileUrl(src, slot, tile);
-      return {
-        url,
-        decode: (r, g, b) => toLayerUnits(map.classOf(r, g, b)?.value ?? NaN, src.units),
-        load: async (signal) => (await fetchPixels(keyed(url), signal)).data,
-      };
-    },
-  });
-};
+export const gibsLayer =
+  (colormaps: Colormaps): LayerFactory =>
+  (cfg, inst, state, ctx) => {
+    const src = cfg.source as GibsWmtsSource;
+    return repaintedLayer(cfg, inst, state, ctx, {
+      maxZoom: src.maxZoom,
+      hostUrl: src.url,
+      async request(tile, slot, _style, keyed) {
+        const map = await colormaps(keyed(src.colormap));
+        const url = gibsTileUrl(src, slot, tile);
+        return {
+          url,
+          decode: (r, g, b) => toLayerUnits(map.classOf(r, g, b)?.value ?? NaN, src.units),
+          load: async (signal) => (await fetchPixels(keyed(url), signal)).data,
+        };
+      },
+    });
+  };

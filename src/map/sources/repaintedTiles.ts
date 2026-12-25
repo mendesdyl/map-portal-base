@@ -20,7 +20,7 @@ import type { LayerContext, LayerHandle } from "../registry";
 import { colourer, repaint, type PaintStyle, type PixelDecoder } from "../repaint";
 import { focusTiles, wasCancelled } from "../tileFocus";
 
-/** One tile's picture as the service has it. `url` identifies it: equal URLs are fetched once. */
+/** One tile's picture as the service has it. `url` identifies it, without a key: equal URLs are fetched once. */
 export interface TileRequest {
   url: string;
   decode: PixelDecoder;
@@ -56,20 +56,28 @@ export function keyedBy(ctx: LayerContext, cfg: LayerConfig, uid: string): Keyed
 const SIZE = 256;
 /** Raw tiles kept for repainting (256 KB each), oldest first. */
 const RAW_LIMIT = 192;
+type RawTiles = Map<string, Uint8ClampedArray<ArrayBuffer>>;
 /**
- * Pure cache by address, shared by the page: the picture a service sent, before any layer's colours. The
- * address is without the key; asking for one has already failed by then when the portal has no key.
+ * Pure cache by address, shared by the page: the picture a service sent, before any layer's colours. Only what
+ * anybody gets: a picture that was asked for with a key stays with the layer that asked.
  */
-const raw = new Map<string, Uint8ClampedArray<ArrayBuffer>>();
+const raw: RawTiles = new Map();
 
-async function rawPixels(req: TileRequest, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
-  const hit = raw.get(req.url);
-  if (hit) raw.delete(req.url);
+async function rawPixels(
+  req: TileRequest,
+  keyed: Keyed,
+  own: RawTiles,
+  signal: AbortSignal,
+): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const address = keyed(req.url);
+  const tiles = address === req.url ? raw : own;
+  const hit = tiles.get(address);
+  if (hit) tiles.delete(address);
   const data = hit ?? (await req.load(signal));
-  raw.set(req.url, data);
-  for (const key of raw.keys()) {
-    if (raw.size <= RAW_LIMIT) break;
-    raw.delete(key);
+  tiles.set(address, data);
+  for (const key of tiles.keys()) {
+    if (tiles.size <= RAW_LIMIT) break;
+    tiles.delete(key);
   }
   return data;
 }
@@ -137,6 +145,7 @@ export function repaintedLayer(
   const aborts = new Set<AbortController>();
   const keyed = keyedBy(ctx, cfg, inst.uid);
   const keyless = new WeakSet<Tile>();
+  const own: RawTiles = new Map();
   const load = async (tile: ImageTile, url: string) => {
     // From the URL, not tile.getTileCoord(): OpenLayers wraps the column there, so a view across the date
     // line asks for a column that exists.
@@ -158,7 +167,7 @@ export function repaintedLayer(
       const req = await spec.request({ z, x, y }, s, st, keyed);
       let data: Uint8ClampedArray<ArrayBuffer>;
       if (req) {
-        data = new Uint8ClampedArray(await rawPixels(req, abort.signal));
+        data = new Uint8ClampedArray(await rawPixels(req, keyed, own, abort.signal));
         repaint(data, req.decode, colourer(p));
       } else data = new Uint8ClampedArray(SIZE * SIZE * 4); // outside the dataset
       if (abort.signal.aborted) return;

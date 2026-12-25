@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerOf, failed } from "../core/answer";
 import type { AppConfig, LayerConfig, LayerInstance } from "../core/types";
+import { createColormaps } from "../services/gibsColormap";
 import { whyNoAnswer } from "../services/request";
 import { NoKey } from "../services/serviceKeys";
 import { mapServerQuery } from "./arcgisQuery";
@@ -166,8 +167,9 @@ describe("gibsValue", () => {
   const cfg = { ...zones, source } as unknown as LayerConfig;
   it("a service that is down is a failure, never no data", async () => {
     answer({}, 503);
-    expect(gibsValue.applies(cfg, {})).toBe(true);
-    expect(await ask(gibsValue, request({ cfg }))).toMatchObject({
+    const provider = gibsValue(createColormaps());
+    expect(provider.applies(cfg, {})).toBe(true);
+    expect(await ask(provider, request({ cfg }))).toMatchObject({
       kind: "failed",
       reason: expect.stringContaining("the service did not answer"),
     });

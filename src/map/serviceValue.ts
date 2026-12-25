@@ -4,12 +4,12 @@
 import type { Answer } from "../core/answer";
 import { isCorsHost } from "../core/config";
 import type { GibsWmtsSource } from "../core/types";
-import { loadColormap } from "../services/gibsColormap";
+import type { Colormaps } from "../services/gibsColormap";
 import { gibsTileUrl, serviceSlot, tileAt, toLayerUnits } from "../services/serviceRequests";
 import type { PointValue, ValueProvider } from "./identify";
 import { fetchPixels, HttpError } from "./sources/readPixels";
 
-export const gibsValue: Readonly<ValueProvider> = {
+export const gibsValue = (colormaps: Colormaps): ValueProvider => ({
   id: "gibs-value",
   gives: "value",
   applies: (cfg) => cfg.source.type === "gibs-wmts",
@@ -21,7 +21,7 @@ export const gibsValue: Readonly<ValueProvider> = {
     try {
       const at = tileAt(lonLat[0], lonLat[1], src.maxZoom);
       const [map, img] = await Promise.all([
-        loadColormap(src.colormap, keyed(src.colormap)),
+        colormaps(keyed(src.colormap)),
         fetchPixels(keyed(gibsTileUrl(src, slot, at)), signal),
       ]);
       const k = (at.j * img.width + at.i) * 4;
@@ -36,4 +36,4 @@ export const gibsValue: Readonly<ValueProvider> = {
       throw e;
     }
   },
-};
+});
