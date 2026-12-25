@@ -20,7 +20,7 @@ export interface LayerHits {
 
 /** Pixels around the click that still count as a hit (fingers, thin outlines). */
 export const HIT_TOLERANCE_PX = 6;
-/** Features kept per layer: a click over hundreds of overlapping swaths is not a list worth building. */
+/** Features kept per layer: a click over hundreds of overlapping shapes is not a list worth building. */
 export const MAX_HITS_PER_LAYER = 40;
 
 const propsOf = (f: FeatureLike): Record<string, unknown> => {

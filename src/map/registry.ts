@@ -61,12 +61,6 @@ export interface StatusMessage {
 export interface LayerHandle {
   layer: BaseLayer;
   /**
-   * Extra layers that belong to this one (the colour layer of a cropped THREDDS layer). layerSync
-   * adds them to the map group before `layer`, gives them the same z-index and removes them with it.
-   * Their opacity and visibility are the factory's business, not layerSync's.
-   */
-  companions?: BaseLayer[];
-  /**
    * Called when the instance's style or the app date/time changes. Opacity, visibility and
    * z-order are applied by layerSync; update only handles what is specific to the source.
    */

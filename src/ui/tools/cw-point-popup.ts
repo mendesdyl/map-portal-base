@@ -455,7 +455,7 @@ export class CwPointPopup extends CwElement {
     </li>`;
   }
 
-  /** An image that failed (many swath thumbnails 404) is hidden rather than shown broken. */
+  /** An image that failed (a missing thumbnail) is hidden rather than shown broken. */
   private imageError = {
     capture: true,
     handleEvent: (e: Event) => {

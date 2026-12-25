@@ -455,10 +455,14 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
       if (layers.length === 0) return null;
       const now = new Date();
       return format === "geojson"
-        ? { text: toGeoJson(layers), name: exportFileName("geojson", now), mime: "application/geo+json" }
+        ? {
+            text: toGeoJson(layers),
+            name: exportFileName(app.shortTitle, "geojson", now),
+            mime: "application/geo+json",
+          }
         : {
-            text: toKml(layers),
-            name: exportFileName("kml", now),
+            text: toKml(layers, app.shortTitle),
+            name: exportFileName(app.shortTitle, "kml", now),
             mime: "application/vnd.google-earth.kml+xml",
           };
     },

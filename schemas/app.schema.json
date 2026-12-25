@@ -34,6 +34,16 @@
       "type": "string",
       "minLength": 1
     },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The page's description for search engines and link previews. Missing: the title."
+    },
+    "about": {
+      "type": "string",
+      "minLength": 1,
+      "description": "One paragraph under Help, About."
+    },
     "view": {
       "type": "object",
       "additionalProperties": false,

@@ -1,4 +1,4 @@
-// Google Tag Manager injection and build metadata for vite.config.ts. Node-only: never imported by src/.
+// Page title and description, Google Tag Manager injection and build metadata for vite.config.ts. Node-only: never imported by src/.
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
@@ -66,6 +66,22 @@ export function gtmPlugin(opts: { gtmId: string | null; enabled: boolean }): Plu
           injectTo: "body-prepend",
         },
       ];
+    },
+  };
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Fills %APP_TITLE% and %APP_DESCRIPTION% in index.html from app.json, so they are there before any script runs. */
+export function pageTextPlugin(app: { title: string; description?: string }): Plugin {
+  const text = { TITLE: app.title, DESCRIPTION: app.description ?? app.title };
+  return {
+    name: "cw-page-text",
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html) =>
+        html.replace(/%APP_(TITLE|DESCRIPTION)%/g, (_, k: keyof typeof text) => escapeHtml(text[k])),
     },
   };
 }

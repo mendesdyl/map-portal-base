@@ -1,6 +1,6 @@
-// Snapshots: JSON (and mirrored files) written to public/snapshots/ by the scheduled GitHub Action
-// (scripts/snapshot/*, milestone M9). They carry what the browser can't fetch itself because the
-// source host sends no CORS headers. Every reader must cope with a snapshot being missing or stale.
+// Snapshots: data files shipped with the site under public/snapshots/, for what the browser can't fetch itself
+// because the source host sends no CORS headers, or shouldn't ask for on every visit (date ranges). Whoever runs
+// a site decides how they are written. Every reader must cope with one being missing or stale.
 import type { IsoDate, IsoTime } from "../core/types";
 
 /** public/snapshots/latest.json */
@@ -21,13 +21,6 @@ export interface LatestSnapshot {
       extent?: [number, number, number, number];
     }
   >;
-}
-
-/** public/snapshots/sectors/<layer id>.json: high-res (time code f) sector files per date. */
-export interface SectorSnapshot {
-  generated: string;
-  /** date → sector files available that day, as paths relative to the layer's source.base. */
-  dates: Record<IsoDate, { sector: string; path: string; extent: [number, number, number, number] }[]>;
 }
 
 /**
@@ -74,7 +67,6 @@ export function createSnapshotClient(
     url: (file: string) => root + file,
     latest: () => json<LatestSnapshot>("latest.json"),
     slots: () => json<SlotsSnapshot>("slots.json"),
-    sectors: (layerId: string) => json<SectorSnapshot>(`sectors/${layerId}.json`),
     index: () => json<SnapshotIndex>("index.json"),
     json,
   };

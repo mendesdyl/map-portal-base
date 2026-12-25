@@ -1,4 +1,4 @@
-// "arcgis-image": an ArcGIS ImageServer/MapServer export endpoint (NNVL imagery and heat content), asked
+// "arcgis-image": an ArcGIS ImageServer/MapServer export endpoint, asked
 // for as tiles: one image per view would stop at the date line and be fetched again on every move.
 // The date goes in `time=` as epoch ms. A status error appears when nothing in view could be loaded.
 import type ImageTile from "ol/ImageTile";

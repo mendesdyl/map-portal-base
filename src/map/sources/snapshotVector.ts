@@ -1,5 +1,5 @@
-// "snapshot-vector": a vector file the scheduled Action mirrors into public/snapshots/ because its origin
-// (NDBC, NHC, OSPO fire) sends no CORS headers. Date-independent. When the file is missing the layer
+// "snapshot-vector": a vector file shipped with the site in public/snapshots/, because its origin
+// sends no CORS headers or it has none. Date-independent. When the file is missing the layer
 // is "unavailable": the layer list disables it with a reason and, if it's switched on anyway
 // (e.g. from a shared link), the status bar says so. Never fetches the origin host.
 import VectorLayer from "ol/layer/Vector";

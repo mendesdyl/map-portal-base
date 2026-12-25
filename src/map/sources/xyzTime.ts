@@ -1,7 +1,7 @@
-// "xyz-time": date/time addressed raster tiles (OCView true/false colour, land mask, GOES).
-// OCView and GOES sit on an EPSG:4326 grid whose tiles exist only where there is data, so missing
-// tiles (404) are normal: they stay blank and never raise a status error. OpenLayers reprojects the
-// 4326 tiles to the EPSG:3857 view. crossOrigin is set only for hosts marked CORS-enabled, because
+// "xyz-time": date/time addressed raster tiles (true colour, geostationary imagery, masks).
+// Many services publish tiles only where there is data, so missing
+// tiles (404) are normal: they stay blank and never raise a status error. OpenLayers reprojects
+// EPSG:4326 tiles to the EPSG:3857 view. crossOrigin is set only for hosts marked CORS-enabled, because
 // reprojection needs readable pixels but a crossOrigin request to a non-CORS host breaks the layer.
 import TileLayer from "ol/layer/Tile";
 import { get as getProjection } from "ol/proj";

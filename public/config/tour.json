@@ -85,7 +85,7 @@
     {
       "id": "date-time",
       "title": "Hour and minute",
-      "text": "Layers that update during the day (like GOES) show a time too. Choose the hour and minute in UTC.",
+      "text": "Layers that update during the day show a time too. Choose the hour and minute in UTC.",
       "target": ["cw-app", "cw-datebar", ".time"]
     },
     {

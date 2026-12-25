@@ -2,6 +2,8 @@
   "$schema": "../../schemas/app.schema.json",
   "title": "Map Portal",
   "shortTitle": "Map Portal",
+  "description": "A map of daily satellite imagery and reference layers from public map services.",
+  "about": "A static map built from configuration files. Data come straight from the services credited on the map; nothing you add here leaves your browser.",
   "view": {
     "center": [-68, 23],
     "zoom": 3,

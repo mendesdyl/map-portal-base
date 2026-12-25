@@ -46,7 +46,8 @@ describe("export", () => {
     expect(out.features[0].properties).toMatchObject({ Name: "A & <B>", layer: "L" });
   });
   it("KML escapes text and writes each geometry", () => {
-    const kml = toKml([{ title: "L & M", data }]);
+    const kml = toKml([{ title: "L & M", data }], "Sea & Sky");
+    expect(kml).toContain("<Document><name>Sea &amp; Sky My data</name>");
     expect(kml).toContain("<name>L &amp; M</name>");
     expect(kml).toContain("<name>A &amp; &lt;B&gt;</name>");
     expect(kml).toContain("<Point><coordinates>-70,36</coordinates></Point>");
@@ -58,6 +59,8 @@ describe("export", () => {
     expect(featureName(data.features[0]!, "x")).toBe("A & <B>");
     expect(featureName(data.features[1]!, "fallback")).toBe("fallback");
     expect(kmlColor("#1a73e8")).toBe("ffe8731a");
-    expect(exportFileName("kml", new Date("2026-12-14T10:00:00Z"))).toBe("coastwatch-my-data-20261214.kml");
+    const now = new Date("2026-12-14T10:00:00Z");
+    expect(exportFileName("My Portal (test)", "kml", now)).toBe("my-portal-test-my-data-20261214.kml");
+    expect(exportFileName("…", "geojson", now)).toBe("my-data-20261214.geojson");
   });
 });

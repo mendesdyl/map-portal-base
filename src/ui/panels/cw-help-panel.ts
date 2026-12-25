@@ -1,5 +1,5 @@
-// Help: keyboard shortcuts, links and data attribution. The guided tour is added in M12.
-import { html, css } from "lit";
+// Help: keyboard shortcuts, the site's own text and links (app.json `about`, `links`) and the build.
+import { css, html, nothing } from "lit";
 import { describeBuild, getBuildInfo, releaseUrl } from "../../core/buildInfo";
 import { CwElement } from "../base";
 import "./cw-help-extras";
@@ -35,10 +35,7 @@ export class CwHelpPanel extends CwElement {
       </section>
       <section>
         <h3>About</h3>
-        <p>
-          An open-source, static rebuild of the NOAA CoastWatch Data Portal. Data come straight from NOAA and
-          the other services credited on the map; nothing you add here leaves your browser.
-        </p>
+        ${app.about ? html`<p>${app.about}</p>` : nothing}
         <ul>
           ${app.links.map((l) => html`<li><a href=${l.url} target="_blank" rel="noopener">${l.name}</a></li>`)}
         </ul>

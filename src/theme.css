@@ -35,7 +35,7 @@
   --cw-tag-fg: light-dark(#3b4856, #c3cfdb);
   --cw-error-bg: rgb(255 138 128 / 0.14);
   --cw-shadow: light-dark(0 4px 16px rgb(0 0 0 / 0.15), 0 4px 16px rgb(0 0 0 / 0.35));
-  /* Legend images are drawn by ncWMS with black text on an opaque white background (BGCOLOR=0xFFFFFF),
+  /* Legend images from map servers mostly have black text on an opaque or transparent white background,
      so they sit on white in both themes (black on white is 21:1). */
   --cw-legend-img-bg: #ffffff;
   /* Layout: the floating icon groups are 44px wide at 8px from the edge; nothing reserves a strip. */

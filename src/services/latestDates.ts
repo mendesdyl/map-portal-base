@@ -113,7 +113,7 @@ export function defaultTimeOn(
   if (!first) return null;
   const slot = latestSlotFor(config, latest, first.inst.id, now);
   if (!slot || slot.date !== date) return null;
-  // The state's grid may be finer than the layer's own (a 10-minute GOES beside an hourly product).
+  // The state's grid may be finer than the layer's own (a 10-minute layer beside an hourly one).
   return slot.time;
 }
 
@@ -147,7 +147,7 @@ export function applyLatestDate(
 
 /**
  * When a sub-daily layer is turned on and no time is set yet, start at its newest slot if the selected
- * date has one (today), so GOES opens on current imagery instead of 00:00. Never overrides a time.
+ * date has one (today), so a geostationary layer opens on current imagery instead of 00:00. Never overrides a time.
  */
 export function watchSubDailyTime(store: Store<AppState>, config: Config, latest: LatestDates): () => void {
   return store.subscribe((next, prev) => {

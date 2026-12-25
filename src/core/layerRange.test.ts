@@ -10,7 +10,7 @@ describe("layerRange", () => {
     expect(formatRange(r)).toBe("2012-01-02 to 2026-11-20");
   });
   it("reads the end from the status note and ignores Verified/checked dates", () => {
-    expect(layerRange(L("X", "Product ended: last file 2016-12-31 (STAR). Verified 2026-12-14.")).end).toBe(
+    expect(layerRange(L("X", "Product ended: last file 2016-12-31. Verified 2026-12-14.")).end).toBe(
       "2016-12-31",
     );
     expect(

@@ -14,8 +14,8 @@ describe("buildInfo", () => {
     );
   });
   it("finds the release site from the preview base path", () => {
-    expect(releaseUrl("/coastwatch-data-portal/next/")).toBe("/coastwatch-data-portal/");
-    expect(releaseUrl("/coastwatch-data-portal/")).toBe("/coastwatch-data-portal/");
+    expect(releaseUrl("/map-portal/next/")).toBe("/map-portal/");
+    expect(releaseUrl("/map-portal/")).toBe("/map-portal/");
     expect(releaseUrl("/next/")).toBe("/");
   });
   it("reads the injected globals (vitest uses vite.config.ts define)", () => {

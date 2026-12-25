@@ -1,5 +1,4 @@
-// State used when the URL names nothing: config defaults plus one featured layer picked at random,
-// as the original portal does.
+// State used when the URL names nothing: config defaults plus one featured layer picked at random.
 import { makeInstance } from "./actions";
 import { addDays, latestDate } from "./dates";
 import type { AppState, Config } from "./types";

@@ -113,9 +113,13 @@ export interface ContactConfig {
 export interface AppConfig {
   title: string;
   shortTitle: string;
+  /** The page's description for search engines and link previews. Read at build time. */
+  description?: string;
+  /** One paragraph under Help, About. */
+  about?: string;
   view: { center: LonLat; zoom: number; minZoom: number; maxZoom: number };
   defaultBasemap: string;
-  /** Start date = today − N days when the URL names none (data lag; the portal uses 2). */
+  /** Start date = today − N days when the URL names none (data arrives late). */
   defaultDaysBack: number;
   /** Shell defaults. Optional; see resolveUi() for the fallbacks. */
   ui?: {
@@ -138,7 +142,7 @@ export interface AppConfig {
     windows?: Record<string, WindowConfig>;
   };
   basemaps: BasemapConfig[];
-  /** Layers shown when the URL names none. One is picked at random, as the original portal does. */
+  /** Layers shown when the URL names none. One is picked at random. */
   featuredLayers: string[];
   /** Help desk of the data provider, offered where a layer's data is missing. Absent = no link. */
   contact?: ContactConfig;
@@ -278,7 +282,7 @@ export interface XyzTimeSource {
   tileSize: number;
   minZoom: number;
   maxZoom: number;
-  /** Tile grid origin and resolutions for non-standard grids (OCView 4326, 512 px). */
+  /** Tile grid origin and resolutions for non-standard grids (e.g. EPSG:4326, 512 px). */
   grid?: { origin: LonLat; extent: Extent4326; levels: number; zoomOffset: number };
   time?: TimeTemplate;
 }
@@ -583,7 +587,7 @@ export interface ViewState {
 export interface AppState {
   view: ViewState;
   date: IsoDate;
-  /** Optional time of day for sub-daily layers (GOES 10-minute steps). */
+  /** Optional time of day for sub-daily layers (e.g. 10-minute steps). */
   time: IsoTime | null;
   /** End of a date range (downloads). null = single date. */
   dateEnd: IsoDate | null;

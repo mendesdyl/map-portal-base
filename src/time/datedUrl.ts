@@ -1,4 +1,4 @@
-// Daily file URLs for the KML/KMZ overlays: `{base}{YYYYMMDD}{addon}.{ext}`, or the portal's rolling
+// Daily file URLs for the KML/KMZ overlays: `{base}{YYYYMMDD}{addon}.{ext}`, or the service's rolling
 // `today` file for the current UTC date. Pure; the caller passes "today" so tests are deterministic.
 import type { IsoDate } from "../core/types";
 import { parts } from "./calendar";
@@ -25,8 +25,8 @@ export function fillDateTokens(url: string, date: IsoDate): string {
 }
 
 /**
- * URLs to try for a date, best first. For today's date the portal asks for the rolling `today` file
- * (cache-busted, as the original does with `?dummy=`) and falls back to the dated file; any other
+ * URLs to try for a date, best first. For today's date the rolling `today` file goes first
+ * (cache-busted with `?dummy=`) and falls back to the dated file; any other
  * date uses the dated file only. Static URLs are returned unchanged.
  */
 export function overlayUrls(src: DatedUrlSource, date: IsoDate, today: IsoDate, bust: number): string[] {
