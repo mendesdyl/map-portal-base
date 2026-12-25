@@ -97,7 +97,19 @@ test.describe("a KML layer", () => {
     ),
     "such a prefix and one that it does declare": kml(
       city("Hamilton", `${ORDER}<atom:author><atom:name>A</atom:name></atom:author>`),
-    ).replace("<kml ", `<kml xmlns:atom="http://www.w3.org/2005/Atom" xml:lang="en" `),
+    ).replace("<kml ", `<kml id="a>b" xmlns:atom = 'http://www.w3.org/2005/Atom' xml:lang="en" `),
+    // Only the track has a place, and only with its own meaning of the prefix.
+    "a prefix that only one inner tag declares": kml(
+      `<Placemark><name>Hamilton</name>${ORDER}<gx:Track xmlns:gx="http://www.google.com/kml/ext/2.2">` +
+        `<when>2026-12-10T00:00:00Z</when><when>2026-12-10T01:00:00Z</when>` +
+        `<gx:coord>-66 32.29 0</gx:coord><gx:coord>-63 32.29 0</gx:coord></gx:Track></Placemark>`,
+    ),
+    "such a prefix and others that are only text": kml(
+      city(
+        "Hamilton",
+        `<description><![CDATA[<o:p>a</o:p> b:c="1"]]> d:e="2" 12:30=noon</description>${ORDER}`,
+      ),
+    ),
     "a document as its first tag": `<Document>${city("Hamilton", ORDER)}</Document>`,
   };
   for (const [what, body] of Object.entries(good))

@@ -26,22 +26,27 @@ const GEOMETRY = /^(Point|LineString|LinearRing|Polygon|Model|Track|Multi(Geomet
 
 /**
  * The same text with the prefixes declared that it uses without saying what they stand for. They then count as KML,
- * which is how OpenLayers takes them.
+ * which is how OpenLayers takes them. One too many does no harm (it is only in the text, or an inner tag declares it
+ * and goes by that); one twice on the same tag would.
  */
 function declarePrefixes(text: string): string {
-  // The first tag, after the comments and instructions that may come before it.
-  let start = 0;
-  for (const { 0: found, index } of text.matchAll(/<!--[\s\S]*?(?:-->|$)|<\?[\s\S]*?(?:\?>|$)|<[\w.:-]+/g)) {
-    start = index + found.length;
-    if (/^<\w/.test(found)) break;
+  // The first tag, after the comments and instructions that may come before it. A ">" can be part of an attribute.
+  const parts = /<!--[\s\S]*?(?:-->|$)|<\?[\s\S]*?(?:\?>|$)|(<[a-z_][\w.:-]*)((?:"[^"]*"|'[^']*'|[^"'>])*)/gi;
+  for (const { 1: name, 2: attributes = "", index } of text.matchAll(parts)) {
+    if (!name) continue;
+    const prefixes = (list: string, pattern: RegExp) =>
+      [...list.matchAll(pattern)].map((m) => m[1] ?? m[2] ?? "");
+    const declared = prefixes(attributes, /xmlns:([\w.-]+)\s*=/g);
+    const used = prefixes(text, /<([a-z_][\w.-]*):|\s([a-z_][\w.-]*):[\w.-]+\s*=/gi);
+    const missing = [...new Set(used)].filter(
+      (prefix) => !/^xml/i.test(prefix) && !declared.includes(prefix),
+    );
+    const end = index + name.length;
+    return (
+      text.slice(0, end) + missing.map((p) => ` xmlns:${p}="${KML_NAMESPACE}"`).join("") + text.slice(end)
+    );
   }
-  const firstTag = text.slice(start, text.indexOf(">", start));
-  const uses = text.matchAll(/<([a-z_][\w.-]*):|\s([a-z_][\w.-]*):[\w.-]+\s*=/gi);
-  const missing = [...new Set([...uses].map((m) => m[1] ?? m[2] ?? ""))].filter(
-    (prefix) => !/^xml/i.test(prefix) && !firstTag.includes(`xmlns:${prefix}=`),
-  );
-  const declared = missing.map((prefix) => ` xmlns:${prefix}="${KML_NAMESPACE}"`).join("");
-  return text.slice(0, start) + declared + text.slice(start);
+  return text;
 }
 
 /**
