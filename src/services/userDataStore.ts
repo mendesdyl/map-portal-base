@@ -34,7 +34,7 @@ export const DRAWN_TITLE = "My drawing";
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const KINDS: UserLayerKind[] = ["geojson", "arcgis-features", "arcgis-tiles", "arcgis-image"];
+const KINDS: readonly UserLayerKind[] = ["geojson", "arcgis-features", "arcgis-tiles", "arcgis-image"];
 
 /** Read saved layers; anything malformed is dropped (a hand-edited or old value must never break start-up). */
 export function loadLayers(storage: StorageLike | null): UserLayer[] {
@@ -77,6 +77,7 @@ export function selectForStorage(
   return { keep: layers.filter((l) => keepIds.has(l.id)), dropped };
 }
 
+/** Shared by the page: it only keeps ids apart. */
 let counter = 0;
 const newId = () => `ul-${Date.now().toString(36)}-${(counter++).toString(36)}`;
 

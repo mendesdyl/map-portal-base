@@ -39,7 +39,7 @@ export interface WindowSpec {
   y: number | null;
 }
 
-export const DEFAULT_WINDOW: WindowSpec = {
+export const DEFAULT_WINDOW: Readonly<WindowSpec> = {
   width: 560,
   height: 480,
   minWidth: 320,
@@ -146,7 +146,7 @@ export interface FeaturePopupSpec {
   queryWaitMs: number;
 }
 
-export const DEFAULT_FEATURE_POPUP: FeaturePopupSpec = { width: 420, queryWaitMs: 3000 };
+export const DEFAULT_FEATURE_POPUP: Readonly<FeaturePopupSpec> = { width: 420, queryWaitMs: 3000 };
 
 /** `ui.featurePopup` with defaults for anything missing or invalid. */
 export function resolveFeaturePopup(app: Pick<AppConfig, "ui">): FeaturePopupSpec {

@@ -135,7 +135,7 @@ export function featureServerUnavailable(
   return isCorsHost(app, cfg.source.url) ? null : "The service host does not allow browsers to read it.";
 }
 
-export const featureServerAvailability: AvailabilityProvider = {
+export const featureServerAvailability: Readonly<AvailabilityProvider> = {
   type: "arcgis-featureserver",
   check: (cfg, env) => featureServerUnavailable(cfg as ServiceCfg, env.app),
 };

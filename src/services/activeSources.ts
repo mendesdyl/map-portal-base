@@ -23,7 +23,7 @@ export interface ActiveSources {
   subscribe(fn: (uid: string) => void): () => void;
 }
 
-const INITIAL: ActiveSource = { index: 0, status: "trying" };
+const INITIAL: Readonly<ActiveSource> = { index: 0, status: "trying" };
 
 export function createActiveSources(): ActiveSources {
   const entries = new Map<string, ActiveSource>();

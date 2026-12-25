@@ -53,7 +53,7 @@ export function kmlColor(hex: string, alpha = "ff"): string {
   return m ? `${alpha}${m[3]}${m[2]}${m[1]}`.toLowerCase() : `${alpha}ffffff`;
 }
 
-const NAME_KEYS = ["name", "title", "label", "id"];
+const NAME_KEYS: readonly string[] = ["name", "title", "label", "id"];
 export function featureName(f: UserFeature, fallback: string): string {
   const props = f.properties ?? {};
   for (const k of NAME_KEYS) {

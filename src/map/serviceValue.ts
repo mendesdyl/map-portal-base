@@ -9,7 +9,7 @@ import { gibsTileUrl, serviceSlot, tileAt, toLayerUnits } from "../services/serv
 import type { PointValue, ValueProvider } from "./identify";
 import { fetchPixels, HttpError } from "./sources/readPixels";
 
-export const gibsValue: ValueProvider = {
+export const gibsValue: Readonly<ValueProvider> = {
   id: "gibs-value",
   gives: "value",
   applies: (cfg) => cfg.source.type === "gibs-wmts",

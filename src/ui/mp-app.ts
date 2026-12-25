@@ -727,6 +727,9 @@ export class MpApp extends MpElement implements Shell {
         mp-readout {
           inset-block-start: 84px;
         }
+        mp-map-tools {
+          inset-block-start: 116px;
+        }
         .drawer {
           flex: 1 1 auto;
           background: var(--mp-bg); /* opaque: the map controls would show through the glass surface */

@@ -21,7 +21,7 @@ export function kmlUnavailable(cfg: KmlCfg, app: Parameters<typeof isCorsHost>[0
   return "The data host does not allow browsers to read it, and no snapshot is configured.";
 }
 
-export const kmlAvailability: AvailabilityProvider = {
+export const kmlAvailability: Readonly<AvailabilityProvider> = {
   type: "kml",
   check: (cfg, env) => kmlUnavailable(cfg as KmlCfg, env.app),
 };

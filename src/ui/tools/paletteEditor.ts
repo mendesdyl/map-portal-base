@@ -15,7 +15,7 @@ export function openPaletteEditor(
   void import("./mp-palette-window").then((m) => m.showPaletteWindow(ctx, inst, cfg, trigger));
 }
 
-export const paletteTool: LayerTool = {
+export const paletteTool: Readonly<LayerTool> = {
   id: "palette",
   scope: "layer",
   label: "Edit palette",

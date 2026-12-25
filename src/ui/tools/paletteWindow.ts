@@ -50,7 +50,7 @@ export function moveHandle(which: Which, pos: number, range: Range, b: Bounds, s
   return out[0] < out[1] ? out : range;
 }
 
-const STEP_KEYS: Record<string, number> = {
+const STEP_KEYS: Readonly<Record<string, number>> = {
   ArrowRight: 1,
   ArrowUp: 1,
   ArrowLeft: -1,

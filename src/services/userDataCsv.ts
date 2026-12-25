@@ -3,8 +3,8 @@
 import type { UserFeatureCollection, UserFeature } from "./userData";
 import { UserDataError } from "./userData";
 
-const LAT_NAMES = ["lat", "latitude", "y"];
-const LON_NAMES = ["lon", "long", "lng", "longitude", "x"];
+const LAT_NAMES: readonly string[] = ["lat", "latitude", "y"];
+const LON_NAMES: readonly string[] = ["lon", "long", "lng", "longitude", "x"];
 
 /** The delimiter that splits the first line into the most cells (comma, semicolon, tab or pipe). */
 export function detectDelimiter(firstLine: string): string {
@@ -58,7 +58,7 @@ export function parseCsv(text: string, delimiter = ","): string[][] {
 /** Indexes of the latitude and longitude columns, or null when either is missing. Names win over x/y. */
 export function detectLatLon(headers: string[]): { lat: number; lon: number } | null {
   const names = headers.map((h) => h.trim().toLowerCase());
-  const find = (candidates: string[]) => {
+  const find = (candidates: readonly string[]) => {
     for (const c of candidates) {
       const i = names.indexOf(c);
       if (i >= 0) return i;

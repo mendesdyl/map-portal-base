@@ -220,7 +220,7 @@ export interface PopupField {
 /** What a click on a feature of this layer shows in the point popup (see services/featurePopup.ts). */
 export interface PopupConfig {
   /** Templates (`{field}`, `{@id}` = the feature id); the first whose result is not blank wins. */
-  title?: string[];
+  title?: readonly string[];
   fields?: PopupField[];
   /** Field names hidden from `description: "fields"`. */
   hide?: string[];

@@ -527,7 +527,7 @@ export function hasInfo(cfg: LayerConfig): boolean {
   return cfg.kind === "data" || cfg.kind === "imagery" || Boolean(cfg.info || cfg.description);
 }
 
-export const infoTool: LayerTool = {
+export const infoTool: Readonly<LayerTool> = {
   id: "info",
   scope: "layer",
   label: "Layer description",

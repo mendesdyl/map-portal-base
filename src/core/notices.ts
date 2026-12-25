@@ -44,7 +44,7 @@ export function isActive(n: Pick<Notice, "start" | "end">, now: Date): boolean {
   return (s === null || t >= s) && (e === null || t <= e);
 }
 
-const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
+const RANK: Readonly<Record<Severity, number>> = { critical: 0, warning: 1, info: 2 };
 
 /**
  * Notices to show as banners: active today, not dismissed (only a dismissible one can be

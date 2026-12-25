@@ -21,7 +21,7 @@ export interface LayerHits {
 }
 
 /** The features of a layer that the browser has drawn itself, so they are there at once. */
-export const drawnFeatures: FeatureProvider = {
+export const drawnFeatures: Readonly<FeatureProvider> = {
   id: "drawn-features",
   gives: "features",
   // A layer with `popup.query` is a picture of features: its service is asked instead.

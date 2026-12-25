@@ -107,6 +107,7 @@ export function parseDescription(desc: ServiceDescription, body: string): Parsed
   return parseStac(json);
 }
 
+/** Pure cache by address, shared by the page: a published description is the same whoever asks for it. */
 const cache = new Map<string, ParsedDescription>();
 
 /** The description with safe `html`. Rejects on any failure (not cached) or when `signal` aborts. */

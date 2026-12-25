@@ -90,7 +90,7 @@ const TOOLS = "userData";
 const ROLE = "user-data";
 const Z = 850;
 const HIT_TOLERANCE = 8;
-const GJ = new GeoJSON();
+const GJ: Readonly<GeoJSON> = new GeoJSON();
 const PROJ = { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" } as const;
 
 /** The tools for this map, or undefined when `initUserData` has not run (the module is off). */

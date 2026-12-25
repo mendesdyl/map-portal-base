@@ -104,7 +104,7 @@ export class MpExtentSetting extends MpElement {
   override render() {
     const s = this.settings;
     const name = `extent-${this.uid}`;
-    const shown: Extent4326 = s.mode === "global" ? GLOBAL_EXTENT : currentExtent(this.ctx);
+    const shown: Extent4326 = s.mode === "global" ? [...GLOBAL_EXTENT] : currentExtent(this.ctx);
     return html`<fieldset>
       <legend>Download extent</legend>
       ${MODES.map(

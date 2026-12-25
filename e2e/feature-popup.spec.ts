@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { editLayer, openApp, prepare } from "./helpers";
+import { editConfig, editLayer, openApp, prepare } from "./helpers";
 
 // Feature sections of the point popup: a KML placemark with a hostile description, an ArcGIS point layer asked
 // for its features at the click, and a layer with values in the same box.
@@ -199,6 +199,40 @@ test.describe("feature popups", () => {
     await clickMapCentre(page);
     await page.waitForTimeout(600);
     await expect(popup).toHaveCount(0);
+  });
+
+  test("a service that does not answer is named, and hides nothing that others found", async ({ page }) => {
+    await stubGauges(page);
+    await stubKml(page);
+    await page.unroute(QUERY);
+    await page.route(QUERY, (r) =>
+      r.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "" }),
+    );
+    await openApp(page, `${VIEW}&l=tracks&l=time-zones`);
+    await clickMapCentre(page);
+    const popup = popupOf(page);
+    await expect(popup).toContainText("Alpha");
+    await expect(popup.locator(".failed")).toHaveText("Time zones: the service did not answer (HTTP 503)");
+    expect(await axe(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    // Alone on the map it still says so: an empty click would read as "nothing here".
+    await openApp(page, `${VIEW}&l=time-zones`);
+    await clickMapCentre(page);
+    await expect(popup.locator(".failed")).toHaveText("Time zones: the service did not answer (HTTP 503)");
+  });
+
+  test("a service that takes too long is reported once the wait is over", async ({ page }) => {
+    await stubGauges(page);
+    await editConfig<{ ui: Record<string, unknown> }>(page, "app.json", (doc) => {
+      doc.ui["featurePopup"] = { width: 420, queryWaitMs: 500 };
+    });
+    await page.unroute(QUERY);
+    await page.route(QUERY, () => {}); // never answered
+    await openApp(page, `${VIEW}&l=time-zones`);
+    await clickMapCentre(page);
+    await expect(popupOf(page).locator(".failed")).toHaveText(
+      "Time zones: the service did not answer (not within 0.5 s)",
+    );
   });
 
   test("a layer with values alone is a single page with no stepper", async ({ page }) => {

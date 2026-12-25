@@ -14,7 +14,7 @@ import { esriToOl } from "./esriGeometry";
 import type { HitFeature } from "./featureHits";
 import type { FeatureProvider } from "./identify";
 
-export const mapServerQuery: FeatureProvider = {
+export const mapServerQuery: Readonly<FeatureProvider> = {
   id: "arcgis-query",
   gives: "features",
   applies: (cfg) => cfg.source.type === "arcgis-mapserver" && Boolean(cfg.popup && cfg.popup.query),

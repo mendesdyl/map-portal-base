@@ -42,9 +42,18 @@ import {
 } from "../core/dateBar";
 
 const TIME_HINT = "Time of day (UTC), used by hourly and 10-minute layers";
-const fmtDay = new Intl.DateTimeFormat("en", { day: "numeric", timeZone: "UTC" });
-const fmtWeekday = new Intl.DateTimeFormat("en", { weekday: "narrow", timeZone: "UTC" });
-const fmtLong = new Intl.DateTimeFormat("en", { dateStyle: "full", timeZone: "UTC" });
+const fmtDay: Readonly<Intl.DateTimeFormat> = new Intl.DateTimeFormat("en", {
+  day: "numeric",
+  timeZone: "UTC",
+});
+const fmtWeekday: Readonly<Intl.DateTimeFormat> = new Intl.DateTimeFormat("en", {
+  weekday: "narrow",
+  timeZone: "UTC",
+});
+const fmtLong: Readonly<Intl.DateTimeFormat> = new Intl.DateTimeFormat("en", {
+  dateStyle: "full",
+  timeZone: "UTC",
+});
 
 export class MpDatebar extends MpElement {
   static override properties = {

@@ -4,7 +4,7 @@ import EsriJSON from "ol/format/EsriJSON";
 import type { Geometry } from "ol/geom";
 import type { EsriGeometry } from "../services/featurePopup";
 
-const format = new EsriJSON();
+const format: Readonly<EsriJSON> = new EsriJSON();
 
 export function esriToOl(g: EsriGeometry | undefined): Geometry | null {
   if (!g) return null;

@@ -59,7 +59,7 @@ export function pointStyle(src: SnapshotPointsSource): (f: import("ol/Feature").
   };
 }
 
-export const snapshotPointsAvailability: AvailabilityProvider = {
+export const snapshotPointsAvailability: Readonly<AvailabilityProvider> = {
   type: "snapshot-points",
   check: (cfg, env) => snapshotMissing(env.snapshots, (cfg as PointsCfg).source.file),
 };

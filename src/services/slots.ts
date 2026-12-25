@@ -17,7 +17,7 @@ export interface SlotIndex {
 }
 
 /** Knows nothing: every slot on the grid stays selectable. */
-export const noSlots: SlotIndex = {
+export const noSlots: Readonly<SlotIndex> = {
   slotsFor: () => null,
   ensure: () => {},
   subscribe: () => () => {},

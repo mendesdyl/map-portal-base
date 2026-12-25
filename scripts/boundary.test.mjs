@@ -1,5 +1,6 @@
-// What keeps this a base: the code names no data provider, and its pure folders stay pure. Both would pass
-// a review one small step at a time, so they are tests.
+// What keeps this a base: the code names no data provider, its folders depend on each other in one direction,
+// and a portal brings and keeps everything itself. Each could slip past a review one small step at a time, so
+// they are tests.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,35 @@ function files(path) {
 }
 
 const isFixture = (path) => rel(path).includes("/fixtures/");
+
+const isTest = (path) => /\.test\.(ts|mjs)$/.test(path);
+const codeIn = (...paths) =>
+  paths.flatMap(files).filter((p) => /\.ts$/.test(p) && !isTest(p) && !isFixture(p));
+
+const parse = (path, text = readFileSync(path, "utf8")) =>
+  ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true);
+
+/** Every module that a file names: imports (of types too), re-exports, `import()` and `import("…").Type`. */
+function importsOf(file) {
+  const found = [];
+  const step = (node) => {
+    const target =
+      ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
+        ? node.moduleSpecifier
+        : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+          ? node.arguments[0]
+          : ts.isImportTypeNode(node)
+            ? node.argument.literal
+            : undefined;
+    if (target) found.push({ to: target.text ?? target.getText(), line: lineOf(file, node) });
+    ts.forEachChild(node, step);
+  };
+  step(file);
+  return found;
+}
+const lineOf = (file, node) => file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+/** "./a" as written in `path`, from the root: "src/core/a". */
+const resolved = (path, to) => rel(join(dirname(path), to));
 
 /** Provider names. "firms" is not in "confirms" or "affirms". */
 const PROVIDERS = /noaa|coastwatch|(?<!con|af)firms|erddap|thredds|copernicus|cmems|nesdis/i;
@@ -85,24 +115,11 @@ describe("core, time and url are pure", () => {
 
   it("import nothing but each other", () => {
     expect(sources.length).toBeGreaterThan(10);
-    const outside = [];
-    walk((node, where, path) => {
-      const target =
-        ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
-          ? node.moduleSpecifier
-          : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
-            ? node.arguments[0]
-            : ts.isImportTypeNode(node)
-              ? node.argument.literal
-              : undefined;
-      if (!target) return;
-      const to = target.text ?? target.getText();
-      const folder = rel(join(dirname(path), to))
-        .split("/")
-        .slice(0, 2)
-        .join("/");
-      if (!to.startsWith(".") || !PURE.includes(folder)) outside.push(`${where} imports ${to}`);
-    });
+    const outside = sources.flatMap((path) =>
+      importsOf(program.getSourceFile(path))
+        .filter(({ to }) => !to.startsWith(".") || !PURE.includes(dirname(resolved(path, to))))
+        .map(({ to, line }) => `${rel(path)}:${line} imports ${to}`),
+    );
     expect(outside).toEqual([]);
   });
 
@@ -122,5 +139,145 @@ describe("core, time and url are pure", () => {
         used.push(`${where} uses ${node.text}`);
     });
     expect(used).toEqual([]);
+  });
+});
+
+describe("dependencies go one way: features -> ui -> map -> services -> core, time, url", () => {
+  const PURE = ["core", "time", "url"];
+  /** What each folder may use, besides itself. A type import counts: it ties the folders just the same. */
+  const MAY_USE = {
+    services: { folders: PURE, not: /^(ol|lit)(\/|$)/ },
+    map: { folders: ["services", ...PURE], not: /^lit(\/|$)/ },
+    ui: { folders: ["map", "services", ...PURE], not: /^$/ },
+    features: { folders: ["ui", "map", "services", ...PURE], not: /^$/ },
+  };
+  it.each(Object.entries(MAY_USE))("%s", (folder, { folders, not }) => {
+    const paths = codeIn(`src/${folder}`);
+    expect(paths.length).toBeGreaterThan(0);
+    const wrong = paths.flatMap((path) =>
+      importsOf(parse(path))
+        .filter(({ to }) =>
+          to.startsWith(".")
+            ? ![folder, ...folders].includes(resolved(path, to).split("/")[1])
+            : not.test(to),
+        )
+        .map(({ to, line }) => `${rel(path)}:${line} imports ${to}`),
+    );
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe("the demo is a portal like any other", () => {
+  it("uses nothing of the base but its public entry", () => {
+    const inside = codeIn("src/main.ts", "demo").flatMap((path) =>
+      importsOf(parse(path))
+        .map(({ to }) => resolved(path, to))
+        .filter((to) => to !== "src/index" && !to.startsWith("demo/")),
+    );
+    expect(inside).toEqual([]);
+  });
+  it("is used by nothing of the base", () => {
+    const back = codeIn("src")
+      .filter((path) => rel(path) !== "src/main.ts")
+      .flatMap((path) =>
+        importsOf(parse(path))
+          .filter(({ to }) => to.startsWith("."))
+          .map(({ to }) => resolved(path, to))
+          .filter((to) => to.startsWith("demo") || to === "src/main"),
+      );
+    expect(back).toEqual([]);
+  });
+});
+
+describe("a portal keeps everything itself", () => {
+  /**
+   * What stays shared by every portal on a page. Each holds nothing of a portal: a cache by address (without
+   * the user's key) or by the config object itself, a library loaded once, or a counter that only makes ids
+   * unique.
+   */
+  const SHARED = [
+    "src/core/actions.ts uidCounter",
+    "src/core/sourceChain.ts resolved",
+    "src/map/sources/repaintedTiles.ts raw",
+    "src/services/gibsColormap.ts cache",
+    "src/services/sanitizeHtml.ts purify",
+    "src/services/serviceDescription.ts cache",
+    "src/services/userDataStore.ts counter",
+  ];
+
+  /** What changes at module level in `file`, as "name" of the constant. */
+  function mutables(file) {
+    const found = [];
+    const readonlyType = (t) =>
+      Boolean(t) &&
+      ((ts.isTypeOperatorNode(t) && t.operator === ts.SyntaxKind.ReadonlyKeyword) ||
+        (ts.isTypeReferenceNode(t) && /^Readonly/.test(t.typeName.getText(file))));
+    const changes = (e, type) => {
+      if (ts.isAsExpression(e) || ts.isSatisfiesExpression(e)) {
+        const constant = ts.isAsExpression(e) && e.type.getText(file) === "const";
+        return !constant && !readonlyType(e.type) && changes(e.expression, type);
+      }
+      if (ts.isParenthesizedExpression(e)) return changes(e.expression, type);
+      if (readonlyType(type)) return false;
+      if (ts.isNewExpression(e) || ts.isArrayLiteralExpression(e) || ts.isObjectLiteralExpression(e))
+        return true;
+      return ts.isCallExpression(e) && /^(create|make|new)[A-Z]/.test(e.expression.getText(file));
+    };
+    for (const statement of file.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      const { flags, declarations } = statement.declarationList;
+      for (const d of declarations)
+        if (!(flags & ts.NodeFlags.Const) || (d.initializer && changes(d.initializer, d.type)))
+          found.push(d.name.getText(file));
+    }
+    return found;
+  }
+
+  it("knows shared state when it sees it", () => {
+    const found = (text) => mutables(parse("a.ts", text));
+    for (const text of [
+      "let a = 1;",
+      "export const a = new Map<string, number>();",
+      "const a = [1];",
+      "const a: Record<string, number> = {};",
+      "const a = {} as Record<string, number>;",
+      "const a = createStore();",
+    ])
+      expect(found(text), text).toEqual(["a"]);
+    for (const text of [
+      "const a = 1;",
+      "const a = [1] as const;",
+      "const a = { b: 1 } as const satisfies Record<string, number>;",
+      "const a: readonly number[] = [1];",
+      "const a: ReadonlySet<string> = new Set();",
+      "const a = () => [1];",
+      "function f() { let a = 1; return a; }",
+    ])
+      expect(found(text), text).toEqual([]);
+  });
+
+  it("no module-level state outside the list", () => {
+    const found = codeIn("src").flatMap((path) =>
+      mutables(parse(path)).map((name) => `${rel(path)} ${name}`),
+    );
+    expect(found.sort()).toEqual([...SHARED].sort());
+  });
+
+  it("no register* function: a feature registers through PortalApi", () => {
+    const found = codeIn("src").flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/export .*\bregister\w*/g)].map((m) => `${rel(path)} ${m[0]}`),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("no looking for its own elements in the page", () => {
+    const found = codeIn("src")
+      .filter((path) => rel(path) !== "src/main.ts")
+      .flatMap((path) =>
+        [...readFileSync(path, "utf8").matchAll(/\bdocument\.(querySelector|getElement)\w*/g)].map(
+          (m) => `${rel(path)} ${m[0]}`,
+        ),
+      );
+    expect(found).toEqual([]);
   });
 });

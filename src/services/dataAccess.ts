@@ -26,7 +26,7 @@ export interface DataLink {
   when: string;
 }
 
-export const GLOBAL_EXTENT: Extent4326 = [-180, -90, 180, 90];
+export const GLOBAL_EXTENT: Readonly<Extent4326> = [-180, -90, 180, 90];
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -36,7 +36,7 @@ export function formatCoord(n: number): string {
 }
 
 /** Clamp to the valid lon/lat range and order the corners; keeps requests the servers accept. */
-export function normalizeExtent(e: Extent4326): Extent4326 {
+export function normalizeExtent(e: Readonly<Extent4326>): Extent4326 {
   const [a, b, c, d] = e;
   const west = clamp(Math.min(a, c), -180, 180);
   const east = clamp(Math.max(a, c), -180, 180);
@@ -45,7 +45,7 @@ export function normalizeExtent(e: Extent4326): Extent4326 {
   return [west, south, east, north];
 }
 
-export function extentLabel(e: Extent4326): string {
+export function extentLabel(e: Readonly<Extent4326>): string {
   const [w, s, ea, n] = e.map(formatCoord);
   return `W ${w}, S ${s}, E ${ea}, N ${n}`;
 }
@@ -64,7 +64,7 @@ function slotTime(cfg: LayerConfig, time: IsoTime | null): IsoTime | null {
 /** File name in the URL's path ("sst.nc" of "https://h/a/sst.nc?x=1"). */
 const nameIn = (url: string): string => new URL(url).pathname.split("/").pop() ?? "";
 
-function fill(cfg: LayerConfig, d: DownloadConfig, req: DataRequest, extent: Extent4326): DataLink {
+function fill(cfg: LayerConfig, d: DownloadConfig, req: DataRequest, extent: Readonly<Extent4326>): DataLink {
   const [west, south, east, north] = normalizeExtent(extent).map(formatCoord) as [
     string,
     string,
@@ -96,7 +96,7 @@ export function hasDownloads(cfg: LayerConfig): boolean {
 }
 
 /** Every download of the layer for this date, in config order. */
-export function downloadLinks(cfg: LayerConfig, req: DataRequest, extent: Extent4326): DataLink[] {
+export function downloadLinks(cfg: LayerConfig, req: DataRequest, extent: Readonly<Extent4326>): DataLink[] {
   return (cfg.downloads ?? []).map((d) => fill(cfg, d, req, extent));
 }
 
@@ -108,7 +108,7 @@ export function defaultLink(
   cfg: LayerConfig,
   req: DataRequest,
   mode: ExtentMode,
-  extent: Extent4326,
+  extent: Readonly<Extent4326>,
 ): DataLink | null {
   const all = cfg.downloads ?? [];
   const d = all.find((x) => usesExtent(x) === (mode !== "global")) ?? all[0];

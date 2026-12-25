@@ -26,7 +26,7 @@ export interface CoverageIndex {
   lacks(cfg: LayerConfig, index: number, date: IsoDate): boolean;
 }
 
-const STATES = ["removed", "empty", "error"];
+const STATES: readonly string[] = ["removed", "empty", "error"];
 
 export function createCoverage(latest: LatestDates, snap: CoverageSnapshot | null): CoverageIndex {
   const downOf = (id: string) => {

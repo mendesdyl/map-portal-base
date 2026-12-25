@@ -56,7 +56,7 @@ export interface FeatureCard {
   live: LiveRequest | null;
 }
 
-export const DEFAULT_TITLE = ["{name}", "{@id}"];
+export const DEFAULT_TITLE: readonly string[] = ["{name}", "{@id}"];
 export const DEFAULT_LIVE_MAX_AGE_HOURS = 72;
 export const DEFAULT_TOLERANCE_PX = 8;
 export const DEFAULT_MAX_RECORDS = 5;
@@ -103,7 +103,20 @@ export function fillTemplate(tpl: string, f: FeatureInput, url = false): string 
   return missing || result === "" ? null : result;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: readonly string[] = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 /** "Dec 15, 2026 14:30 UTC"; `year: false` gives "Dec 15, 14:30 UTC"; `time: false` gives "Dec 15, 2026". */
 export function formatUtc(ms: number, opts: { year?: boolean; time?: boolean } = {}): string {

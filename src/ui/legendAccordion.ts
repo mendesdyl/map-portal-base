@@ -8,7 +8,7 @@ export interface Accordion {
   newest: string | null;
 }
 
-export const initialAccordion: Accordion = { open: null, newest: null };
+export const initialAccordion: Readonly<Accordion> = { open: null, newest: null };
 
 /** Re-sync after the layer list changed: a newly added layer opens; a removed open one falls back. */
 export function syncAccordion(acc: Accordion, uids: readonly string[]): Accordion {

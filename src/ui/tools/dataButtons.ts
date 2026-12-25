@@ -5,7 +5,7 @@ import type { LayerTool } from "../registry";
 import { MpDataMenu } from "./mp-data-menu";
 import { addDefaultToCart, bindExtentOverlay } from "./dataAccessState";
 
-export const downloadTool: LayerTool = {
+export const downloadTool: Readonly<LayerTool> = {
   id: "download",
   scope: "layer",
   label: "Download data",
@@ -31,7 +31,7 @@ export const downloadTool: LayerTool = {
   },
 };
 
-export const cartTool: LayerTool = {
+export const cartTool: Readonly<LayerTool> = {
   id: "cart",
   scope: "layer",
   label: "Add to download cart",

@@ -4,9 +4,11 @@
 /*
  * Each colour token is written once as light-dark(light, dark). Which side applies follows
  * color-scheme: "light dark" tracks the OS (prefers-color-scheme) live, with no JS; startPortal sets
- * data-theme="dark|light" on the portal's own element only when app.json ui.theme forces one.
+ * data-theme="dark|light" on the portal's own element only when app.json ui.theme forces one. The build
+ * settles the side where a token is declared, so a portal declares them again for its own theme.
  */
-:root {
+:root,
+.mp-portal {
   color-scheme: light dark;
   --mp-font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mp-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -46,9 +48,12 @@
   --mp-bl-w: 150px; /* room for the scale lines before the date bar starts */
   --mp-bl-h: 90px; /* height of the two stacked scale lines, kept clear by the drawer */
   --mp-attr-line: 24px; /* one "Source:" line along the bottom edge */
+  /* What the controls above keep clear: more when a required credit wraps (mp-attribution sets it). */
+  --mp-attr-h: max(var(--mp-attr-line), var(--mp-attr-need, 0px));
 }
 @media (pointer: coarse) {
-  :root {
+  :root,
+  .mp-portal {
     --mp-attr-line: 44px; /* a 44px touch target for the attribution button */
   }
 }
@@ -62,9 +67,6 @@
   font: var(--mp-font);
   /* Fixed positions inside count from this box, so windows and menus stay in their own portal. */
   contain: layout;
-  /* What the controls above the credits keep clear: more when a required credit wraps (mp-attribution
-     sets --mp-attr-need here, so the sum has to be made here too). */
-  --mp-attr-h: max(var(--mp-attr-line), var(--mp-attr-need, 0px));
 }
 .mp-portal[data-theme="dark"] {
   color-scheme: dark;

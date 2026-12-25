@@ -283,7 +283,7 @@ export class MpPointPopup extends MpElement {
       uid: inst.uid,
       order,
       title: cfg.shortTitle ?? cfg.title,
-      date: valueDate(inst, state),
+      date: "time" in cfg.source && cfg.source.time ? valueDate(inst, state) : "",
       units: cfg.style?.units ?? "",
       from: serviceName(config, cfg),
       state: "loading",
@@ -451,7 +451,7 @@ export class MpPointPopup extends MpElement {
     return html`<li data-uid=${r.uid}>
       <div class="name">${r.title} ${when}</div>
       <div class="val">${body}</div>
-      <div class="from muted">From ${r.from}</div>
+      ${r.from ? html`<div class="from muted">From ${r.from}</div>` : nothing}
     </li>`;
   }
 

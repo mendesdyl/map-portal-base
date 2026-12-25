@@ -3,7 +3,7 @@
 import { cloneAtDate } from "../../core/actions";
 import type { LayerTool } from "../registry";
 
-export const studyLayerTool: LayerTool = {
+export const studyLayerTool: Readonly<LayerTool> = {
   id: "study",
   scope: "layer",
   label: "Add to study layers",

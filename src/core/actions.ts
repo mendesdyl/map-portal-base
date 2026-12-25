@@ -5,6 +5,7 @@ import type { AppState, IsoDate, IsoTime, LayerConfig, LayerInstance, ViewState 
 
 export type LayerLookup = (id: string) => LayerConfig | undefined;
 
+/** Shared by the page: it only keeps ids apart, and a layer's uid never leaves its portal. */
 let uidCounter = 0;
 export function newUid(): string {
   uidCounter += 1;

@@ -37,7 +37,7 @@ export function createDownloadSettings(): DownloadSettingsStore {
 
 /** The extent to request. A "box" setting with no box yet falls back to the view. */
 export function resolveExtent(s: DownloadSettings, view: Extent4326 | null): Extent4326 {
-  if (s.mode === "global") return GLOBAL_EXTENT;
+  if (s.mode === "global") return [...GLOBAL_EXTENT];
   if (s.mode === "box" && s.box) return s.box;
-  return view ? normalizeExtent(view) : GLOBAL_EXTENT;
+  return view ? normalizeExtent(view) : [...GLOBAL_EXTENT];
 }

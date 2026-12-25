@@ -26,7 +26,7 @@ export async function snapshotMissing(snapshots: SnapshotClient, file: string): 
   return Object.hasOwn(index.files, file) ? null : MISSING;
 }
 
-export const snapshotVectorAvailability: AvailabilityProvider = {
+export const snapshotVectorAvailability: Readonly<AvailabilityProvider> = {
   type: "snapshot-vector",
   check: (cfg, env) => snapshotMissing(env.snapshots, (cfg as SnapCfg).source.file),
 };
