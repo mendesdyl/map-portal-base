@@ -764,6 +764,7 @@ describe("the window that the map drew", () => {
     studyLayerTool.run(ctx, inst, cfg, mount);
     const copy = ctx.store.get().layers.find((l) => l.id === id && l.when)!;
     ctx.store.update(() => before);
+    ctx.cart.clear();
     return {
       legend: spaces(scale),
       popup: rows.find((row) => row.includes(cfg.title)),
@@ -825,9 +826,8 @@ describe("the window that the map drew", () => {
 
     vi.setSystemTime(new Date(later));
     drawn.mockClear();
-    const cart = { cart: expect.any(String) }; // it has them already
-    expect(await everyone(one, "hours")).toEqual({ ...hours, ...cart });
-    expect(await everyone(one, "both")).toEqual({ ...both, ...cart });
+    expect(await everyone(one, "hours")).toEqual(hours);
+    expect(await everyone(one, "both")).toEqual(both);
     expect(drawn.mock.calls.filter(([, when]) => when !== last && when !== day)).toEqual([]);
 
     // Something else is asked for: the map draws the newest, and they all move along.

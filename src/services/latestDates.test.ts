@@ -21,6 +21,7 @@ const latest = createLatestDates({
   generated: "x",
   layers: {
     lag: { latest: "2026-12-10" },
+    hours: { latest: "2026-12-10" },
     fresh: { latest: "2026-12-13" },
     hourly: { latest: "2026-12-11", latestTime: "23:50" },
   },
@@ -41,9 +42,15 @@ const LAG = {
   source: { type: "arcgis-image", url: "https://h/lag/exportImage" },
 };
 const HOURLY = { id: "hourly", title: "Hourly layer", source: { type: "xyz-time", time: { step: "PT10M" } } };
+const HOURS = {
+  id: "hours",
+  title: "The last hours",
+  source: { type: "xyz-time", time: { step: "PT10M", window: { minute: { min: 60, max: 1440 } } } },
+};
 const config = {
   layers: new Map<string, unknown>([
     ["lag", LAG],
+    ["hours", HOURS],
     ["hourly", HOURLY],
   ]),
 } as unknown as Config;
@@ -177,6 +184,22 @@ describe("watchCoverageNotices", () => {
     store.update((s) => ({ ...s, when: minuteWindow("2026-12-12T18:00Z", 1440) }));
     store.update((s) => ({ ...s, when: dayWindow("2026-12-12", 7) }));
     expect(push).toHaveBeenCalledTimes(1);
+  });
+  it("speaks of the window that the map drew, however far the clock moves", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-14T12:34:00Z") });
+    try {
+      const { store, push, active } = setup();
+      const next = withLayer("hours", { ...base, when: dayWindow("2026-12-14") });
+      const drawn = minuteWindow("2026-12-14T12:30Z", 1440);
+      active.drew(next.layers[0]!.uid, { when: drawn, at: new Date() });
+      vi.setSystemTime(new Date("2026-12-16T12:00:00Z"));
+      store.update(() => next);
+      store.update((s) => ({ ...s, layers: s.layers.map((l) => ({ ...l, opacity: 0.5 })) }));
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(push.mock.calls[0]![0].noData.when).toEqual(drawn);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("clears when the date moves back or the layer is removed", () => {
     const { store, clearFor } = setup();

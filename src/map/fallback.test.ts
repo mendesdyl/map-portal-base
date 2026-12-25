@@ -16,7 +16,11 @@ const NO_DATA = {
 
 function run(
   c = cfg(fb(), fb()),
-  opts: { visible?: boolean; throws?: number[]; lacks?: (index: number, date: string) => boolean } = {},
+  opts: {
+    visible?: boolean;
+    throws?: number[];
+    lacks?: (index: number, date: string, at: Date) => boolean;
+  } = {},
 ) {
   const memory = createFallbackMemory();
   const reports: Report[] = [];
@@ -37,7 +41,7 @@ function run(
     at: AT,
     visible: opts.visible ?? true,
     policy: { failures: 3, timeoutMs: 1000 },
-    lacks: (_cfg, index, when) => opts.lacks?.(index, endDay(when)) ?? false,
+    lacks: (_cfg, index, when, at) => opts.lacks?.(index, endDay(when), at) ?? false,
     hooks,
   });
   chain.start();
@@ -353,5 +357,20 @@ describe("ChainRun", () => {
     expect(only.hooks.exhausted).toHaveBeenCalled();
     expect(only.hooks.draw).toHaveBeenCalledTimes(1);
     expect(hooks.exhausted).not.toHaveBeenCalled();
+  });
+
+  it("asks the next service with the clock of the last choice", () => {
+    const asked = vi.fn((_index: number, _date: string, _at: Date) => false);
+    const { chain, failThrice } = run(cfg(fb(), fb()), { lacks: asked });
+    const [later, latest] = [new Date("2026-06-01T18:00:00Z"), new Date("2026-06-02T07:00:00Z")];
+    chain.changeWhen(dayWindow("2026-01-02"), later);
+    asked.mockClear();
+    failThrice();
+    expect(asked.mock.calls).toEqual([[1, "2026-01-02", later]]);
+    // A choice that changes nothing of what is drawn now.
+    chain.follow(dayWindow("2026-01-03"), latest);
+    asked.mockClear();
+    failThrice();
+    expect(asked.mock.calls).toEqual([[2, "2026-01-03", latest]]);
   });
 });

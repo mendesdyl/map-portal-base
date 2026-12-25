@@ -17,6 +17,8 @@ const config = {
     ["daily", layer("Daily", source("P1D"))],
     ["slots", layer("Slots", source("PT10M"))],
     ["still", layer("Still", { source: { type: "x" } })],
+    ["months", layer("Months", source("P1M"), source("P1D"))],
+    ["backed", layer("Backed by months", source("P1D", day(10)), source("P1M"))],
   ]),
 } as unknown as Config;
 const on = (id: string, over: Partial<LayerInstance> = {}): LayerInstance => ({
@@ -111,6 +113,18 @@ describe("a length that a layer cannot show", () => {
     expect(t.said()).toEqual(["Ten shows 1 day, not 7 days. Hours shows 10 minutes, not 7 days."]);
     t.active.set("ten", { index: 2, status: "ok" });
     expect(t.said()).toEqual(["Hours shows 10 minutes, not 7 days."]);
+  });
+
+  it("is on the card when the layer's own source or the service that draws it cannot show all", () => {
+    const badge = (id: string, index: number) => {
+      const t = setup(dayWindow("2026-12-12", 7), on(id));
+      t.active.set(id, { index, status: "ok" });
+      return shownText(config.layers.get(id)!, on(id), t.store.get(), t.active);
+    };
+    // One picture of a month has the whole week, one of a day has not.
+    expect([badge("months", 0), badge("months", 1)]).toEqual([null, "2026-12-12"]);
+    // The layer could show the week, but the service that draws it now takes no window.
+    expect([badge("backed", 0), badge("backed", 1)]).toEqual([null, "2026-12-12"]);
   });
 
   it("offers the length that fits, and keeps the day the map has moved to since", () => {

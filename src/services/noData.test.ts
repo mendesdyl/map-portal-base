@@ -89,6 +89,33 @@ describe("noDataNotices", () => {
     expect(out[0]!.jump).toMatchObject({ end: "2026-12-10", label: "10 Dec 2026" });
     expect(jumpName(out[0]!)).toBe("Jump to 10 Dec 2026, the last day with data for Lagging layer");
   });
+  it("asks for each layer with the clock that the map drew it with", () => {
+    const s = withLayers("lag", "hourly");
+    const [lag, hourly] = s.layers.map((l) => l.uid);
+    const drawnAt = new Map([
+      [lag, new Date("2026-12-14T02:00:00Z")],
+      [hourly, new Date("2026-12-14T09:00:00Z")],
+    ]);
+    const asked = new Map<string, Set<Date>>();
+    const of: typeof coverage.of = (cfg, when, at) => {
+      asked.set(cfg.id, (asked.get(cfg.id) ?? new Set()).add(at));
+      return coverage.of(cfg, when, at);
+    };
+    noDataNotices(
+      s.layers.map(({ id, uid }) => entry({ uid, noData: { layerId: id, when: base.when } })),
+      s,
+      config,
+      latest,
+      { ...coverage, of },
+      { clock: (uid) => drawnAt.get(uid) ?? new Date(0) },
+    );
+    expect(asked).toEqual(
+      new Map([
+        ["lag", new Set([drawnAt.get(lag)])],
+        ["hourly", new Set([drawnAt.get(hourly)])],
+      ]),
+    );
+  });
   it("de-duplicates a tile-failure message and a latest-date message for the same layer", () => {
     const s = withLayers("lag");
     const uid = s.layers[0]!.uid;
