@@ -11,14 +11,18 @@ import { setView } from "../core/actions";
 import { wrapLon } from "../core/format";
 import { createBasemapLayers } from "./basemap";
 import { syncLayers } from "./layerSync";
+import type { Scope } from "../services/scope";
 import type { LayerContext } from "./registry";
 
 export interface MapApi {
   map: OlMap;
   /** Group holding all data layers, for modules that need to add their own. */
   dataGroup: LayerGroup;
+  /** The portal the map belongs to, for tools that listen on the page (see services/scope.ts). */
+  scope: Scope;
   /** Subscribe to cursor position (lon/lat); null when the cursor leaves the map (callers keep the last one). */
   onCursor(fn: (lonLat: [number, number] | null) => void): () => void;
+  /** Stops every request and animation, and takes the map off the page. */
   destroy(): void;
 }
 
@@ -27,6 +31,7 @@ export function createMap(
   config: Config,
   store: Store<AppState>,
   ctx: LayerContext,
+  scope: Scope,
 ): MapApi {
   const { app } = config;
   const s = store.get();
@@ -38,7 +43,7 @@ export function createMap(
     constrainResolution: false,
   });
   const dataGroup = new LayerGroup({ zIndex: 100, properties: { role: "data" } });
-  const [basemap, labels] = createBasemapLayers(app, store);
+  const { basemap, labels, dispose: unsubBasemap } = createBasemapLayers(app, store);
   const map = new OlMap({
     target,
     view,
@@ -48,9 +53,9 @@ export function createMap(
       new ScaleLine({ units: "metric", className: "mp-scale-metric" }),
       new ScaleLine({ units: "imperial", className: "mp-scale-imperial" }),
     ]),
-    // OL's Map defaults to onFocusOnly interactions, which (because #map has a tabindex for keyboard
+    // OL's Map defaults to onFocusOnly interactions, which (because the map has a tabindex for keyboard
     // users) makes the first mouse drag do nothing. Pointer gestures always work; keyboard pan/zoom
-    // still only react when the map is focused, since key events target #map.
+    // still only react when the map is focused, since key events target the map element.
     interactions: defaultInteractions({ onFocusOnly: false }),
     // Above OL's 16: tiles held for a capped host (tileFocus) occupy slots without using a
     // connection, and must not starve the basemap and other fast hosts.
@@ -86,6 +91,7 @@ export function createMap(
   return {
     map,
     dataGroup,
+    scope,
     onCursor(fn) {
       cursorFns.add(fn);
       return () => cursorFns.delete(fn);
@@ -93,7 +99,11 @@ export function createMap(
     destroy() {
       unsubView();
       unsubLayers();
-      map.setTarget(undefined);
+      unsubBasemap();
+      cursorFns.clear();
+      view.cancelAnimations();
+      map.setTarget(undefined); // before dispose(): this is what takes OL's own listeners off the page
+      map.dispose();
     },
   };
 }

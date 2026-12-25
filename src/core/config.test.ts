@@ -24,7 +24,7 @@ describe("config", () => {
       "/base/config/palettes.json": { palettes: [] },
       "/base/config/layers/a.json": { layers: [layer("x", "oldX")] },
     };
-    const cfg = await loadConfig("/base", async (u) => files[u]);
+    const cfg = await loadConfig("/base/config", async (u) => files[u]);
     expect([...cfg.layers.keys()]).toEqual(["x"]);
     expect(legacyIndex(cfg).get("oldX")).toBe("x");
   });
@@ -38,7 +38,7 @@ describe("config", () => {
       "/b/config/tour.json": tour,
       "/b/config/notices.json": notices,
     };
-    const c = await loadConfig("/b", async (u) => files[u]);
+    const c = await loadConfig("/b/config/", async (u) => files[u]);
     expect(c.tour).toEqual(tour);
     expect(c.notices).toEqual(notices);
   });
@@ -50,7 +50,7 @@ describe("config", () => {
       "/b/config/palettes.json": { palettes: [] },
       "/b/config/userdata.json": ud,
     };
-    expect((await loadConfig("/b", async (u) => files[u])).userData).toEqual(ud);
+    expect((await loadConfig("/b/config/", async (u) => files[u])).userData).toEqual(ud);
   });
   it("starts every fetch before any resolves (two waves: app/tree/palettes, then the rest)", async () => {
     const full = {
@@ -80,7 +80,7 @@ describe("config", () => {
         release[u] = () => res(data[u]);
       });
     const seen: unknown[] = [];
-    const p = loadConfig("/b", get, (a) => seen.push(a));
+    const p = loadConfig("/b/config/", get, (a) => seen.push(a));
     await Promise.resolve();
     // First wave is all in flight with nothing resolved yet.
     expect(started.sort()).toEqual(
@@ -101,7 +101,7 @@ describe("config", () => {
       if (u.endsWith("palettes.json")) throw new Error("boom");
       return u.endsWith("app.json") ? { ...app, layerFiles: [] } : { groups: [] };
     };
-    await expect(loadConfig("/b", get)).rejects.toThrow("boom");
+    await expect(loadConfig("/b/config/", get)).rejects.toThrow("boom");
   });
   it("rejects duplicate ids", () => {
     expect(() => buildConfig(app, [layer("x"), layer("x")], [], [])).toThrow(/Duplicate/);

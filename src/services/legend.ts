@@ -1,37 +1,28 @@
-// Legend image URL per layer instance. A source family may register a builder (e.g. one that adds
-// palette and range to the request); the default is the config's legend URL as-is. A family may also register a
-// caption (e.g. the product file name shown under the colour bar).
-import type { AppConfig, AppState, LayerConfig, LayerInstance, LayerSource } from "../core/types";
+// What the legend shows for a layer whose colours we do not paint ourselves. The config's legend image is the
+// default; a source type may register a builder that asks for another image (e.g. one that follows the
+// palette), or adds a line of text or colour classes.
+import type { AppConfig, AppState, LayerConfig, LayerInstance, PointClasses } from "../core/types";
 
-export type LegendBuilder = (
-  cfg: LayerConfig,
-  inst: LayerInstance,
-  state: AppState,
-  app: AppConfig,
-) => string | null;
-export type LegendCaption = (cfg: LayerConfig, inst: LayerInstance, state: AppState) => string | null;
-
-const builders = new Map<LayerSource["type"], LegendBuilder>();
-const captions = new Map<LayerSource["type"], LegendCaption>();
-
-export function registerLegendBuilder(type: LayerSource["type"], b: LegendBuilder): void {
-  builders.set(type, b);
+export interface LegendRequest {
+  /** The layer as it is drawn now: a replacement service has its own source. */
+  cfg: LayerConfig;
+  inst: LayerInstance;
+  state: AppState;
+  app: AppConfig;
 }
 
-export function registerLegendCaption(type: LayerSource["type"], c: LegendCaption): void {
-  captions.set(type, c);
+export interface Legend {
+  /** Address of a picture of the colour scale; null for none. */
+  image?: string | null;
+  /** A line under that picture, e.g. the name of the file on show. */
+  caption?: string | null;
+  /** One row per colour class. */
+  classes?: PointClasses;
 }
 
-export function legendUrl(
-  cfg: LayerConfig,
-  inst: LayerInstance,
-  state: AppState,
-  app: AppConfig,
-): string | null {
-  const b = builders.get(cfg.source.type);
-  return b ? b(cfg, inst, state, app) : (cfg.legend?.url ?? null);
-}
+export type LegendBuilder = (request: LegendRequest) => Legend;
 
-export function legendCaption(cfg: LayerConfig, inst: LayerInstance, state: AppState): string | null {
-  return captions.get(cfg.source.type)?.(cfg, inst, state) ?? null;
+/** The config's legend, with what the source type's builder adds or changes. */
+export function legendOf(build: LegendBuilder | undefined, request: LegendRequest): Legend {
+  return { image: request.cfg.legend?.url ?? null, ...build?.(request) };
 }

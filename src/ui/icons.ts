@@ -54,9 +54,12 @@ const P = {
 } as const;
 
 export type IconName = keyof typeof P;
+/** One of the built-in icons, or a feature's own: SVG path data for a 24 by 24 box. */
+export type IconShape = IconName | { path: string };
 
-export function icon(name: IconName): SVGTemplateResult {
-  return svg`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${P[name]}></path></svg>`;
+export function icon(shape: IconShape): SVGTemplateResult {
+  const d = typeof shape === "string" ? P[shape] : shape.path;
+  return svg`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${d}></path></svg>`;
 }
 
 /**

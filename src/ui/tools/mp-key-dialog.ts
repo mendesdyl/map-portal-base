@@ -3,6 +3,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import type { ServiceConfig } from "../../core/types";
 import { maskKey, type ServiceKeys } from "../../services/serviceKeys";
+import type { AppContext } from "../context";
 import { icon } from "../icons";
 import { sharedStyles } from "../styles";
 
@@ -21,6 +22,8 @@ export class MpKeyDialog extends LitElement {
   declare notice: string;
   /** What had focus before the dialog opened. */
   opener: HTMLElement | null = null;
+  /** Gets the focus when the opener is gone. */
+  mapElement: HTMLElement | null = null;
 
   constructor() {
     super();
@@ -47,7 +50,7 @@ export class MpKeyDialog extends LitElement {
   private closed = () => {
     this.remove();
     // The button that opened this may be gone (the status message is cleared once a key is saved).
-    const back = this.opener?.isConnected ? this.opener : document.getElementById("map");
+    const back = this.opener?.isConnected ? this.opener : this.mapElement;
     back?.focus();
   };
 
@@ -251,12 +254,14 @@ function focused(): HTMLElement | null {
   return el;
 }
 
-export function openKeyDialog(keys: ServiceKeys, service: ServiceConfig): void {
-  document.querySelector("mp-key-dialog")?.remove();
+export function openKeyDialog({ keys, map, scope }: AppContext, service: ServiceConfig): void {
+  if (scope.signal.aborted) return; // the portal went while this module loaded
+  scope.root.querySelector("mp-key-dialog")?.remove();
   const el = document.createElement("mp-key-dialog") as MpKeyDialog;
   el.keys = keys;
   el.service = service;
   el.opener = focused();
-  document.body.append(el);
+  el.mapElement = map.map.getTargetElement() ?? null;
+  scope.root.append(el);
   void el.show();
 }

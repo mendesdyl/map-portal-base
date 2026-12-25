@@ -15,7 +15,7 @@ export function gibsLayer(url: string): { id: string; grid: string; root: string
 export function sourceKey(source: LayerSource): string | null {
   switch (source.type) {
     case "arcgis-image":
-      return source.url.replace(/\/exportImage$/, "");
+      return source.url?.replace(/\/exportImage$/, "") ?? null;
     default: {
       const g = "url" in source && typeof source.url === "string" ? gibsLayer(source.url) : null;
       return g ? `gibs/${g.id}` : null;

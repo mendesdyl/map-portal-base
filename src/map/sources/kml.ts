@@ -7,9 +7,9 @@ import VectorSource from "ol/source/Vector";
 import { isCorsHost } from "../../core/config";
 import { todayUtc } from "../../core/dates";
 import type { AppState, KmlSource, LayerConfig, LayerInstance } from "../../core/types";
-import { registerAvailability } from "../../services/availability";
+import type { AvailabilityProvider } from "../../services/availability";
 import { isDated, overlayUrls } from "../../time/datedUrl";
-import { registerLayerFactory } from "../registry";
+import type { LayerFactory } from "../registry";
 import { applySymbol, fetchBytes, HttpError, layerLabel, symbolStyle } from "./vectorShared";
 
 type KmlCfg = LayerConfig & { source: KmlSource };
@@ -21,9 +21,12 @@ export function kmlUnavailable(cfg: KmlCfg, app: Parameters<typeof isCorsHost>[0
   return "The data host does not allow browsers to read it, and no snapshot is configured.";
 }
 
-registerAvailability("kml", (cfg, env) => kmlUnavailable(cfg as KmlCfg, env.app));
+export const kmlAvailability: AvailabilityProvider = {
+  type: "kml",
+  check: (cfg, env) => kmlUnavailable(cfg as KmlCfg, env.app),
+};
 
-registerLayerFactory("kml", (cfg, inst, state, ctx) => {
+export const kmlLayer: LayerFactory = (cfg, inst, state, ctx) => {
   const c = cfg as KmlCfg;
   const src = c.source;
   const title = layerLabel(c);
@@ -95,4 +98,4 @@ registerLayerFactory("kml", (cfg, inst, state, ctx) => {
       source.dispose();
     },
   };
-});
+};

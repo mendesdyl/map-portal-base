@@ -2,7 +2,6 @@
 // The data stays in the browser: files are read with FileReader-style APIs and kept in localStorage,
 // never sent anywhere. The list of layers lives in services/userDataStore.ts (outside AppState, so it is
 // not in the URL); this module draws them, loads them, hit-tests clicks and runs the drawing tools.
-import type OlMap from "ol/Map";
 import Feature, { type FeatureLike } from "ol/Feature";
 import Draw from "ol/interaction/Draw";
 import GeoJSON from "ol/format/GeoJSON";
@@ -32,11 +31,12 @@ import { classifyArcgisUrl, featureQueryUrl } from "../services/userDataArcgis";
 import { csvToFeatures } from "../services/userDataCsv";
 import { exportFileName, toGeoJson, toKml, type ExportLayer } from "../services/userDataExport";
 import { iconDataUrl } from "../services/userDataIcon";
+import type { StatusMessage } from "../services/status";
 import { createUserData, type UserData, type UserLayer } from "../services/userDataStore";
 import type { MapApi } from "./createMap";
 import { fitToVisible } from "./fitView";
 import { drawingActive } from "./pointQuery";
-import type { StatusMessage } from "./registry";
+import { perMap } from "./perMap";
 
 export interface MarkerChoice {
   icon: string;
@@ -82,10 +82,11 @@ export interface UserDataDeps {
   config: Config;
   status: (m: StatusMessage) => void;
   clearStatus: (uid: string) => void;
-  storage?: Storage | null;
+  storage: Parameters<typeof createUserData>[0];
 }
 
-const cache = new WeakMap<OlMap, UserDataTools>();
+/** Where `initUserData` keeps the tools on the map (see perMap.ts). */
+const TOOLS = "userData";
 const ROLE = "user-data";
 const Z = 850;
 const HIT_TOLERANCE = 8;
@@ -94,7 +95,7 @@ const PROJ = { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" } as 
 
 /** The tools for this map, or undefined when `initUserData` has not run (the module is off). */
 export function userDataTools(api: MapApi): UserDataTools | undefined {
-  return cache.get(api.map);
+  return api.map.get(TOOLS) as UserDataTools | undefined;
 }
 
 /** Why a cross-origin read failed, in words for the user. */
@@ -111,17 +112,14 @@ export function explainFetchError(e: unknown, url: string): string {
 }
 
 export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | undefined {
-  const known = cache.get(api.map);
-  if (known) return known;
   const found = deps.config.userData;
   if (!found || deps.config.app.modules["userData"] === false) return undefined;
-  const cfg: UserDataConfig = found;
-  const map = api.map;
+  return perMap(api.map, TOOLS, () => createTools(api, deps, found));
+}
+
+function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataConfig): UserDataTools {
   const { app } = deps.config;
-  const data = createUserData(
-    deps.storage === undefined ? safeStorage() : deps.storage,
-    cfg.limits.maxStoredBytes,
-  );
+  const data = createUserData(deps.storage, cfg.limits.maxStoredBytes);
 
   // ---------- styles ----------
   const palette = cfg.colors.filter((c) => c.id !== "white").map((c) => c.value);
@@ -200,12 +198,12 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
   const crossOrigin = (url: string) => (isCorsHost(app, url) ? ("anonymous" as const) : undefined);
 
   /** Read a remote file; when the browser refuses (no CORS), say why. */
-  async function fetchResponse(url: string, signal?: AbortSignal): Promise<Response> {
+  async function fetchResponse(url: string): Promise<Response> {
     let res: Response;
     try {
-      res = await fetch(url, { signal: signal ?? null });
+      res = await fetch(url, { signal: scope.signal });
     } catch (e) {
-      if (signal?.aborted) throw e;
+      if (scope.signal.aborted) throw e;
       throw new UserDataError(explainFetchError(e, url));
     }
     if (!res.ok) throw new UserDataError(`The server answered HTTP ${res.status} for ${url}.`);
@@ -515,7 +513,7 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
     tools.cancelDraw();
     const draw = new Draw({ type: kind === "point" ? "Point" : "LineString" });
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") {
+      if (ev.key === "Escape" && scope.hears(ev)) {
         ev.stopPropagation();
         tools.cancelDraw();
       }
@@ -540,7 +538,7 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
       if (opts.once) setTimeout(stop, 0);
     });
     map.addInteraction(draw);
-    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("keydown", onKey, { capture: true, signal: scope.signal });
     map.getTargetElement()?.style.setProperty("cursor", "crosshair");
     active = { kind, stop };
     notify();
@@ -617,14 +615,5 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
     return () => clickListeners.delete(fn);
   };
 
-  cache.set(map, tools);
   return tools;
-}
-
-function safeStorage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
 }

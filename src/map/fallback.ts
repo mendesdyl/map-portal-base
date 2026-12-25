@@ -3,7 +3,8 @@
 import { covers, nextIndex } from "../core/sourceChain";
 import type { FallbackPolicy, IsoDate, LayerConfig } from "../core/types";
 import type { SourceStatus } from "../services/activeSources";
-import type { StatusMessage, TileHealth } from "./registry";
+import type { StatusMessage } from "../services/status";
+import type { TileHealth } from "./registry";
 
 export const DEFAULT_FAILURES = 3;
 export const DEFAULT_TIMEOUT_MS = 15_000;

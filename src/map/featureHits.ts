@@ -4,7 +4,9 @@
 import Feature, { type FeatureLike } from "ol/Feature";
 import type { Geometry } from "ol/geom";
 import type OlMap from "ol/Map";
-import type { FeatureInput } from "../services/featurePopup";
+import { answerOf } from "../core/answer";
+import { effectivePopup, type FeatureInput } from "../services/featurePopup";
+import type { FeatureProvider } from "./identify";
 
 /** A hit: the plain data the popup text uses, plus the OL geometry so the map can highlight it. */
 export interface HitFeature extends FeatureInput {
@@ -17,6 +19,19 @@ export interface LayerHits {
   uid: string;
   features: HitFeature[];
 }
+
+/** The features of a layer that the browser has drawn itself, so they are there at once. */
+export const drawnFeatures: FeatureProvider = {
+  id: "drawn-features",
+  gives: "features",
+  // A layer with `popup.query` is a picture of features: its service is asked instead.
+  applies(cfg, traits) {
+    const popup = effectivePopup(cfg, traits);
+    return popup !== null && !popup.query;
+  },
+  identify: ({ map, pixel, inst }) =>
+    answerOf(featureHitsAt(map, pixel, (uid) => uid === inst.uid).flatMap((h) => h.features)),
+};
 
 /** Pixels around the click that still count as a hit (fingers, thin outlines). */
 export const HIT_TOLERANCE_PX = 6;

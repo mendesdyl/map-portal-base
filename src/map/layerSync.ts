@@ -6,7 +6,7 @@ import { chainLength, layerVia, serviceOf } from "../core/sourceChain";
 import type { Store } from "../core/store";
 import type { AppState, Config, LayerConfig, LayerInstance } from "../core/types";
 import { ChainRun, createFallbackMemory, type ChainHooks, type Report } from "./fallback";
-import { getLayerFactory, type LayerContext, type LayerHandle } from "./registry";
+import type { LayerContext, LayerHandle } from "./registry";
 
 interface Entry {
   handle: LayerHandle | null;
@@ -21,6 +21,7 @@ export const Z_DATA = 100;
 
 const STYLE_KEYS = ["palette", "range", "scale", "outside", "crop"] as const;
 
+/** Returns what stops it: every layer is removed and disposed of. */
 export function syncLayers(
   group: LayerGroup,
   store: Store<AppState>,
@@ -50,7 +51,7 @@ export function syncLayers(
   };
 
   const build = (entry: Entry, cfg: LayerConfig, state: AppState, context: LayerContext) => {
-    const factory = getLayerFactory(cfg.source.type);
+    const factory = ctx.factory(cfg.source.type);
     if (!factory) throw new Error(`no renderer for "${cfg.source.type}" yet`);
     const handle = factory(cfg, entry.inst, state, context);
     entry.handle = handle;
@@ -184,7 +185,15 @@ export function syncLayers(
   };
 
   apply(store.get(), null);
-  return store.subscribe((next, prev) => {
+  const unsubscribe = store.subscribe((next, prev) => {
     if (next.layers !== prev.layers || next.date !== prev.date || next.time !== prev.time) apply(next, prev);
   });
+  return () => {
+    unsubscribe();
+    for (const entry of entries.values()) {
+      entry.run?.dispose();
+      remove(entry);
+    }
+    entries.clear();
+  };
 }

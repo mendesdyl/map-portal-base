@@ -13,8 +13,8 @@ import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
 import { isCorsHost } from "../../core/config";
 import type { ArcGisServiceSource, LayerConfig } from "../../core/types";
-import { registerAvailability } from "../../services/availability";
-import { registerLayerFactory, type LayerContext } from "../registry";
+import type { AvailabilityProvider } from "../../services/availability";
+import type { LayerContext, LayerFactory } from "../registry";
 import { applySymbol, layerLabel, symbolStyle } from "./vectorShared";
 
 type ServiceCfg = LayerConfig & { source: ArcGisServiceSource };
@@ -62,7 +62,7 @@ function trackImages(
   };
 }
 
-registerLayerFactory("arcgis-mapserver", (cfg, inst, _state, ctx) => {
+export const mapServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const c = cfg as ServiceCfg;
   const src = c.source;
   const base = src.url.replace(/\/+$/, "");
@@ -103,7 +103,7 @@ registerLayerFactory("arcgis-mapserver", (cfg, inst, _state, ctx) => {
       source.dispose();
     },
   };
-});
+};
 
 /** Query URL for one view extent (EPSG:3857). Exported for tests. */
 export function featureQueryUrl(
@@ -135,11 +135,12 @@ export function featureServerUnavailable(
   return isCorsHost(app, cfg.source.url) ? null : "The service host does not allow browsers to read it.";
 }
 
-registerAvailability("arcgis-featureserver", (cfg, env) =>
-  featureServerUnavailable(cfg as ServiceCfg, env.app),
-);
+export const featureServerAvailability: AvailabilityProvider = {
+  type: "arcgis-featureserver",
+  check: (cfg, env) => featureServerUnavailable(cfg as ServiceCfg, env.app),
+};
 
-registerLayerFactory("arcgis-featureserver", (cfg, inst, _state, ctx) => {
+export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const c = cfg as ServiceCfg;
   const src = c.source;
   const title = layerLabel(c);
@@ -191,4 +192,4 @@ registerLayerFactory("arcgis-featureserver", (cfg, inst, _state, ctx) => {
       source.dispose();
     },
   };
-});
+};

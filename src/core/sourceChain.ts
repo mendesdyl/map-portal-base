@@ -4,16 +4,8 @@ import type { Config, IsoDate, LayerConfig, LayerFallback, LayerSource, ServiceC
 
 /** URL that identifies a source's host, whatever the source family calls it. */
 export function sourceUrl(source: LayerSource): string | null {
-  if ("url" in source) return source.url;
+  if ("url" in source && source.url) return source.url;
   return "origin" in source ? (source.origin ?? null) : null;
-}
-
-/**
- * True for services whose pixels we read and paint in the layer's own palette, so palette, colour range,
- * crop and out-of-range controls all work whatever the server supports.
- */
-export function isRepainted(source: LayerSource): boolean {
-  return source.type === "gibs-wmts";
 }
 
 /** Number of services that can draw the layer (at least 1). */
@@ -39,6 +31,7 @@ export function nextIndex(cfg: LayerConfig, index: number, date: IsoDate): numbe
   return null;
 }
 
+/** Pure cache by config object: every portal loads its own, so nothing is shared between them. */
 const resolved = new WeakMap<LayerConfig, Map<number, LayerConfig>>();
 
 /**

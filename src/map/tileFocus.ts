@@ -44,26 +44,30 @@ interface Focus {
   entries: Set<Entry>;
 }
 
-interface Pool {
+export interface Pool {
   cap: number;
   running: Set<Entry>;
   waiting: Set<Entry>;
   pumping: boolean;
 }
 
-const pools = new Map<string, Pool>();
-const cancelled = new WeakSet<Tile>();
+/** One portal's queues, by host. */
+export type TilePools = Map<string, Pool>;
+
+/** Set on a tile whose load was cancelled. */
+const CANCELLED = Symbol("cancelled");
+type Marked = Tile & { [CANCELLED]?: boolean };
 
 /**
  * True for a tile whose load was cancelled because it left the view. Loading trackers get a
  * `tileloaderror` for it and must not count that as a failure.
  */
-export function wasCancelled(tile: Tile): boolean {
-  return cancelled.has(tile);
+export function wasCancelled(tile: Tile | undefined): boolean {
+  return (tile as Marked | undefined)?.[CANCELLED] === true;
 }
 
 /** The pool of a host with `maxConnections` in app.json, else null (no limit). */
-function poolFor(app: AppConfig, url: string): Pool | null {
+function poolFor(pools: TilePools, app: AppConfig, url: string): Pool | null {
   let host: string;
   try {
     host = new URL(url).host;
@@ -74,7 +78,6 @@ function poolFor(app: AppConfig, url: string): Pool | null {
   if (!cap) return null;
   let pool = pools.get(host);
   if (!pool) pools.set(host, (pool = { cap, running: new Set(), waiting: new Set(), pumping: false }));
-  pool.cap = cap;
   return pool;
 }
 
@@ -120,7 +123,7 @@ function cancel(entry: Entry): void {
   const { tile } = entry;
   if (tile.getState() !== TileState.LOADING) return;
   const t = tile as unknown as ImageTileInternals;
-  cancelled.add(tile);
+  (tile as Marked)[CANCELLED] = true;
   t.unlistenImage_();
   const image = t.getImage();
   if (image.src) image.src = ""; // aborts the request; also works without CORS
@@ -147,7 +150,7 @@ export interface FocusOptions {
 export function focusTiles(
   source: TileImage,
   layer: Layer,
-  ctx: { app: AppConfig },
+  ctx: { app: AppConfig; pools: TilePools },
   options: FocusOptions = {},
 ): () => void {
   const follow = options.follow ?? layer;
@@ -174,10 +177,10 @@ export function focusTiles(
   const viewProjection = getProjection("EPSG:3857");
   if (direct && viewProjection) {
     source.setTileLoadFunction((tile, src) => {
-      cancelled.delete(tile);
+      (tile as Marked)[CANCELLED] = false;
       const coord = tile.getTileCoord();
       const grid = source.getTileGridForProjection(viewProjection);
-      const pool = poolFor(ctx.app, src);
+      const pool = poolFor(ctx.pools, ctx.app, src);
       const entry: Entry = {
         tile,
         z: coord[0] as number,

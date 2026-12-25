@@ -4,7 +4,7 @@ import { html, css, nothing, type PropertyValues } from "lit";
 import { MpElement } from "./base";
 import type { AppState, LayerConfig, LayerInstance, PointClasses } from "../core/types";
 import { removeLayers, selectLayer } from "../core/actions";
-import { legendCaption, legendUrl } from "../services/legend";
+import { legendOf, type Legend } from "../services/legend";
 import { classRange } from "../services/pointClasses";
 import { userDataTools } from "../map/userData";
 import type { UserLayer } from "../services/userDataStore";
@@ -12,10 +12,10 @@ import { resolveUi } from "../core/ui";
 import { icon } from "./icons";
 import { renderUnits, unitStyles } from "./tooltip";
 import { buildPaletteBar, formatUnits, unitFullName } from "./tools/paletteBar";
-import { canStyle } from "./tools/styleLogic";
 import { activeCrop, effectiveStyle } from "../core/layerStyle";
 import { paletteFor } from "../core/palettes";
-import { isRepainted, serviceOf } from "../core/sourceChain";
+import { serviceOf } from "../core/sourceChain";
+import { isRepainted } from "./registry";
 import { initialAccordion, syncAccordion, toggleAccordion, type Accordion } from "./legendAccordion";
 
 const TIP_DELAY_MS = 500;
@@ -99,7 +99,7 @@ export class MpLegend extends MpElement {
   }
 
   private readonly onWindowKey = (e: KeyboardEvent): void => {
-    if (e.key === "Escape" && this.tip) {
+    if (e.key === "Escape" && this.tip && this.ctx.scope.hears(e)) {
       e.stopPropagation();
       this.hideTip();
     }
@@ -110,11 +110,12 @@ export class MpLegend extends MpElement {
     this.tipByTouch = touch;
     this.tipTimer = window.setTimeout(() => {
       const r = btn.getBoundingClientRect();
-      const above = r.top > 48;
+      const f = this.ctx.scope.frame();
+      const above = r.top - f.top > 48;
       this.tip = {
-        right: Math.max(8, window.innerWidth - r.right),
-        top: above ? null : r.bottom + 6,
-        bottom: above ? window.innerHeight - r.top + 6 : null,
+        right: Math.max(8, f.left + f.width - r.right),
+        top: above ? null : r.bottom - f.top + 6,
+        bottom: above ? f.top + f.height - r.top + 6 : null,
       };
       window.addEventListener("keydown", this.onWindowKey, true);
       if (touch) {
@@ -208,14 +209,19 @@ export class MpLegend extends MpElement {
                 const open = this.acc.open === inst.uid;
                 const drawn = this.ctx.active.cfgFor(cfg, inst);
                 // We draw the scale of what we paint ourselves; a crop shows in it too.
-                const crop = open ? activeCrop(drawn, inst) : null;
-                const repainted = open && canStyle(cfg, drawn) && isRepainted(drawn.source);
-                const own = crop !== null || repainted;
-                const url = open && !own ? legendUrl(drawn, inst, s, this.ctx.config.app) : null;
-                const file = open ? legendCaption(drawn, inst, s) : null;
-                const classes = drawn.source.type === "snapshot-points" ? drawn.source.classes : undefined;
+                const repainted = isRepainted(this.ctx.registry, drawn);
+                const crop = open ? activeCrop(drawn, inst, repainted) : null;
+                const own = crop !== null || (open && Boolean(cfg.style) && repainted);
+                const { app } = this.ctx.config;
+                const {
+                  image: url,
+                  caption,
+                  classes,
+                }: Legend = open && !own
+                  ? legendOf(this.ctx.registry.legend(drawn.source.type), { cfg: drawn, inst, state: s, app })
+                  : {};
                 // A stand-in that draws its own colours has no scale we can show.
-                const noScale = open && !own && !url && !classes && drawn !== cfg;
+                const noScale = open && !own && !url && !caption && !classes && drawn !== cfg;
                 const units = cfg.style?.units;
                 const panelId = `leg-${inst.uid}`;
                 return html`<li class=${sel ? "sel" : ""}>
@@ -240,7 +246,7 @@ export class MpLegend extends MpElement {
                   </div>
                   <div id=${panelId} ?hidden=${!open}>
                     ${own ? this.ownScale(cfg, inst, crop) : nothing}
-                    ${open && classes ? this.classRows(classes) : nothing}
+                    ${classes ? this.classRows(classes) : nothing}
                     ${
                       noScale
                         ? html`<p class="muted no-scale">
@@ -265,9 +271,11 @@ export class MpLegend extends MpElement {
                                   </figcaption>`
                                 : nothing
                             }
-                            ${file ? html`<figcaption class="muted file">${file}</figcaption>` : nothing}
+                            ${caption ? html`<figcaption class="muted file">${caption}</figcaption>` : nothing}
                           </figure>`
-                        : nothing
+                        : caption
+                          ? html`<p class="muted file">${caption}</p>`
+                          : nothing
                     }
                   </div>
                 </li>`;
@@ -488,7 +496,7 @@ export class MpLegend extends MpElement {
       figcaption {
         font-size: 11px;
       }
-      figcaption.file {
+      .file {
         overflow-wrap: anywhere;
       }
       .bar {

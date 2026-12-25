@@ -1,6 +1,5 @@
 // Map side of the download extent: the current view as lon/lat, a "draw a rectangle" interaction
 // (the original's RECTANGLE tool) and the box overlay shown while a rectangle is set.
-import type OlMap from "ol/Map";
 import Draw, { createBox } from "ol/interaction/Draw";
 import Feature from "ol/Feature";
 import { fromExtent } from "ol/geom/Polygon";
@@ -11,6 +10,7 @@ import { transformExtent } from "ol/proj";
 import type { Extent4326 } from "../core/types";
 import { normalizeExtent } from "../services/dataAccess";
 import type { MapApi } from "./createMap";
+import { perMap } from "./perMap";
 
 export interface ExtentTools {
   /** Visible map area in lon/lat (wrapped into ±180, clamped to ±90). */
@@ -29,12 +29,10 @@ export function wrapExtent(e: Extent4326): Extent4326 {
   return normalizeExtent([e[0] - shift, e[1], e[2] - shift, e[3]]);
 }
 
-const cache = new WeakMap<OlMap, ExtentTools>();
+export const extentTools = (api: MapApi): ExtentTools =>
+  perMap(api.map, "extentTools", () => createExtentTools(api));
 
-export function extentTools(api: MapApi): ExtentTools {
-  const known = cache.get(api.map);
-  if (known) return known;
-  const map = api.map;
+function createExtentTools({ map, scope }: MapApi): ExtentTools {
   const source = new VectorSource();
   const layer = new VectorLayer({
     source,
@@ -61,7 +59,7 @@ export function extentTools(api: MapApi): ExtentTools {
       tools.cancelDraw();
       const draw = new Draw({ type: "Circle", geometryFunction: createBox(), freehand: true });
       const onKey = (ev: KeyboardEvent) => {
-        if (ev.key === "Escape") {
+        if (ev.key === "Escape" && scope.hears(ev)) {
           tools.cancelDraw();
           onCancel?.();
         }
@@ -82,7 +80,7 @@ export function extentTools(api: MapApi): ExtentTools {
         onDone(wrapExtent(ll));
       });
       map.addInteraction(draw);
-      document.addEventListener("keydown", onKey, true);
+      document.addEventListener("keydown", onKey, { capture: true, signal: scope.signal });
       map.getTargetElement()?.style.setProperty("cursor", "crosshair");
       active = { draw, stop };
     },
@@ -97,6 +95,5 @@ export function extentTools(api: MapApi): ExtentTools {
       source.addFeature(new Feature(fromExtent(ext)));
     },
   };
-  cache.set(map, tools);
   return tools;
 }

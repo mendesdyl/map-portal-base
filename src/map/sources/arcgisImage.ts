@@ -7,9 +7,9 @@ import TileArcGISRest from "ol/source/TileArcGISRest";
 import type Tile from "ol/Tile";
 import TileState from "ol/TileState";
 import { isCorsHost } from "../../core/config";
-import type { ArcGisImageSource, LayerConfig, LayerInstance, AppState } from "../../core/types";
+import type { ArcGisImageSource, LayerInstance, AppState } from "../../core/types";
 import { millis } from "../../time/calendar";
-import { registerLayerFactory } from "../registry";
+import type { LayerFactory } from "../registry";
 import { focusTiles } from "../tileFocus";
 import { reportTiles } from "./tileReports";
 
@@ -25,7 +25,7 @@ export function imageParams(src: ArcGisImageSource, inst: LayerInstance, state: 
   return params;
 }
 
-registerLayerFactory("arcgis-image", (cfg: LayerConfig, inst, state, ctx) => {
+export const arcgisImageLayer: LayerFactory = (cfg, inst, state, ctx) => {
   const src = cfg.source as ArcGisImageSource;
   const title = cfg.shortTitle ?? cfg.title;
   /** Tiles not asked for because the service key is missing: that says nothing about the service. */
@@ -62,4 +62,4 @@ registerLayerFactory("arcgis-image", (cfg: LayerConfig, inst, state, ctx) => {
       source.dispose();
     },
   };
-});
+};

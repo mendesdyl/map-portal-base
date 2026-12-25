@@ -6,15 +6,15 @@ import type { AppState, Extent4326 } from "../../core/types";
 import { GLOBAL_EXTENT, extentLabel, formatCoord, type ExtentMode } from "../../services/dataAccess";
 import type { DownloadSettings } from "../../services/downloadSettings";
 import { extentTools } from "../../map/extentTools";
-import { bindExtentOverlay, currentExtent, downloadSettings, hideDrawerForDrawing } from "./dataAccessState";
+import { bindExtentOverlay, currentExtent, hideDrawerForDrawing } from "./dataAccessState";
 
-const MODES: { id: ExtentMode; label: string }[] = [
+const MODES: readonly { id: ExtentMode; label: string }[] = [
   { id: "global", label: "Global" },
   { id: "view", label: "Current map view" },
   { id: "box", label: "Drawn rectangle" },
 ];
 const SIDES = ["West", "South", "East", "North"] as const;
-const LIMITS: [number, number][] = [
+const LIMITS: readonly [number, number][] = [
   [-180, 180],
   [-90, 90],
   [-180, 180],
@@ -31,13 +31,12 @@ export class MpExtentSetting extends MpElement {
   declare drawing: boolean;
   declare settings: DownloadSettings;
   declare problem: string;
-  private off: (() => void) | null = null;
   private uid = Math.random().toString(36).slice(2, 8);
 
   constructor() {
     super();
     this.drawing = false;
-    this.settings = downloadSettings.get();
+    this.settings = { mode: "global", box: null };
     this.problem = "";
   }
 
@@ -45,22 +44,16 @@ export class MpExtentSetting extends MpElement {
     return n.view !== p.view; // the "current map view" readout follows the map
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.off = downloadSettings.subscribe((s) => (this.settings = s));
-    this.settings = downloadSettings.get();
-    if (this.ctx) bindExtentOverlay(this.ctx);
+  protected override follow() {
+    bindExtentOverlay(this.ctx);
+    const { downloads } = this.ctx;
+    this.settings = downloads.get();
+    return [downloads.subscribe((s) => (this.settings = s))];
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.off?.();
     if (this.drawing) extentTools(this.ctx.map).cancelDraw();
-  }
-
-  protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
-    super.willUpdate(changed);
-    if (changed.has("ctx") && this.ctx) bindExtentOverlay(this.ctx);
   }
 
   private draw() {
@@ -72,14 +65,14 @@ export class MpExtentSetting extends MpElement {
     }
     this.drawing = true;
     this.dispatchEvent(new CustomEvent("mp-draw-start", { bubbles: true, composed: true }));
-    const restore = hideDrawerForDrawing();
+    const restore = hideDrawerForDrawing(this.ctx);
     const finish = () => {
       this.drawing = false;
       this.dispatchEvent(new CustomEvent("mp-draw-end", { bubbles: true, composed: true }));
       restore();
     };
     tools.draw((box) => {
-      downloadSettings.setBox(box);
+      this.ctx.downloads.setBox(box);
       finish();
     }, finish);
   }
@@ -98,14 +91,14 @@ export class MpExtentSetting extends MpElement {
       this.problem = "West must be less than East and South less than North.";
       return;
     }
-    downloadSettings.setBox(cur);
+    this.ctx.downloads.setBox(cur);
   }
 
   private clear() {
     extentTools(this.ctx.map).cancelDraw();
     this.drawing = false;
     this.problem = "";
-    downloadSettings.setBox(null);
+    this.ctx.downloads.setBox(null);
   }
 
   override render() {
@@ -124,7 +117,7 @@ export class MpExtentSetting extends MpElement {
               .checked=${s.mode === m.id}
               @change=${() => {
                 this.problem = "";
-                downloadSettings.setMode(m.id);
+                this.ctx.downloads.setMode(m.id);
               }}
             />
             ${m.label}

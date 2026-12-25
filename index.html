@@ -14,21 +14,14 @@
   </head>
   <body>
     <nav aria-label="Skip links"><a class="skip-link" href="#map">Skip to map</a></nav>
-    <main>
+    <main id="portal" style="position: fixed; inset: 0">
       <h1
         class="visually-hidden"
         style="position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden"
       >
         %APP_TITLE%
       </h1>
-      <div
-        id="map"
-        tabindex="0"
-        role="region"
-        aria-label="Map. Use arrow keys to pan, plus and minus to zoom."
-      ></div>
     </main>
-    <mp-app></mp-app>
     <noscript>This map needs JavaScript.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>

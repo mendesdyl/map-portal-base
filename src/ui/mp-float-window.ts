@@ -14,6 +14,8 @@
 import { LitElement, css, html } from "lit";
 import type { WindowSpec } from "../core/ui";
 import { DEFAULT_WINDOW } from "../core/ui";
+import type { Frame } from "../services/scope";
+import type { AppContext } from "./context";
 import { icon } from "./icons";
 import {
   arrowDelta,
@@ -29,12 +31,15 @@ import { sharedStyles } from "./styles";
 
 const PHONE_QUERY = "(max-width: 640px)";
 const KEY = (id: string) => `mp.window.${id}`;
-let topZ = 40;
+/** On the host element of every window, so that windows can stack among themselves. */
+const WINDOW_MARK = "mpWindow";
+const BASE_Z = 40;
 
 type Gesture = { kind: "move" | "resize"; px: number; py: number; start: Rect };
 
 export class MpFloatWindow extends LitElement {
   static override properties = {
+    ctx: { attribute: false },
     windowId: { attribute: "window-id" },
     heading: {},
     closeLabel: { attribute: "close-label" },
@@ -45,6 +50,8 @@ export class MpFloatWindow extends LitElement {
     dragging: { state: true },
     docked: { state: true },
   };
+  /** The portal the window belongs to. A window without one uses the whole browser window. */
+  declare ctx: AppContext | undefined;
   declare windowId: string;
   declare heading: string;
   declare closeLabel: string;
@@ -214,27 +221,32 @@ export class MpFloatWindow extends LitElement {
   }
 
   private get vp() {
-    return { width: window.innerWidth, height: window.innerHeight };
+    const f = this.frame;
+    return { width: f.width, height: f.height };
+  }
+
+  private get frame(): Frame {
+    return (
+      this.ctx?.scope.frame() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+    );
+  }
+
+  private get memory(): Pick<Storage, "getItem" | "setItem"> | null {
+    return this.ctx ? this.ctx.storage.session : window.sessionStorage;
   }
 
   private get docksToDrawer(): boolean {
     return this.spec.anchor === "drawer";
   }
 
-  /** The open drawer's box element, from the shell (`mp-app`), or null. */
-  private drawerEl(): HTMLElement | null {
-    const app = document.querySelector("mp-app") as
-      (HTMLElement & { drawerElement?: () => HTMLElement | null }) | null;
-    return app?.drawerElement?.() ?? null;
-  }
-
   private dockedRect(): Rect | null {
-    const el = this.drawerEl();
+    const el = this.ctx?.shell.drawerElement();
     if (!el) return null;
     this.watchDrawer(el);
     const b = el.getBoundingClientRect();
+    const f = this.frame;
     return dockRect(
-      { x: b.left, y: b.top, width: b.width, height: b.height },
+      { x: b.left - f.left, y: b.top - f.top, width: b.width, height: b.height },
       this.spec.gap,
       this.vp,
       this.spec,
@@ -274,13 +286,12 @@ export class MpFloatWindow extends LitElement {
       }
       return initialRect(this.spec, this.vp);
     }
-    const stored = parseStoredRect(sessionStorage.getItem(KEY(this.windowId)));
+    const stored = parseStoredRect(this.memory?.getItem(KEY(this.windowId)) ?? null);
     return stored ? clampRect(stored, this.vp, this.spec) : initialRect(this.spec, this.vp);
   }
 
   private remember(): void {
-    if (this.rect && !this.docksToDrawer)
-      sessionStorage.setItem(KEY(this.windowId), JSON.stringify(this.rect));
+    if (this.rect && !this.docksToDrawer) this.memory?.setItem(KEY(this.windowId), JSON.stringify(this.rect));
   }
 
   private onMq = () => {
@@ -303,9 +314,15 @@ export class MpFloatWindow extends LitElement {
     return el;
   }
 
+  /** Above the other windows beside it (those of the same portal). */
   private raise = () => {
     const o = this.outer();
-    if (Number(o.style.zIndex) !== topZ) o.style.zIndex = String(++topZ);
+    o.dataset[WINDOW_MARK] = "";
+    const others = [...(o.parentElement?.children ?? [])].filter(
+      (el): el is HTMLElement => el !== o && el instanceof HTMLElement && WINDOW_MARK in el.dataset,
+    );
+    const top = Math.max(BASE_Z, ...others.map((el) => Number(el.style.zIndex)));
+    if (Number(o.style.zIndex) <= top) o.style.zIndex = String(top + 1);
   };
 
   /** Move focus into the window: the first control in the content, else the title bar. */

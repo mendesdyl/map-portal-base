@@ -12,7 +12,7 @@ import { addDays, fromCompact, isIsoDate, isIsoTime } from "../core/dates";
 import { wrapLon } from "../core/format";
 import type { AppState, Config, IsoDate, IsoTime, LayerInstance } from "../core/types";
 import { clampCrop } from "../core/crop";
-import { LAYER_FIELDS, fmtNum } from "./layerFields";
+import { LAYER_FIELDS, fmtNum, type UrlField } from "./layerFields";
 
 export interface CodecContext {
   config: Config;
@@ -21,6 +21,8 @@ export interface CodecContext {
   today: IsoDate;
   /** Current UTC time of day; when set, a time later than it on today is clamped. */
   nowTime?: IsoTime;
+  /** The per-layer fields this portal knows. Default: the built-in ones. */
+  fields?: readonly UrlField[];
 }
 
 /** Characters left unescaped in values: RFC 3986 allows them in a query and they read well. */
@@ -51,11 +53,15 @@ export function parseQuery(search: string): [string, string][] {
     });
 }
 
-export function encodeLayer(inst: LayerInstance, config: Config): string {
+export function encodeLayer(
+  inst: LayerInstance,
+  config: Config,
+  fields: readonly UrlField[] = LAYER_FIELDS,
+): string {
   const cfg = config.layers.get(inst.id);
   const parts = [inst.id];
   const known = new Set<string>();
-  for (const f of LAYER_FIELDS) {
+  for (const f of fields) {
     known.add(f.key);
     const v = f.encode(inst, cfg);
     if (v !== undefined) parts.push(`${f.key}=${escField(v)}`);
@@ -73,14 +79,18 @@ export function decodeLayer(raw: string, ctx: CodecContext): LayerInstance | nul
   if (!id) return null;
   const cfg = ctx.config.layers.get(id);
   const inst = makeInstance(id);
+  const known = ctx.fields ?? LAYER_FIELDS;
   const extra: Record<string, string> = {};
   for (const f of fields) {
     const i = f.indexOf("=");
     const key = i < 0 ? f : f.slice(0, i);
     const value = i < 0 ? "" : unesc(f.slice(i + 1));
-    const field = LAYER_FIELDS.find((x) => x.key === key);
-    if (field) Object.assign(inst, field.decode(value, cfg) ?? {});
-    else if (key) extra[key] = value;
+    const field = known.find((x) => x.key === key);
+    if (field) {
+      const { extra: more, ...patch } = field.decode(value, cfg) ?? {};
+      Object.assign(inst, patch);
+      Object.assign(extra, more);
+    } else if (key) extra[key] = value;
   }
   if (inst.date && inst.date > ctx.today) inst.date = ctx.today;
   if (inst.crop) {
@@ -93,7 +103,7 @@ export function decodeLayer(raw: string, ctx: CodecContext): LayerInstance | nul
   return inst;
 }
 
-export function encodeState(s: AppState, config: Config): string {
+export function encodeState(s: AppState, config: Config, fields?: readonly UrlField[]): string {
   const q: string[] = [];
   q.push(
     `v=${fmtNum(round(s.view.center[0], 4))},${fmtNum(round(s.view.center[1], 4))},${fmtNum(round(s.view.zoom, 2))}`,
@@ -101,11 +111,11 @@ export function encodeState(s: AppState, config: Config): string {
   q.push(`d=${s.date}${s.time ? `T${s.time}Z` : ""}`);
   if (s.dateEnd) q.push(`d2=${s.dateEnd}`);
   if (s.basemap !== config.app.defaultBasemap) q.push(`bm=${esc(s.basemap)}`);
-  for (const l of s.layers) q.push(`l=${encodeLayer(l, config)}`);
+  for (const l of s.layers) q.push(`l=${encodeLayer(l, config, fields)}`);
   return `?${q.join("&")}`;
 }
 
-const MODERN_KEYS = new Set(["v", "bbox", "d", "d2", "bm", "l"]);
+const MODERN_KEYS: ReadonlySet<string> = new Set(["v", "bbox", "d", "d2", "bm", "l"]);
 const isLegacyKey = (k: string) =>
   ["layer", "lat", "lon", "z", "date", "daysback", "time"].some((x) => k.includes(x));
 

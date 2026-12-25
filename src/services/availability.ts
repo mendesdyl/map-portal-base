@@ -1,7 +1,7 @@
-// Runtime availability of a layer, beyond the static `status` in config: a family registers a check
-// (e.g. "is the snapshot file there?"), and the layer list disables layers whose check returns a
-// reason. Checks never throw; a failure to check means "assume available".
-import type { AppConfig, LayerConfig, LayerSource } from "../core/types";
+// Runtime availability of a layer, beyond the static `status` in config: a provider answers for one source
+// type (e.g. "is the snapshot file there?"), and the layer list disables layers it gives a reason for.
+// A provider that fails says nothing about the layer, so the layer is taken to be available.
+import type { AppConfig, LayerConfig } from "../core/types";
 import type { SnapshotClient } from "./snapshots";
 
 export interface AvailabilityEnv {
@@ -9,27 +9,21 @@ export interface AvailabilityEnv {
   snapshots: SnapshotClient;
 }
 
-/** Returns a human-readable reason when the layer cannot be shown, else null. */
-export type AvailabilityCheck = (
+export interface AvailabilityProvider {
+  /** Config `source.type` it answers for. */
+  type: string;
+  /** Returns a human-readable reason when the layer cannot be shown, else null. */
+  check(cfg: LayerConfig, env: AvailabilityEnv): string | null | Promise<string | null>;
+}
+
+export async function checkAvailability(
+  provider: AvailabilityProvider | undefined,
   cfg: LayerConfig,
   env: AvailabilityEnv,
-) => string | null | Promise<string | null>;
-
-const checks = new Map<LayerSource["type"], AvailabilityCheck>();
-
-export function registerAvailability(type: LayerSource["type"], check: AvailabilityCheck): void {
-  checks.set(type, check);
-}
-
-export function hasAvailabilityCheck(cfg: LayerConfig): boolean {
-  return checks.has(cfg.source.type);
-}
-
-export async function checkAvailability(cfg: LayerConfig, env: AvailabilityEnv): Promise<string | null> {
-  const check = checks.get(cfg.source.type);
-  if (!check) return null;
+): Promise<string | null> {
+  if (!provider) return null;
   try {
-    return await check(cfg, env);
+    return await provider.check(cfg, env);
   } catch {
     return null;
   }

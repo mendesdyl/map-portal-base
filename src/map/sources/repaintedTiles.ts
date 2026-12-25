@@ -14,6 +14,7 @@ import { isCorsHost } from "../../core/config";
 import { activeCrop, effectiveStyle, type EffectiveStyle } from "../../core/layerStyle";
 import { effectiveOutside } from "../../core/outsideRange";
 import type { AppState, LayerConfig, LayerInstance } from "../../core/types";
+import { NoKey } from "../../services/serviceKeys";
 import { serviceSlot, type ServiceSlot, type TileCoord } from "../../services/serviceRequests";
 import type { LayerContext, LayerHandle } from "../registry";
 import { colourer, repaint, type PaintStyle, type PixelDecoder } from "../repaint";
@@ -43,14 +44,11 @@ export interface RepaintedSpec {
 /** A request URL with the user's key added; throws NoKey when the service needs one that is missing. */
 export type Keyed = (url: string) => string;
 
-/** The key gate has already told the user and reported the failure: the tile just stays empty. */
-class NoKey extends Error {}
-
 export function keyedBy(ctx: LayerContext, cfg: LayerConfig, uid: string): Keyed {
   return (url) => {
     if (!ctx.withKey) return url;
     const out = ctx.withKey(cfg, url, uid);
-    if (out === undefined) throw new NoKey();
+    if (out === undefined) throw new NoKey(); // the key gate has told the user; the tile just stays empty
     return out;
   };
 }
@@ -58,6 +56,10 @@ export function keyedBy(ctx: LayerContext, cfg: LayerConfig, uid: string): Keyed
 const SIZE = 256;
 /** Raw tiles kept for repainting (256 KB each), oldest first. */
 const RAW_LIMIT = 192;
+/**
+ * Pure cache by address, shared by the page: the picture a service sent, before any layer's colours. The
+ * address is without the key; asking for one has already failed by then when the portal has no key.
+ */
 const raw = new Map<string, Uint8ClampedArray<ArrayBuffer>>();
 
 async function rawPixels(req: TileRequest, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
@@ -105,7 +107,7 @@ export function paintStyle(
     stops: p?.stops && p.stops.length >= 2 ? p.stops : (p?.swatch ?? ["#000000", "#ffffff"]),
     range: style.range,
     scale: style.scale,
-    crop: activeCrop(cfg, inst),
+    crop: activeCrop(cfg, inst, true),
     outside: effectiveOutside(cfg, inst),
     ...(cfg.style?.bands ? { bands: cfg.style.bands } : {}),
   };

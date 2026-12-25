@@ -21,10 +21,11 @@ import { paletteFor } from "../../core/palettes";
 import { serviceOf } from "../../core/sourceChain";
 import { effectiveOutside } from "../../core/outsideRange";
 import { clampCrop, toCropMode, toStretchMode } from "../../core/crop";
-import { activeCrop, effectiveStyle, supportsOutsideRange } from "../../core/layerStyle";
+import { activeCrop, effectiveStyle } from "../../core/layerStyle";
 import type { AppContext } from "../context";
 import "../mp-float-window";
 import type { MpFloatWindow } from "../mp-float-window";
+import { isRepainted } from "../registry";
 import { buildPaletteBar, gradientCss, paletteColors } from "./paletteBar";
 import { renderUnits, unitLabel, unitStyles } from "../tooltip";
 import {
@@ -164,11 +165,12 @@ export class MpPaletteWindow extends MpElement {
     // never sits on the title bar; otherwise below.
     const content = this.renderRoot.querySelector<HTMLElement>(".body")?.getBoundingClientRect().top ?? 0;
     const above = r.top - TIP_ROOM >= Math.max(content, 0);
+    const f = this.ctx.scope.frame();
     const next: HandleTip = {
       which,
-      x: Math.round(Math.min(Math.max(r.left + r.width / 2, 48), window.innerWidth - 48)),
-      top: above ? null : Math.round(r.bottom + 4),
-      bottom: above ? Math.round(window.innerHeight - r.top + 4) : null,
+      x: Math.round(Math.min(Math.max(r.left - f.left + r.width / 2, 48), f.width - 48)),
+      top: above ? null : Math.round(r.bottom - f.top + 4),
+      bottom: above ? Math.round(f.top + f.height - r.top + 4) : null,
     };
     const t = this.tip;
     if (!t || t.which !== next.which || t.x !== next.x || t.top !== next.top || t.bottom !== next.bottom)
@@ -235,13 +237,18 @@ export class MpPaletteWindow extends MpElement {
 
   // ---------- changes ----------
 
+  /** We paint the pixels, so values outside the range can be left out or coloured. */
+  private get repainted(): boolean {
+    return isRepainted(this.ctx.registry, this.drawn);
+  }
+
   /** Everything the handles need to know right now. */
   private geometry() {
     const inst = this.instance();
     if (!inst) return null;
     const st = effectiveStyle(this.cfg, inst);
-    const canCrop = supportsOutsideRange(this.drawn);
-    const crop = activeCrop(this.drawn, inst);
+    const canCrop = this.repainted;
+    const crop = activeCrop(this.drawn, inst, canCrop);
     const cropMode = canCrop && (this.cropChoice ?? crop !== null);
     // In crop mode the handles edit the crop window on a track that is the (fixed) colour range.
     if (cropMode)
@@ -409,7 +416,7 @@ export class MpPaletteWindow extends MpElement {
 
   /** "Below minimum" / "Above maximum": what the server draws outside the colour range (hosts that support it). */
   protected renderOutsideRange(inst: LayerInstance): unknown {
-    if (!supportsOutsideRange(this.drawn)) return nothing;
+    if (!this.repainted) return nothing;
     if (this.geometry()?.cropMode)
       return html`<p class="muted crop-note">Values outside the crop are not drawn.</p>`;
     const cur = effectiveOutside(this.cfg, inst);
@@ -441,7 +448,7 @@ export class MpPaletteWindow extends MpElement {
 
   /** Small cap beside an end of the bar showing what is drawn outside the range there. */
   private renderCap(side: "below" | "above", inst: LayerInstance, colors: string[]) {
-    if (!supportsOutsideRange(this.drawn) || this.geometry()?.cropMode) return nothing;
+    if (!this.repainted || this.geometry()?.cropMode) return nothing;
     const mode = effectiveOutside(this.cfg, inst)[side];
     const end = (side === "below" ? colors[0] : colors[colors.length - 1]) ?? "#000000";
     const cls = mode === "transparent" ? "cap checker" : "cap";
@@ -573,6 +580,7 @@ export class MpPaletteWindow extends MpElement {
     const heading = `Palette: ${this.cfg.title}${inst.date ? ` (${inst.date})` : ""}`;
     return html`<mp-float-window
       window-id="palette"
+      .ctx=${this.ctx}
       .heading=${heading}
       close-label="Close palette editor"
       .spec=${resolveWindow(this.ctx.config.app, "palette")}
@@ -582,7 +590,7 @@ export class MpPaletteWindow extends MpElement {
         this.close();
       }}
     >
-      ${canStyle(this.cfg, this.drawn) ? this.renderControls(g, inst, st.palette, choices, range, units, k, st.scale) : this.renderCannot()}
+      ${canStyle(this.cfg, this.drawn, this.repainted) ? this.renderControls(g, inst, st.palette, choices, range, units, k, st.scale) : this.renderCannot()}
     </mp-float-window>`;
   }
 
@@ -977,11 +985,13 @@ export function showPaletteWindow(
   cfg: LayerConfig,
   trigger?: HTMLElement,
 ): void {
-  let w = document.querySelector<MpPaletteWindow>("mp-palette-window");
+  const { root } = ctx.scope;
+  if (ctx.scope.signal.aborted) return; // the portal went while this module loaded
+  let w = root.querySelector<MpPaletteWindow>("mp-palette-window");
   if (!w) {
     w = document.createElement("mp-palette-window") as MpPaletteWindow;
     w.ctx = ctx;
-    document.body.appendChild(w);
+    root.append(w);
   }
   const retarget = w.isConnected && w.uid !== "";
   w.uid = inst.uid;

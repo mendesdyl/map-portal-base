@@ -46,14 +46,6 @@ const fmtDay = new Intl.DateTimeFormat("en", { day: "numeric", timeZone: "UTC" }
 const fmtWeekday = new Intl.DateTimeFormat("en", { weekday: "narrow", timeZone: "UTC" });
 const fmtLong = new Intl.DateTimeFormat("en", { dateStyle: "full", timeZone: "UTC" });
 
-const prefStore = (): Storage | null => {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-};
-
 export class MpDatebar extends MpElement {
   static override properties = {
     ...MpElement.properties,
@@ -65,7 +57,7 @@ export class MpDatebar extends MpElement {
   /** Is the bar shown as its pill right now: the saved preference, or the automatic short-viewport rule. */
   declare collapsed: boolean;
   /** UI preference (localStorage, not the URL): the user retracted the bar. Never set by the automatic rule. */
-  private pref: boolean;
+  private pref = false;
   /** The viewport is shorter than app.json ui.dateBar.collapseBelowHeight. */
   private compact = false;
   /** The user opened the bar while the viewport was short; lasts until the viewport grows. */
@@ -81,8 +73,7 @@ export class MpDatebar extends MpElement {
   constructor() {
     super();
     this.toOpen = false;
-    this.pref = readCollapsed(prefStore());
-    this.collapsed = this.pref;
+    this.collapsed = false;
   }
 
   private syncCollapsed(): void {
@@ -107,6 +98,7 @@ export class MpDatebar extends MpElement {
     if (!this.toInit && this.ctx) {
       this.toInit = true;
       this.toOpen = initialToOpen(this.state.dateEnd);
+      this.pref = readCollapsed(this.ctx.storage.local);
       this.watchHeight();
       this.unsubSlots = this.ctx.slots.subscribe(() => this.requestUpdate());
     }
@@ -186,7 +178,7 @@ export class MpDatebar extends MpElement {
       this.peek = !on;
     } else {
       this.pref = on;
-      writeCollapsed(prefStore(), on);
+      writeCollapsed(this.ctx.storage.local, on);
     }
     this.syncCollapsed();
     this.focusSoon(on ? ".pill" : ".collapse");
@@ -226,7 +218,7 @@ export class MpDatebar extends MpElement {
   }
 
   private onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !this.ctx?.scope.hears(e)) return;
     const t = e.composedPath()[0] as HTMLElement | undefined;
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
     if (e.key === "[" || e.key === "]") {

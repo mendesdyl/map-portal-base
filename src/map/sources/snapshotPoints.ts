@@ -8,9 +8,10 @@ import VectorSource from "ol/source/Vector";
 import { fromLonLat } from "ol/proj";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import type { LayerConfig, SnapshotPointsSource, VectorSymbol } from "../../core/types";
-import { registerAvailability } from "../../services/availability";
+import type { AvailabilityProvider } from "../../services/availability";
+import type { LegendBuilder } from "../../services/legend";
 import { colorFor } from "../../services/pointClasses";
-import { registerLayerFactory } from "../registry";
+import type { LayerFactory } from "../registry";
 import { layerLabel, looksLikeHtml } from "./vectorShared";
 import { MISSING, snapshotMissing } from "./snapshotVector";
 
@@ -58,11 +59,18 @@ export function pointStyle(src: SnapshotPointsSource): (f: import("ol/Feature").
   };
 }
 
-registerAvailability("snapshot-points", (cfg, env) =>
-  snapshotMissing(env.snapshots, (cfg as PointsCfg).source.file),
-);
+export const snapshotPointsAvailability: AvailabilityProvider = {
+  type: "snapshot-points",
+  check: (cfg, env) => snapshotMissing(env.snapshots, (cfg as PointsCfg).source.file),
+};
 
-registerLayerFactory("snapshot-points", (cfg, inst, _state, ctx) => {
+/** The legend lists the colour classes the points are drawn with. */
+export const snapshotPointsLegend: LegendBuilder = ({ cfg }) => {
+  const { classes } = (cfg as PointsCfg).source;
+  return classes ? { classes } : {};
+};
+
+export const snapshotPointsLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const c = cfg as PointsCfg;
   const src = c.source;
   const title = layerLabel(c);
@@ -99,4 +107,4 @@ registerLayerFactory("snapshot-points", (cfg, inst, _state, ctx) => {
       source.dispose();
     },
   };
-});
+};

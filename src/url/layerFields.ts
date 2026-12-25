@@ -1,15 +1,15 @@
 // Per-layer URL fields: `l=<id>:<key>=<value>:...`. Each field maps one LayerInstance property to a
-// short key. Adding a property = adding an entry here; the codec itself never changes. Keys the app
-// doesn't know survive round trips through `inst.extra`.
+// short key; these are the built-in ones. A feature adds its own through PortalApi.urlField and keeps the
+// value in `inst.extra`. Keys nobody knows survive round trips through `inst.extra` too.
 import type { LayerConfig, LayerInstance } from "../core/types";
 import { isIsoDate } from "../core/dates";
 import { configOutside, decodeOutside, encodeOutside, sameOutside } from "../core/outsideRange";
 
-export interface LayerField {
+export interface UrlField {
   key: string;
   /** Value to write, or undefined to omit (e.g. equal to the layer's config default). */
   encode(inst: LayerInstance, cfg: LayerConfig | undefined): string | undefined;
-  /** Patch for the instance, or null when the value is invalid (then it's dropped). */
+  /** Patch for the instance (`extra` is merged), or null when the value is invalid (then it's dropped). */
   decode(value: string, cfg: LayerConfig | undefined): Partial<LayerInstance> | null;
 }
 
@@ -17,7 +17,7 @@ const num = (s: string): number | null => (s.trim() !== "" && Number.isFinite(Nu
 /** Compact number: up to 6 significant digits, no trailing zeros. */
 export const fmtNum = (n: number): string => String(Number(n.toPrecision(6)));
 
-export const LAYER_FIELDS: LayerField[] = [
+export const LAYER_FIELDS: readonly UrlField[] = [
   {
     key: "o",
     encode: (i) => (i.opacity < 1 ? String(Math.round(i.opacity * 100)) : undefined),
@@ -79,9 +79,3 @@ export const LAYER_FIELDS: LayerField[] = [
     decode: (v) => (isIsoDate(v) ? { date: v } : null),
   },
 ];
-
-export function registerLayerField(f: LayerField): void {
-  const i = LAYER_FIELDS.findIndex((x) => x.key === f.key);
-  if (i >= 0) LAYER_FIELDS[i] = f;
-  else LAYER_FIELDS.push(f);
-}

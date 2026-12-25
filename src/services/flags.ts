@@ -3,15 +3,6 @@
 
 export type FlagStorage = Pick<Storage, "getItem" | "setItem">;
 
-/** window.localStorage, or null when the browser blocks it. */
-export function browserStorage(): FlagStorage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
 export function readIds(storage: FlagStorage | null, key: string): Set<string> {
   try {
     const v: unknown = JSON.parse(storage?.getItem(key) ?? "[]");

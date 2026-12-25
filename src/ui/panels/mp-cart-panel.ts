@@ -14,7 +14,7 @@ import {
 } from "../../services/cart";
 import { icon } from "../icons";
 import "../tools/mp-extent-setting";
-import { bindExtentOverlay, cart, triggerDownload } from "../tools/dataAccessState";
+import { bindExtentOverlay, triggerDownload } from "../tools/dataAccessState";
 
 export class MpCartPanel extends MpElement {
   static override properties = {
@@ -26,12 +26,11 @@ export class MpCartPanel extends MpElement {
   declare items: readonly CartItem[];
   declare notice: string;
   declare busy: boolean;
-  private off: (() => void) | null = null;
   private abort = { aborted: false };
 
   constructor() {
     super();
-    this.items = cart.list();
+    this.items = [];
     this.notice = "";
     this.busy = false;
   }
@@ -40,16 +39,14 @@ export class MpCartPanel extends MpElement {
     return n.view !== p.view;
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.items = cart.list();
-    this.off = cart.subscribe((l) => (this.items = l));
-    if (this.ctx) bindExtentOverlay(this.ctx);
+  protected override follow() {
+    bindExtentOverlay(this.ctx);
+    this.items = this.ctx.cart.list();
+    return [this.ctx.cart.subscribe((l) => (this.items = l))];
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.off?.();
     this.abort.aborted = true;
   }
 
@@ -61,12 +58,17 @@ export class MpCartPanel extends MpElement {
     const items = [...this.items];
     if (!items.length || this.busy) return;
     this.busy = true;
-    this.abort = { aborted: false };
+    const abort = (this.abort = { aborted: false });
+    const { signal } = this.ctx.scope;
     const total = items.length;
     this.notice = `Starting ${total} download${total === 1 ? "" : "s"}. If only some start, allow pop-ups and multiple downloads for this site.`;
     const n = await runSequential(items, (i) => triggerDownload(i.url, i.filename), {
       delayMs: DOWNLOAD_DELAY_MS,
-      signal: this.abort,
+      signal: {
+        get aborted() {
+          return abort.aborted || signal.aborted;
+        },
+      },
       onProgress: (d) => (this.notice = `Started ${d} of ${total} downloads.`),
     });
     this.busy = false;
@@ -101,7 +103,7 @@ export class MpCartPanel extends MpElement {
 
   private clear() {
     this.abort.aborted = true;
-    cart.clear();
+    this.ctx.cart.clear();
     this.notice = "Cart cleared.";
     this.focusFirst();
   }
@@ -126,7 +128,7 @@ export class MpCartPanel extends MpElement {
                         class="icon-btn"
                         aria-label=${`Remove ${itemLabel(i)} from the cart`}
                         @click=${() => {
-                          cart.remove(i.url);
+                          this.ctx.cart.remove(i.url);
                           this.notice = "Removed from the cart.";
                         }}
                       >

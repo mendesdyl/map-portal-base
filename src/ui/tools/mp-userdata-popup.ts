@@ -10,7 +10,7 @@ import { displayValue, linkHref } from "../../services/userData";
 import { icon } from "../icons";
 
 /** Fields a drawn item carries for styling; not interesting to read. */
-const DRAWN_HIDDEN = new Set(["kind", "icon", "size", "color"]);
+const DRAWN_HIDDEN: ReadonlySet<string> = new Set(["kind", "icon", "size", "color"]);
 
 export class MpUserDataPopup extends MpElement {
   static override properties = { ...MpElement.properties, hits: { state: true } };
@@ -46,7 +46,7 @@ export class MpUserDataPopup extends MpElement {
   }
 
   private onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Escape" || !this.hits.length) return;
+    if (e.key !== "Escape" || !this.hits.length || !this.ctx.scope.hears(e)) return;
     e.stopPropagation();
     e.preventDefault();
     this.close(true);
@@ -79,8 +79,9 @@ export class MpUserDataPopup extends MpElement {
     if (!box || !at) return;
     const px = this.q?.screenPoint(at);
     if (!px) return;
-    const x = Math.max(8, Math.min(px[0] + 14, window.innerWidth - box.offsetWidth - 8));
-    const y = Math.max(8, Math.min(px[1] - box.offsetHeight / 2, window.innerHeight - box.offsetHeight - 8));
+    const f = this.ctx.scope.frame();
+    const x = Math.max(8, Math.min(px[0] - f.left + 14, f.width - box.offsetWidth - 8));
+    const y = Math.max(8, Math.min(px[1] - f.top - box.offsetHeight / 2, f.height - box.offsetHeight - 8));
     this.style.setProperty("--x", `${x}px`);
     this.style.setProperty("--y", `${y}px`);
   }

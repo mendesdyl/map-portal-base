@@ -3,17 +3,17 @@
 import type { GibsWmtsSource } from "../../core/types";
 import { loadColormap } from "../../services/gibsColormap";
 import { gibsTileUrl, toLayerUnits } from "../../services/serviceRequests";
-import { registerLayerFactory } from "../registry";
+import type { LayerFactory } from "../registry";
 import { fetchPixels } from "./readPixels";
 import { repaintedLayer } from "./repaintedTiles";
 
-registerLayerFactory("gibs-wmts", (cfg, inst, state, ctx) => {
+export const gibsLayer: LayerFactory = (cfg, inst, state, ctx) => {
   const src = cfg.source as GibsWmtsSource;
   return repaintedLayer(cfg, inst, state, ctx, {
     maxZoom: src.maxZoom,
     hostUrl: src.url,
     async request(tile, slot, _style, keyed) {
-      const map = await loadColormap(keyed(src.colormap));
+      const map = await loadColormap(src.colormap, keyed(src.colormap));
       const url = gibsTileUrl(src, slot, tile);
       return {
         url,
@@ -22,4 +22,4 @@ registerLayerFactory("gibs-wmts", (cfg, inst, state, ctx) => {
       };
     },
   });
-});
+};

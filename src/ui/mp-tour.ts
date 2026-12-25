@@ -3,8 +3,7 @@
 // core/tour.ts, so no component carries tour-specific attributes.
 import { html, css, nothing } from "lit";
 import { MpElement } from "./base";
-import { listPanels } from "./panels";
-import type { MpApp } from "./mp-app";
+import { shownPanels } from "./panels";
 import {
   placePopover,
   planSteps,
@@ -16,7 +15,6 @@ import {
   type TourStep,
   type TreeNode,
 } from "../core/tour";
-import { START_TOUR_EVENT, markTourSeen } from "../services/tourState";
 
 /**
  * Wait `n` animation frames. requestAnimationFrame pauses in a hidden tab, so each frame also has a
@@ -92,21 +90,21 @@ export class MpTour extends MpElement {
     return false;
   }
 
-  private get app(): MpApp | null {
-    return document.querySelector<MpApp>("mp-app");
+  protected override follow() {
+    return [this.ctx.tour.onStart(() => void this.start())];
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    window.addEventListener(START_TOUR_EVENT, this.onStart);
-  }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    window.removeEventListener(START_TOUR_EVENT, this.onStart);
+    this.active = false;
+    this.nav++;
     this.detach();
   }
 
-  private onStart = () => void this.start();
+  /** The portal's element: every step's target is looked up in it. */
+  private get root(): TreeNode {
+    return this.ctx.scope.root;
+  }
 
   /** Begin the tour from the first step that can be shown. */
   async start(): Promise<void> {
@@ -115,13 +113,13 @@ export class MpTour extends MpElement {
     const modules = cfg.app.modules;
     this.steps = planSteps(cfg.tour.steps, {
       moduleOn: (m) => modules[m] !== false,
-      panelExists: (id) => listPanels(modules).some((p) => p.id === id),
-      targetUsable: (s) => resolveStep(document, s, usable) !== null,
+      panelExists: (id) => shownPanels(this.ctx.registry.panels(), modules).some((p) => p.id === id),
+      targetUsable: (s) => resolveStep(this.root, s, usable) !== null,
     });
     if (!this.steps.length) return;
     this.returnTo = deepActive();
-    this.restorePanel = this.app?.open ?? null;
-    markTourSeen();
+    this.restorePanel = this.ctx.shell.open;
+    this.ctx.tour.markSeen();
     this.active = true;
     window.addEventListener("keydown", this.onKey, true);
     window.addEventListener("resize", this.measure);
@@ -146,22 +144,23 @@ export class MpTour extends MpElement {
     this.target = null;
     this.spot = null;
     this.place = null;
-    const app = this.app;
-    if (app && app.open !== this.restorePanel) await app.openPanel(this.restorePanel, false);
+    const { shell } = this.ctx;
+    if (shell.open !== this.restorePanel) await shell.openPanel(this.restorePanel, false);
     await frames(1);
     const back = this.returnTo?.isConnected ? this.returnTo : null;
-    (back ?? app?.renderRoot.querySelector<HTMLElement>('[data-panel="help"]'))?.focus();
+    const help = resolveTarget(this.root, ["mp-app", '[data-panel="help"]']) as HTMLElement | null;
+    (back ?? help)?.focus();
     this.returnTo = null;
   }
 
   private async runAction(step: TourStep): Promise<void> {
-    const app = this.app;
-    if (!app || !step.action) return;
-    if (step.action.openPanel !== undefined) await app.openPanel(step.action.openPanel, false);
-    else if (step.action.closePanel && app.open) await app.openPanel(null);
+    const { shell } = this.ctx;
+    if (!step.action) return;
+    if (step.action.openPanel !== undefined) await shell.openPanel(step.action.openPanel, false);
+    else if (step.action.closePanel && shell.open) await shell.openPanel(null);
     await frames(2);
-    if (step.action.click && !resolveStep(document, step, usable)) {
-      (resolveTarget(document, step.action.click, usable) as HTMLElement | null)?.click();
+    if (step.action.click && !resolveStep(this.root, step, usable)) {
+      (resolveTarget(this.root, step.action.click, usable) as HTMLElement | null)?.click();
       await frames(2);
     }
   }
@@ -185,7 +184,7 @@ export class MpTour extends MpElement {
       let el: TreeNode | null = null;
       // A panel's contents can arrive a frame or two after it opens.
       for (let tries = step.action ? 6 : 1; tries > 0 && !el; tries--) {
-        el = resolveStep(document, step, usable);
+        el = resolveStep(this.root, step, usable);
         if (!el && tries > 1) await frames(3);
       }
       if (mine !== this.nav) return;
@@ -222,6 +221,7 @@ export class MpTour extends MpElement {
   };
 
   private onKey = (e: KeyboardEvent) => {
+    if (!this.ctx.scope.hears(e)) return;
     // A step's action can move focus to the shell (closing a panel focuses its rail button). Until the
     // step is resolved and focus is back on Next, an Enter or Space must not activate whatever has it.
     if (this.busy && (e.key === "Enter" || e.key === " ")) {
@@ -239,13 +239,14 @@ export class MpTour extends MpElement {
   private measure = () => {
     if (!this.active || !this.target) return;
     const b = this.target.getBoundingClientRect();
-    const vp = { w: document.documentElement.clientWidth, h: window.innerHeight };
+    const f = this.ctx.scope.frame();
+    const vp = { w: f.width, h: f.height };
     const pop = this.renderRoot.querySelector<HTMLElement>(".pop");
     const size = { w: pop?.offsetWidth ?? 320, h: pop?.offsetHeight ?? 160 };
     const key = [b.x, b.y, b.width, b.height, vp.w, vp.h, size.w, size.h].map(Math.round).join(",");
     if (key === this.last) return;
     this.last = key;
-    const r = { x: b.x, y: b.y, w: b.width, h: b.height };
+    const r = { x: b.x - f.left, y: b.y - f.top, w: b.width, h: b.height };
     this.spot = spotRect(r, vp);
     this.place = placePopover(r, size, vp);
   };
@@ -256,7 +257,7 @@ export class MpTour extends MpElement {
     const t = this.target;
     if (t && (!t.isConnected || !usable(t as unknown as TreeNode))) {
       const step = this.steps[this.idx];
-      const el = step ? resolveStep(document, step, usable) : null;
+      const el = step ? resolveStep(this.root, step, usable) : null;
       if (el) {
         this.target = el as unknown as Element;
         this.misses = 0;

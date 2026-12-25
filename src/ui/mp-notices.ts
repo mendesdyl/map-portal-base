@@ -5,7 +5,6 @@ import { html, css } from "lit";
 import { MpElement } from "./base";
 import { icon } from "./icons";
 import { activeNotices, safeLinks, type Notice } from "../core/notices";
-import { dismissNotice, dismissedNotices, onNoticesChange } from "../services/noticeState";
 import "./mp-tour-prompt";
 
 const LABEL = { info: "Notice", warning: "Warning", critical: "Critical notice" } as const;
@@ -15,18 +14,19 @@ export class MpNotices extends MpElement {
     return false;
   }
 
-  private off: (() => void) | null = null;
   private timer = 0;
+
+  protected override follow() {
+    return [this.ctx.notices.subscribe(() => this.requestUpdate())];
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.off = onNoticesChange(() => this.requestUpdate());
     // A notice can start or end while the page is open.
     this.timer = window.setInterval(() => this.requestUpdate(), 60_000);
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.off?.();
     window.clearInterval(this.timer);
   }
 
@@ -43,7 +43,7 @@ export class MpNotices extends MpElement {
               class="icon-btn"
               aria-label=${`Dismiss notice: ${n.title}`}
               title="Dismiss"
-              @click=${() => dismissNotice(n.id)}
+              @click=${() => this.ctx.notices.dismiss(n.id)}
             >
               ${icon("close")}
             </button>`
@@ -53,7 +53,8 @@ export class MpNotices extends MpElement {
   }
 
   override render() {
-    const list = activeNotices(this.ctx.config.notices?.notices ?? [], new Date(), dismissedNotices());
+    const { config, notices } = this.ctx;
+    const list = activeNotices(config.notices?.notices ?? [], new Date(), notices.dismissed());
     return html`<div class="stack">
       ${
         list.length

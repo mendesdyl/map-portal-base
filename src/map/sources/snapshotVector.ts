@@ -5,9 +5,9 @@
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import type { LayerConfig, SnapshotVectorSource } from "../../core/types";
-import { registerAvailability } from "../../services/availability";
+import type { AvailabilityProvider } from "../../services/availability";
 import type { SnapshotClient } from "../../services/snapshots";
-import { registerLayerFactory } from "../registry";
+import type { LayerFactory } from "../registry";
 import { applySymbol, fetchBytes, layerLabel, symbolStyle } from "./vectorShared";
 
 type SnapCfg = LayerConfig & { source: SnapshotVectorSource };
@@ -26,11 +26,12 @@ export async function snapshotMissing(snapshots: SnapshotClient, file: string): 
   return Object.hasOwn(index.files, file) ? null : MISSING;
 }
 
-registerAvailability("snapshot-vector", (cfg, env) =>
-  snapshotMissing(env.snapshots, (cfg as SnapCfg).source.file),
-);
+export const snapshotVectorAvailability: AvailabilityProvider = {
+  type: "snapshot-vector",
+  check: (cfg, env) => snapshotMissing(env.snapshots, (cfg as SnapCfg).source.file),
+};
 
-registerLayerFactory("snapshot-vector", (cfg, inst, _state, ctx) => {
+export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const c = cfg as SnapCfg;
   const src = c.source;
   const title = layerLabel(c);
@@ -67,4 +68,4 @@ registerLayerFactory("snapshot-vector", (cfg, inst, _state, ctx) => {
       source.dispose();
     },
   };
-});
+};

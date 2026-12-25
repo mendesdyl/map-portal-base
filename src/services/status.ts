@@ -1,5 +1,19 @@
 // Transient status messages ("Loading layer…", errors). Kept out of AppState: not part of the URL.
-import type { StatusMessage } from "../map/registry";
+
+export interface StatusMessage {
+  level: "info" | "busy" | "error";
+  text: string;
+  /** Layer uid this message belongs to, so the UI can group or clear it. */
+  uid?: string;
+  /** Optional button. A message with an action stays until it is dismissed or the action is run. */
+  action?: { label: string; run: () => void };
+  /**
+   * Set when the message means "this layer has no data for this date". These are not shown in the status
+   * bar at the top: the no-data notice above the date bar renders them (with a jump to the last day).
+   * `layerUid` names the layer instance when the message's own `uid` is a different key.
+   */
+  noData?: { layerId: string; date: string; time?: string | null; layerUid?: string };
+}
 
 export interface StatusEntry extends StatusMessage {
   id: number;

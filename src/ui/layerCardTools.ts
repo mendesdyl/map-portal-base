@@ -1,13 +1,10 @@
 // The per-layer tool row shared by the layer tree rows and the "On the map" section of the Layers
-// panel: every button registered in layerTools.ts, plus "Edit palette" for layers with a style.
+// panel: every tool with `scope: "layer"` that applies to the layer.
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { LayerConfig, LayerInstance } from "../core/types";
 import type { AppContext } from "./context";
 import { icon } from "./icons";
-import { layerButtons } from "./layerTools";
 import { serviceOf } from "../core/sourceChain";
-import { openPaletteEditor } from "./tools/paletteEditor";
-import { canStyle } from "./tools/styleLogic";
 
 export interface LayerToolsOptions {
   /** Tool ids to leave out, e.g. "info" where the row already has its own (i) button. */
@@ -20,24 +17,12 @@ export function renderLayerTools(
   cfg: LayerConfig,
   opts: LayerToolsOptions = {},
 ): TemplateResult | typeof nothing {
-  const buttons = layerButtons(cfg).filter((b) => !opts.omit?.includes(b.id));
-  const edit = canStyle(cfg, ctx.active.cfgFor(cfg, inst));
-  if (!buttons.length && !edit) return nothing;
+  const drawn = ctx.active.cfgFor(cfg, inst);
+  const buttons = ctx.registry
+    .layerTools()
+    .filter((b) => !opts.omit?.includes(b.id) && b.applies(cfg, drawn, ctx));
+  if (!buttons.length) return nothing;
   return html`<div class="layer-tools">
-    ${
-      edit
-        ? html`<button
-            type="button"
-            class="icon-btn"
-            data-tool="palette"
-            aria-label=${`Edit palette: ${cfg.title}`}
-            title="Edit palette"
-            @click=${(e: Event) => openPaletteEditor(ctx, inst, cfg, e.currentTarget as HTMLElement)}
-          >
-            ${icon("tune")}
-          </button>`
-        : nothing
-    }
     ${buttons.map(
       (b) =>
         html`<button

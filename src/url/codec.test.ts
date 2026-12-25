@@ -13,7 +13,7 @@ import {
   type CodecContext,
 } from "./codec";
 import { json, testConfig } from "./fixtures/testConfig";
-import { registerLayerField, LAYER_FIELDS } from "./layerFields";
+import { type UrlField, LAYER_FIELDS } from "./layerFields";
 
 const config = testConfig();
 const ctx: CodecContext = { config, legacy: legacyIndex(config), today: "2026-12-14" };
@@ -107,15 +107,17 @@ describe("state round trip", () => {
     expect(encodeLayer(inst, config)).toBe("level:o=50:zz=hello%3Aworld:flag");
   });
 
-  it("supports new typed fields by registration alone", () => {
-    const before = LAYER_FIELDS.length;
-    registerLayerField({
+  it("takes a portal's own fields, and leaves them alone in a portal without them", () => {
+    const q: UrlField = {
       key: "q",
       encode: (i) => i.extra?.q,
       decode: (v) => ({ extra: { q: v.toUpperCase() } }),
-    });
-    expect(decodeLayer("level:q=abc", ctx)!.extra).toEqual({ q: "ABC" });
-    LAYER_FIELDS.splice(before);
+    };
+    const fields = [...LAYER_FIELDS, q];
+    const inst = decodeLayer("level:q=abc:zz=1", { ...ctx, fields })!;
+    expect(inst.extra).toEqual({ q: "ABC", zz: "1" });
+    expect(encodeLayer(inst, config, fields)).toBe("level:q=ABC:zz=1");
+    expect(decodeLayer("level:q=abc", ctx)!.extra).toEqual({ q: "abc" });
   });
 
   it("x= round-trips outside-the-range and is omitted at the config default", () => {

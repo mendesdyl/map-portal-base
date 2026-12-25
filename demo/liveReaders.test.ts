@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { parseCoopsLatest, parseUsgsIv } from "./liveReaders";
+
+// Shapes trimmed from live answers (2026-12-15).
+const usgs = {
+  value: {
+    timeSeries: [
+      {
+        variable: {
+          variableName: "Streamflow, ft&#179;/s",
+          unit: { unitCode: "ft3/s" },
+          noDataValue: -999999,
+        },
+        values: [{ value: [{ value: "1230.00", dateTime: "2026-12-15T08:30:00.000-06:00" }] }],
+      },
+      {
+        variable: { variableName: "Gage height, ft", unit: { unitCode: "ft" }, noDataValue: -999999 },
+        values: [{ value: [{ value: "0.86", dateTime: "2026-12-15T08:30:00.000-06:00" }] }],
+      },
+      {
+        variable: {
+          variableName: "Temperature, water, °C",
+          unit: { unitCode: "deg C" },
+          noDataValue: -999999,
+        },
+        values: [{ value: [{ value: "-999999", dateTime: "2026-12-15T08:30:00.000-06:00" }] }],
+      },
+    ],
+  },
+};
+const coops = {
+  metadata: { id: "8575512", name: "Annapolis" },
+  data: [{ t: "2026-12-16 01:42", v: "10.9", f: "0,0,0" }],
+};
+
+describe("parsers", () => {
+  it("reads USGS series, skips the no-data value, fixes unit superscripts", () => {
+    const r = parseUsgsIv(usgs);
+    expect(r).toEqual([
+      { label: "Streamflow", value: 1230, units: "ft³/s", time: Date.UTC(2026, 11, 15, 14, 30) },
+      { label: "Gage height", value: 0.86, units: "ft", time: Date.UTC(2026, 11, 15, 14, 30) },
+    ]);
+    expect(parseUsgsIv({})).toEqual([]);
+  });
+  it("reads the CO-OPS latest value as GMT", () => {
+    expect(parseCoopsLatest(coops, "°C")).toEqual([
+      { label: "", value: 10.9, units: "°C", time: Date.UTC(2026, 11, 16, 1, 42) },
+    ]);
+    expect(parseCoopsLatest({ error: { message: "No data was found" } }, "°C")).toEqual([]);
+    expect(parseCoopsLatest({ data: [{ t: "2026-12-16 01:42", v: "" }] }, "°C")).toEqual([]);
+  });
+});

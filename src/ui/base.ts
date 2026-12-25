@@ -22,11 +22,19 @@ export abstract class MpElement extends LitElement {
     return false;
   }
 
+  /**
+   * Override to listen to other things in `ctx` (the cart, the keys). Called each time the element is on the
+   * page with its ctx; everything returned is undone when it leaves.
+   */
+  protected follow(): (() => void)[] {
+    return [];
+  }
+
   protected get state(): AppState {
     return this.ctx.store.get();
   }
 
-  /** Nothing renders until the app context arrives (elements can upgrade before main.ts sets it). */
+  /** Nothing renders until the app context arrives (elements can upgrade before it is set). */
   protected override shouldUpdate(changed: PropertyValues): boolean {
     return Boolean(this.ctx) && super.shouldUpdate(changed);
   }
@@ -60,9 +68,11 @@ export abstract class MpElement extends LitElement {
     const offSources = this.watchesSources()
       ? this.ctx.active?.subscribe(() => this.requestUpdate())
       : undefined;
+    const others = this.follow();
     this.unsub = () => {
       offStore();
       offSources?.();
+      others.forEach((off) => off());
     };
   }
 }

@@ -71,13 +71,17 @@ export function parseColormap(xml: string): Colormap {
   };
 }
 
+/** Pure cache by address, shared by the page: a published table is the same whoever asks for it. */
 const cache = new Map<string, Promise<Colormap>>();
 
-/** The colour map at `url`, fetched once; a failure is not cached. */
-export function loadColormap(url: string): Promise<Colormap> {
+/**
+ * The colour map at `url`, fetched once; a failure is not cached. `request` is the address to ask, when it
+ * carries the user's key: the key is never part of what the cache remembers.
+ */
+export function loadColormap(url: string, request = url): Promise<Colormap> {
   let p = cache.get(url);
   if (!p) {
-    p = fetch(url).then(async (res) => {
+    p = fetch(request).then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return parseColormap(await res.text());
     });

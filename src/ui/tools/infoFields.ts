@@ -1,7 +1,7 @@
 // Info dialog content, derived only from a layer's config (and the latest-date snapshot).
 // Pure: no DOM, so the field mapping is unit-testable.
-import { fallbackAt, isRepainted, sourceUrl } from "../../core/sourceChain";
-import type { Config, LayerConfig, LayerFallback, ServiceConfig } from "../../core/types";
+import { fallbackAt, sourceUrl } from "../../core/sourceChain";
+import type { Config, LayerConfig, LayerFallback, LayerSource, ServiceConfig } from "../../core/types";
 import { dataTypeName } from "../../core/versionTag";
 import { formatDay } from "../../services/latestDates";
 
@@ -21,7 +21,7 @@ export interface InfoContent {
   coverageDoc: boolean;
 }
 
-const UNITS: Record<string, [string, string]> = {
+const UNITS: Readonly<Record<string, [string, string]>> = {
   D: ["day", "days"],
   M: ["month", "months"],
   Y: ["year", "years"],
@@ -55,6 +55,8 @@ export function infoContent(
   cfg: LayerConfig,
   latest?: string,
   fallback: LayerFallback | null = null,
+  /** Whether a source is painted in the layer's own colours (SourceTraits). */
+  repainted: (source: LayerSource) => boolean = () => false,
 ): InfoContent {
   const links: InfoLink[] = [];
   const add = (label: string, url: string | undefined) => {
@@ -76,7 +78,7 @@ export function infoContent(
   if (dataType) facts.push({ label: "Data type", value: dataTypeName(dataType) });
   if (latest && !fallback) facts.push({ label: "Latest available", value: latest });
   // A replacement that paints its own colours has no values in the layer's units.
-  if (cfg.style?.units && (!fallback || isRepainted(fallback.source)))
+  if (cfg.style?.units && (!fallback || repainted(fallback.source)))
     facts.push({ label: "Units", value: cfg.style.units, kind: "units" });
   if (cfg.status !== "active") facts.push({ label: "Status", value: cfg.statusNote ?? cfg.status });
   // The service in use has its own "Credit" row; this one is only for layers credited by nothing else.

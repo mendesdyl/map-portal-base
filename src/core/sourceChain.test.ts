@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainLength, covers, isRepainted, layerVia, nextIndex, serviceOf } from "./sourceChain";
+import { chainLength, covers, layerVia, nextIndex, serviceOf } from "./sourceChain";
 import type { AppConfig, LayerConfig, ServiceConfig } from "./types";
 
 const time = { step: "P1D" };
@@ -81,11 +81,6 @@ describe("source chain", () => {
     expect(bare).not.toHaveProperty("version");
     expect(bare).not.toHaveProperty("dataType");
     expect(own.version).toBe("2.8");
-  });
-
-  it("knows which services are painted in the layer's own palette", () => {
-    expect(isRepainted(layerVia(cfg, 2).source)).toBe(true);
-    expect(isRepainted(cfg.source)).toBe(false);
   });
 
   it("names the service from the layer, else from its host", () => {

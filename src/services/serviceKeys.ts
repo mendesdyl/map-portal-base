@@ -62,6 +62,9 @@ function mayReceive(url: string, hosts: string[]): boolean {
   }
 }
 
+/** Thrown for a request that cannot be made because the user has not given the key it needs. */
+export class NoKey extends Error {}
+
 /** `text` without `key` (plain or encoded) and without the value of the service's key parameter. */
 export function redactKey(text: string, service?: ServiceConfig | null, key?: string | null): string {
   let out = text;
@@ -91,7 +94,12 @@ function matches(pattern: string | undefined, value: string): boolean {
   }
 }
 
-export function createServiceKeys(storage: KeyStorage | null, events?: StorageEvents): ServiceKeys {
+/** `entryName` is what the entry is called in `storage` events, when the storage writes it under another name. */
+export function createServiceKeys(
+  storage: KeyStorage | null,
+  events?: StorageEvents,
+  entryName = SERVICE_KEYS_ENTRY,
+): ServiceKeys {
   const listeners = new Set<(id: string) => void>();
   const emit = (id: string) => [...listeners].forEach((fn) => fn(id));
   /** Changes storage would not take (null = removed). They win over what is stored. */
@@ -155,7 +163,7 @@ export function createServiceKeys(storage: KeyStorage | null, events?: StorageEv
 
   const onStorage = (e: StorageEvent) => {
     // key null: the other tab cleared all of storage.
-    if (e.key !== null && e.key !== SERVICE_KEYS_ENTRY) return;
+    if (e.key !== null && e.key !== entryName) return;
     const next = read();
     if (next) announce(() => (stored = next));
   };

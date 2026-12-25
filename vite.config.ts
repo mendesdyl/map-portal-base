@@ -51,7 +51,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["src/**/*.test.ts", "scripts/**/*.test.mjs", "build/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "demo/**/*.test.ts", "scripts/**/*.test.mjs", "build/**/*.test.ts"],
     environment: "node",
   },
 });

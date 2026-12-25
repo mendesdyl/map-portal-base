@@ -62,7 +62,8 @@ export class MpNodataNotice extends MpElement {
   private place = (): void => {
     const bar = this.watched[0];
     const r = bar?.getBoundingClientRect();
-    const off = anchorOffset(window.innerHeight, r ? { top: r.top, height: r.height } : null);
+    const f = this.ctx.scope.frame();
+    const off = anchorOffset(f.height, r ? { top: r.top - f.top, height: r.height } : null);
     if (off === null) this.style.removeProperty("--mp-nd-anchor");
     else this.style.setProperty("--mp-nd-anchor", `${off}px`);
   };

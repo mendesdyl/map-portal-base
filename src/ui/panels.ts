@@ -1,7 +1,8 @@
-// Drawer panels shown in the icon rail. Milestones add panels by calling registerPanel() from
-// their own module; the rail and drawer render whatever is registered, in `order`.
+// Drawer panels shown in the icon rail. A feature brings them through PortalApi.panel; the rail and drawer
+// render whatever is registered, in `order`.
 import type { AppState } from "../core/types";
-import type { IconName } from "./icons";
+import type { AppContext } from "./context";
+import type { IconShape } from "./icons";
 
 /**
  * A number the shell shows on a panel's rail button. "badge" draws a small corner badge (hidden at
@@ -10,18 +11,28 @@ import type { IconName } from "./icons";
 export interface PanelCount {
   mode: "badge" | "icon";
   /** The number to show. Called on every shell render and after each state change. */
-  get: (state: AppState) => number;
+  get: (state: AppState, ctx: AppContext) => number;
   /** For counts that live outside AppState: call `fn` when it may have changed; returns an unsubscribe. */
-  subscribe?: (fn: () => void) => () => void;
+  subscribe?: (fn: () => void, ctx: AppContext) => () => void;
   /** Accessible name (and tooltip base) for the button. Default: `${label} (${n})`. */
   name?: (label: string, n: number) => string;
+}
+
+/** What the shell uses of a panel's element. */
+export interface PanelElement extends HTMLElement {
+  ctx?: AppContext;
+  updateComplete?: Promise<unknown>;
+  /** Move focus to the first control. */
+  focusFirst?(): void;
+  /** Expand a section and move focus to it. False when there is no such section or nothing in it. */
+  reveal?(section: string): boolean;
 }
 
 export interface PanelDef {
   id: string;
   label: string;
-  icon: IconName;
-  /** Custom element tag; the element receives the `ctx` property. */
+  icon: IconShape;
+  /** Custom element tag; the element receives the `ctx` property (see PanelElement). */
   tag: string;
   order: number;
   /** app.json `modules` key; when set to false the panel is hidden. Absent = always on. */
@@ -31,8 +42,7 @@ export interface PanelDef {
   key?: string;
   /**
    * A rail entry with no panel of its own: its button opens another panel (`panel`) and tells it to
-   * reveal `section` (a window `mp-reveal` event; a section that handles it expands and takes focus).
-   * `tag` is unused for such an entry.
+   * reveal `section` (see PanelElement). `tag` is unused for such an entry.
    */
   opens?: { panel: string; section: string };
   /** A count shown on the rail button (see PanelCount). */
@@ -44,14 +54,7 @@ export interface PanelDef {
   load?: () => Promise<unknown>;
 }
 
-const panels = new Map<string, PanelDef>();
-
-export function registerPanel(def: PanelDef): void {
-  panels.set(def.id, def);
-}
-
-export function listPanels(modules: Record<string, boolean>): PanelDef[] {
-  return [...panels.values()]
-    .filter((p) => !p.module || modules[p.module] !== false)
-    .sort((a, b) => a.order - b.order);
+/** The panels that app.json `modules` has not switched off, in the order given. */
+export function shownPanels(panels: PanelDef[], modules: Record<string, boolean>): PanelDef[] {
+  return panels.filter((p) => !p.module || modules[p.module] !== false);
 }
