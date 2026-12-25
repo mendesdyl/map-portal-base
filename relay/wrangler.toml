@@ -1,7 +1,0 @@
-name = "coastwatch-portal-relay"
-main = "worker.js"
-compatibility_date = "2025-01-01"
-
-# [vars]
-# ALLOWED_ORIGINS = "https://<you>.github.io"   # comma list; leave unset for "*"
-# ALLOWED_HOSTS = "extra.noaa.gov"              # added to the built-in allow-list

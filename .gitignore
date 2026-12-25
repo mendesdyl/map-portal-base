@@ -1,6 +1,3 @@
-# Portal JS downloaded by scripts/extract-catalog.mjs (third-party source, not ours)
-research/source/
-
 node_modules/
 dist/
 coverage/
