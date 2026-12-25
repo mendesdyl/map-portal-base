@@ -69,7 +69,7 @@ const inPortal = <T>(page: Page, n: number, fn: (ctx: Ctx) => T) =>
     [n, fn.toString()] as const,
   );
 
-async function openTwo(page: Page): Promise<{ one: Locator; two: Locator }> {
+async function openTwo(page: Page, query = ""): Promise<{ one: Locator; two: Locator }> {
   await prepare(page);
   await mockCoverage(page.context());
   await page.route("**/second/**", (route) => {
@@ -79,7 +79,7 @@ async function openTwo(page: Page): Promise<{ one: Locator; two: Locator }> {
   });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/e2e/pages/two-portals.html");
+  await page.goto(`/e2e/pages/two-portals.html${query}`);
   await page.waitForFunction(() => (window as unknown as Partial<Hook>).__portals?.length === 2);
   expect(errors).toEqual([]);
   return { one: page.locator("#one"), two: page.locator("#two") };
@@ -169,6 +169,71 @@ test.describe("two portals side by side", () => {
     await inPortal(page, 1, (c) => c.shell.openPanel(null));
     await page.locator("body").press("l"); // the only portal left hears the page's keys
     await expect(two.locator("mp-layers-panel")).toBeVisible();
+  });
+
+  test("a portal that was used a lot leaves nothing running", async ({ page }) => {
+    // Keeps count of what our code has listening on the page, and ticking. Playwright listens too.
+    await page.addInitScript(() => {
+      const open = new Set<string>();
+      const ids = new WeakMap<object, number>();
+      let next = 0;
+      const ours = () => /\/assets\//.test(new Error().stack ?? "");
+      const idOf = (o: object) => ids.get(o) ?? (ids.set(o, ++next), next);
+      for (const [name, target] of Object.entries({ window, document })) {
+        const { addEventListener: add, removeEventListener: remove } = target;
+        const key = (type: string, fn: object, o: unknown) =>
+          `${name} ${type} ${typeof o === "object" ? Boolean((o as AddEventListenerOptions)?.capture) : Boolean(o)} ${idOf(fn)}`;
+        target.addEventListener = (type: string, fn: never, o?: AddEventListenerOptions | boolean) => {
+          add.call(target, type, fn, o);
+          if (!fn || !ours()) return;
+          const k = key(type, fn, o);
+          open.add(k);
+          if (typeof o === "object") o.signal?.addEventListener("abort", () => open.delete(k));
+        };
+        target.removeEventListener = (type: string, fn: never, o?: EventListenerOptions | boolean) => {
+          remove.call(target, type, fn, o);
+          if (fn) open.delete(key(type, fn, o));
+        };
+      }
+      const { setInterval: start, clearInterval: stop } = window;
+      window.setInterval = ((fn: () => void, ms: number) => {
+        const id = start(fn, ms);
+        open.add(`interval ${id}`);
+        return id;
+      }) as typeof window.setInterval;
+      window.clearInterval = (id) => {
+        stop(id);
+        open.delete(`interval ${id}`);
+      };
+      (window as unknown as { __open: Set<string> }).__open = open;
+    });
+    const listening = () => page.evaluate(() => [...(window as unknown as { __open: Set<string> }).__open]);
+    const { one } = await openTwo(page, "?l=sst-mur");
+    const before = await page.evaluate(() => {
+      // Everything of the second portal is taken off first, so what is left at the end is the first one's.
+      (window as unknown as Hook).__portals[1]!.dispose();
+      return (window as unknown as { __open: Set<string> }).__open.size;
+    });
+    expect(before).toBeGreaterThan(0);
+
+    await inPortal(page, 0, (c) => c.shell.openPanel("active"));
+    await one.locator('mp-active-section [data-tool="palette"]').click();
+    await expect(one.locator("mp-palette-window .win")).toBeVisible();
+    await page.keyboard.press("Escape"); // on a phone it covers the panel
+    for (const id of ["cart", "userdata", "toolkit", "help", "active"])
+      await inPortal(page, 0, new Function("c", `return c.shell.openPanel("${id}")`) as (c: Ctx) => unknown);
+    await one.locator('mp-active-section [data-tool="download"]').click();
+    await expect(one.locator("mp-data-menu")).toHaveCount(1);
+    await inPortal(page, 0, (c) => c.shell.openPanel(null));
+    await one.locator("#map").focus();
+    await page.keyboard.press("Enter");
+    await expect(one.locator("mp-point-popup .popup")).toBeVisible();
+    await inPortal(page, 0, (c) => c.tour.start());
+    await expect(one.locator("mp-tour [role=dialog]")).toBeVisible();
+
+    await page.evaluate(() => (window as unknown as Hook).__portals[0]!.dispose());
+    await expect(page.locator(".mp-portal")).toHaveCount(0);
+    expect(await listening()).toEqual([]);
   });
 
   test("have no serious accessibility violations", async ({ page }) => {
