@@ -3,6 +3,7 @@
 // core/tour.ts, so no component carries tour-specific attributes.
 import { html, css, nothing } from "lit";
 import { MpElement } from "./base";
+import { isNarrow } from "./theme/size";
 import { shownPanels } from "./panels";
 import {
   placePopover,
@@ -111,14 +112,27 @@ export class MpTour extends MpElement {
     const cfg = this.ctx.config;
     if (this.active || !cfg.tour) return;
     const modules = cfg.app.modules;
+    const { shell, scope } = this.ctx;
+    const returnTo = deepActive();
+    const restorePanel = shell.open;
+    // In a narrow portal an open panel takes the place of the date bar, the legend and more: close it, or the plan
+    // would leave their steps out. It opens again at the end.
+    if (shell.open && isNarrow(scope)) {
+      await shell.openPanel(null, false);
+      await frames(2);
+      if (this.active) return; // started twice
+    }
     this.steps = planSteps(cfg.tour.steps, {
       moduleOn: (m) => modules[m] !== false,
       panelExists: (id) => shownPanels(this.ctx.registry.panels(), modules).some((p) => p.id === id),
       targetUsable: (s) => resolveStep(this.root, s, usable) !== null,
     });
-    if (!this.steps.length) return;
-    this.returnTo = deepActive();
-    this.restorePanel = this.ctx.shell.open;
+    if (!this.steps.length) {
+      if (shell.open !== restorePanel) await shell.openPanel(restorePanel, false);
+      return;
+    }
+    this.returnTo = returnTo;
+    this.restorePanel = restorePanel;
     this.ctx.tour.markSeen();
     this.active = true;
     window.addEventListener("keydown", this.onKey, true);

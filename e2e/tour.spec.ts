@@ -169,6 +169,22 @@ test.describe("guided tour", () => {
     await expect(page.locator("mp-tour .spot")).toBeVisible();
   });
 
+  test("started from Help it also shows what an open panel hides on a phone", async ({ page }) => {
+    await openApp(page);
+    await startFromHelp(page);
+    const seen: string[] = [];
+    const heading = dialog(page).getByRole("heading");
+    const next = dialog(page).locator("button.next");
+    for (let last = false; !last && seen.length < 25;) {
+      await expect(heading).not.toHaveText(seen.at(-1) ?? "");
+      seen.push(await heading.innerText());
+      last = (await next.innerText()) === "Done";
+      if (!last) await next.click();
+    }
+    for (const step of ["Today", "Cursor position and zoom", "Zoom buttons", "Source line"])
+      expect(seen).toContain(step);
+  });
+
   test("fast Enter presses never drop a step or reopen the drawer", async ({ page }) => {
     await openApp(page);
     await startFromHelp(page);
