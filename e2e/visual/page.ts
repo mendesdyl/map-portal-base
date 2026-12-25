@@ -47,11 +47,14 @@ export const marks = (page: Page): Promise<Mark[]> =>
       return el;
     };
     const parent = (n: Node): Node | null => n.parentNode ?? (n as ShadowRoot).host ?? null;
+    /** Nothing lies on it, at either end or in the middle: a menu that is open may cut a line in half. */
     const onTop = (el: Element, r: DOMRect) => {
       if (getComputedStyle(el).pointerEvents === "none") return true;
-      const hit = deep(r.x + r.width / 2, r.y + r.height / 2);
-      for (let n: Node | null = hit; n; n = parent(n)) if (n === el) return true;
-      return Boolean(hit && el.contains(hit));
+      return [r.left + 1, r.left + r.width / 2, r.right - 1].every((x) => {
+        const hit = deep(x, r.top + r.height / 2);
+        for (let n: Node | null = hit; n; n = parent(n)) if (n === el) return true;
+        return Boolean(hit && el.contains(hit));
+      });
     };
     const host = (el: Element) => (el.getRootNode() as Partial<ShadowRoot>).host?.localName ?? "page";
     /** Less than three quarters of its height is in view: the line at the edge of what scrolls. */
