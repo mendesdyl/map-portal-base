@@ -17,9 +17,12 @@ small neutral demo that uses every source type once; a site replaces them.
 - `hosts.<host>`: `cors: true` only after you have seen an `Access-Control-Allow-Origin` response header; `service` ties its layers
   to an entry of `services.json`; `maxConnections` only for HTTP/1.1 hosts (see `src/map/CLAUDE.md`).
 - `fallback`: when a layer moves on to its next service (`failures`, `timeoutMs`). After `timeoutMs` a click counts a silent service as failed too.
+- `ui.look`: the portal's own colours. `accent` (buttons, the selected day, counts) and `tint` (the glass), each with `light` and `dark` as `#rrggbb`. Left out: neutral ones. The
+  text on the accent is chosen by the code. Keep the tint near white and near black, or text on glass loses its contrast.
+- `ui.theme`: `system` lets the user choose light or dark in Help; `dark` or `light` fixes it and hides that choice.
 - `ui.windows.<id>`: size (`width`, `height`, `minWidth`, `minHeight`), `phoneHeight` and first `anchor`/`x`/`y` of a movable window (`palette`).
-- `ui.maxPanelHeight` (fraction of window height, 0.3 to 1, default 0.6): tallest the left drawer may be on desktop (never below 240px; phones use the full sheet). `ui.legend.startCollapsed` (default true): the legend loads showing only its Legend (N) toggle and close button; phones always do.
-- `ui.dateBar.collapseBelowHeight`: viewport height (CSS px, default 420, 0 = off) below which the date bar retracts to its pill.
+- `ui.maxPanelHeight` (fraction of the portal's height, 0.3 to 1, default 0.6): tallest the left drawer may be on desktop (never below 240px; phones use the full sheet). `ui.legend.startCollapsed` (default true): the legend loads showing only its Legend (N) toggle and close button; phones always do.
+- `ui.dateBar.collapseBelowHeight`: the portal's height (CSS px, default 420, 0 = off) below which the date bar retracts to its pill.
 - `analytics.gtmId`: a Google Tag Manager id, or `null` for none (`build/gtm.ts`).
 
 ## Layers

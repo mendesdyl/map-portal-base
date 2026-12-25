@@ -88,9 +88,9 @@ every step and then reports the errors together.
   them and this one was last pressed or focused (the first one when none was). `Scope.signal` ends its listeners.
 - Module-level state is allowed only for caches of what an address gives anybody and for counters. `scripts/boundary.test.mjs` has the
   list. What came back for a user's key, or a request that failed, stays in its portal.
-- **Smallest width, for now.** A portal that fills the window works from 320 px. The layout follows the window (`vw`, media queries), not
-  the portal, so one that is narrower than the window needs 960 px, or 680 px when it has no notices and no tour: below that the parts
-  cover each other or stick out.
+- **Any size from 320 px wide.** The layout follows the portal's own box (container queries, `cqw`, `cqh`), not the window. Give the mount
+  a size: the portal fills it. At 720 px and narrower it uses the phone layout. The page around it is never styled: `theme.css` has no rule
+  for `html` or `body`.
 
 **A source type that draws features** says how their data is doing. Its `LayerHandle` has `dataAt(place)` for that: nothing when the
 data for the place is there, `failed(why)` when it could not be loaded, `{ kind: "unknown" }` when it came and does not say what
@@ -190,7 +190,9 @@ the table above. Where the built-in parts are:
 - **Clicks**: `src/map/identify.ts` asks every provider that applies. Each keeps its own `Answer` (`src/core/answer.ts`: ok, none or failed), so a service that did not answer is named and never reads as "nothing here". The popup accounts for all of them from the start (checking, nothing here, or why there is no answer), and a silent one counts as failed after `fallback.timeoutMs`. A layer that draws features from data it loads says through `LayerHandle.dataAt(place)` whether that data is there, and the answer waits for it; one that has no `dataAt` is not mentioned where nothing of it is drawn (see above). A provider of features may return `{ kind: "unknown" }` as well, when it cannot say whether there is something: then its layer is left out, and a box that has nothing else to say closes.
 - **Movable windows**: `src/ui/mp-float-window.ts` is a generic non-modal dialog (drag, keyboard move and resize, Esc, bottom sheet on phones). Geometry is in `src/ui/floatMath.ts`; sizes come from `app.json` `ui.windows.<id>`, never from components.
 
-Colours come from the tokens in `src/theme.css`. Details and accessibility rules: [src/ui/CLAUDE.md](src/ui/CLAUDE.md).
+Every colour, size and duration is a token in `src/ui/theme/tokens.css`; a portal sets its accent and tint in `app.json` `ui.look`, or any token in its
+own CSS. `src/ui/theme/glass.ts` is the one look of what floats on the map, and `src/ui/theme/display.ts` picks its version (glass, solid or high
+contrast; light or dark; moving or still) from the system's settings and the user's choice in Help. Details and accessibility rules: [src/ui/CLAUDE.md](src/ui/CLAUDE.md).
 
 ## Config and schemas
 
