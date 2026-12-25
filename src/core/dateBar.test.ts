@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   COLLAPSED_KEY,
-  compactQuery,
   isCollapsed,
   gainedSubDaily,
   initialToOpen,
@@ -86,10 +85,6 @@ describe("automatic collapse on short viewports", () => {
     expect(isCollapsed(true, false, false, true)).toBe(false);
     expect(isCollapsed(false, true, false, true)).toBe(false);
     expect(isCollapsed(true, true, false, true)).toBe(false);
-  });
-  it("builds a max-height query, or none when the threshold is 0", () => {
-    expect(compactQuery(420)).toBe("(max-height: 419px)");
-    expect(compactQuery(0)).toBeNull();
   });
 });
 

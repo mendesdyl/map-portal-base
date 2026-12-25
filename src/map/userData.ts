@@ -41,6 +41,9 @@ import { createLayerData, setDataAt, type LayerData } from "./layerData";
 import { drawingActive } from "./pointQuery";
 import { perMap } from "./perMap";
 
+/** For a layer or a drawing when the config names no colours. */
+export const FALLBACK_COLOUR = "#1a73e8";
+
 export interface MarkerChoice {
   icon: string;
   size: number;
@@ -200,7 +203,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
   const colourIndex = new Map<string, number>();
   const baseColour = (id: string): string => {
     if (!colourIndex.has(id)) colourIndex.set(id, colourIndex.size);
-    return palette[(colourIndex.get(id) as number) % palette.length] ?? "#1a73e8";
+    return palette[(colourIndex.get(id) as number) % palette.length] ?? FALLBACK_COLOUR;
   };
   const uidOf = (id: string) => `user-${id}`;
   const report = (id: string, level: StatusMessage["level"], text: string) =>

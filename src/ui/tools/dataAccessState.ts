@@ -1,5 +1,6 @@
 // Helpers for the download UI (menu, cart, extent setting) over the portal's cart and download settings, and
 // the glue to the map.
+import { isNarrow } from "../theme/size";
 import type { Extent4326, LayerConfig, LayerInstance } from "../../core/types";
 import type { CartItem } from "../../services/cart";
 import { defaultLink, downloadLinks, type DataLink, type DataRequest } from "../../services/dataAccess";
@@ -82,10 +83,10 @@ export function linksFor(ctx: AppContext, inst: LayerInstance, cfg: LayerConfig)
 }
 
 /**
- * On phones the drawer covers the whole map, so drawing needs it closed. Returns a function that
- * reopens whichever panel was open. A no-op on larger screens.
+ * In a narrow portal the drawer covers the whole map, so drawing needs it closed. Returns a function that
+ * reopens whichever panel was open. A no-op in a wider one.
  */
 export function hideDrawerForDrawing(ctx: AppContext): () => void {
-  if (!window.matchMedia?.("(max-width: 640px)").matches) return () => {};
+  if (!isNarrow(ctx.scope)) return () => {};
   return ctx.shell.setAside();
 }

@@ -865,17 +865,14 @@ describe("the panel that app.json opens at the start", () => {
     }
   });
 
-  it("can be a button that opens part of another panel, and on a phone it stays closed", async () => {
+  it("can be a button that opens part of another panel, and in a narrow portal it stays closed", async () => {
     const { mount, ctx, drawer, portal } = await startWith({}, "active");
     expect((await drawer())?.querySelector("mp-layers-panel")).not.toBeNull();
     expect(ctx.shell.open).toBe("layers");
     const expanded = shellRoot(mount).querySelectorAll<HTMLElement>('[data-panel][aria-expanded="true"]');
     expect([...expanded].map((b) => b.dataset["panel"])).toEqual(["active"]);
     portal.dispose();
-    const matchMedia = window.matchMedia.bind(window);
-    vi.spyOn(window, "matchMedia").mockImplementation((q) =>
-      matchMedia(q.includes("640px") ? "(min-width: 1px)" : q),
-    );
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(390);
     const { load } = byHand();
     const phone = await startWith({ load });
     expect(await phone.drawer()).toBeNull();

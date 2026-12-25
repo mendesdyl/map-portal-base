@@ -6,7 +6,7 @@ import { sharedStyles } from "./styles";
 
 export abstract class MpElement extends LitElement {
   static override properties = { ctx: { attribute: false } };
-  static override styles = [sharedStyles];
+  static override styles = [...sharedStyles];
   declare ctx: AppContext;
   private unsub: (() => void) | null = null;
   /** The state this element last rendered, so a reattached element can tell it is stale. */

@@ -213,18 +213,20 @@ export class MpLayersPanel extends MpElement {
           @input=${(e: Event) => (this.query = (e.target as HTMLInputElement).value)}
         />
       </div>
-      ${
-        results
-          ? html`<p class="muted hint" role="status">
-                ${results.length} result${results.length === 1 ? "" : "s"}
-              </p>
-              <ul class="results">
-                ${results.map((l) => this.row(l, insts.get(l.id)))}
-              </ul>`
-          : config.tree.length
-            ? html`<div class="tree">${config.tree.map((n) => this.node(n, insts, 0))}</div>`
-            : html`<p class="muted hint">No layers configured.</p>`
-      }
+      <div class="scroll">
+        ${
+          results
+            ? html`<p class="muted hint" role="status">
+                  ${results.length} result${results.length === 1 ? "" : "s"}
+                </p>
+                <ul class="results">
+                  ${results.map((l) => this.row(l, insts.get(l.id)))}
+                </ul>`
+            : config.tree.length
+              ? html`<div class="tree">${config.tree.map((n) => this.node(n, insts, 0))}</div>`
+              : html`<p class="muted hint">No layers configured.</p>`
+        }
+      </div>
       <mp-active-section .ctx=${this.ctx}></mp-active-section>
     `;
   }
@@ -232,26 +234,40 @@ export class MpLayersPanel extends MpElement {
   static override styles = [
     ...MpElement.styles,
     css`
+      /* The search field and the section for active layers stay in place; what is between them scrolls. */
       :host {
-        display: block;
-        padding-block-end: 16px;
+        flex: 0 1 auto;
+        min-block-size: 0;
+        display: flex;
+        flex-direction: column;
       }
       .search {
-        position: sticky;
-        inset-block-start: 0;
+        flex: none;
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 8px 12px;
-        background: var(--mp-surface);
-        border-block-end: 1px solid var(--mp-border);
-        z-index: 1;
-      }
-      .search svg {
-        color: var(--mp-fg-muted);
+        padding: 2px 16px 10px;
       }
       .search input {
         flex: 1;
+        min-inline-size: 0;
+        border-radius: var(--mp-r-round);
+        padding-inline: 14px;
+      }
+      /* Gives way long before the active layers do. */
+      .scroll {
+        flex: 0 1000 auto;
+        min-block-size: min(110px, 100%);
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--mp-fg-muted) transparent;
+        scrollbar-gutter: stable;
+        padding-block-end: 8px;
+      }
+      mp-active-section {
+        flex: 0 1 auto;
+        min-block-size: 0;
       }
       .hint {
         padding: 4px 16px;
@@ -266,8 +282,8 @@ export class MpLayersPanel extends MpElement {
       .results {
         padding-inline-start: 8px;
       }
-      details {
-        border-block-end: 1px solid var(--mp-border-soft);
+      details + details {
+        border-block-start: 1px solid var(--mp-line);
       }
       details details {
         border: 0;
@@ -293,7 +309,7 @@ export class MpLayersPanel extends MpElement {
         border: solid var(--mp-fg-muted);
         border-width: 0 2px 2px 0;
         transform: rotate(-45deg);
-        transition: transform 100ms;
+        transition: transform calc(100ms * var(--mp-motion));
       }
       details[open] > summary::before {
         transform: rotate(45deg);
@@ -305,7 +321,7 @@ export class MpLayersPanel extends MpElement {
         margin-inline-start: auto;
         min-inline-size: 20px;
         padding: 0 6px;
-        border-radius: 999px;
+        border-radius: var(--mp-r-round);
         background: var(--mp-accent);
         color: var(--mp-on-accent);
         font-size: 11px;
@@ -316,12 +332,10 @@ export class MpLayersPanel extends MpElement {
         grid-template-columns: minmax(0, 1fr) auto auto;
         align-items: center;
         column-gap: 8px;
-        padding: 0 4px;
-        border-radius: 6px;
-        font-size: 13px;
-        /* keep the row clear of the sticky search bar when scrolled into view */
-        scroll-margin-block-start: 56px;
-        scroll-margin-block-end: 8px;
+        padding: 1px 6px;
+        border-radius: var(--mp-r-field);
+        font-size: 13.5px;
+        scroll-margin-block: 8px;
       }
       .row:hover {
         background: var(--mp-hover);
@@ -357,7 +371,7 @@ export class MpLayersPanel extends MpElement {
         color: var(--mp-fg-muted);
       }
       .row.on .pick svg.icon {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
       }
       .row.on .pick .name {
         font-weight: 600;
@@ -412,7 +426,7 @@ export class MpLayersPanel extends MpElement {
       .row .layer-tools {
         padding-block-end: 4px;
       }
-      @media (pointer: coarse), (max-width: 640px) {
+      @media (pointer: coarse) {
         .row .pick {
           min-block-size: 44px;
         }

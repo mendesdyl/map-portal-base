@@ -178,8 +178,8 @@ export class MpExtentSetting extends MpElement {
         display: block;
       }
       fieldset {
-        border: 1px solid var(--mp-border);
-        border-radius: 10px;
+        border: 1px solid var(--mp-line);
+        border-radius: var(--mp-r-well);
         margin: 0;
         padding: 6px 10px 8px;
         font-size: 13px;
@@ -223,11 +223,7 @@ export class MpExtentSetting extends MpElement {
       }
       .actions .btn[aria-pressed="true"] {
         background: var(--mp-accent-bg);
-        border-color: var(--mp-accent);
-      }
-      .actions .btn:disabled {
-        opacity: 0.5;
-        cursor: default;
+        border-color: var(--mp-accent-ink);
       }
       [role="status"] {
         margin: 4px 0 0;

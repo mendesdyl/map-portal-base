@@ -598,7 +598,7 @@ export class MpPointPopup extends MpElement {
     const { checking, nothingHere, failed } = accountFor(this.sections, this.rows);
     const rows = [...this.rows].sort((a, b) => a.order - b.order);
     return html`<div
-      class="popup"
+      class="popup glass"
       style=${width ? `--popup-w:${width}px` : nothing}
       role="dialog"
       aria-labelledby="pp-title"
@@ -618,18 +618,20 @@ export class MpPointPopup extends MpElement {
           ${icon("close")}
         </button>
       </header>
-      <div role="status">
-        ${checking.length ? html`<p class="account muted">Checking ${checking.join(", ")}…</p>` : nothing}
-        ${
-          nothingHere.length
-            ? html`<p class="account muted">Nothing here: ${nothingHere.join(", ")}</p>`
-            : nothing
-        }
-        ${failed.map((s) => html`<p class="failed err" data-uid=${s.layer}>${s.title}: ${s.reason}</p>`)}
+      <div class="scroll">
+        <div role="status">
+          ${checking.length ? html`<p class="account muted">Checking ${checking.join(", ")}…</p>` : nothing}
+          ${
+            nothingHere.length
+              ? html`<p class="account muted">Nothing here: ${nothingHere.join(", ")}</p>`
+              : nothing
+          }
+          ${failed.map((s) => html`<p class="failed err" data-uid=${s.layer}>${s.title}: ${s.reason}</p>`)}
+        </div>
+        <ul aria-live="polite">
+          ${cur?.kind === "feature" ? this.featureView(cur) : rows.map((r) => this.rowView(r))}
+        </ul>
       </div>
-      <ul aria-live="polite">
-        ${cur?.kind === "feature" ? this.featureView(cur) : rows.map((r) => this.rowView(r))}
-      </ul>
     </div>`;
   }
 
@@ -648,15 +650,23 @@ export class MpPointPopup extends MpElement {
         position: fixed;
         inset-inline-start: var(--x, 8px);
         inset-block-start: var(--y, 8px);
-        inline-size: min(var(--popup-w, 320px), calc(100vw - 16px));
-        max-block-size: calc(100vh - 16px);
+        inline-size: min(var(--popup-w, 320px), calc(100cqw - 16px));
+        max-block-size: calc(100cqh - 16px);
+        display: flex;
+        flex-direction: column;
+        font-size: 13.5px;
+      }
+      .popup > header {
+        flex: none;
+        padding: 8px 9px 4px 17px;
+      }
+      .scroll {
+        min-block-size: 0;
         overflow: auto;
-        background: light-dark(#ffffff, #111820);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
-        padding: 4px 12px 10px;
-        font-size: 13px;
+        overscroll-behavior: contain;
+        padding: 0 17px 14px;
+        border-end-start-radius: var(--mp-r-card);
+        border-end-end-radius: var(--mp-r-card);
       }
       header {
         display: flex;
@@ -694,7 +704,6 @@ export class MpPointPopup extends MpElement {
       }
       .icon-btn.step[aria-disabled="true"]:hover {
         background: none;
-        color: var(--mp-fg-muted);
       }
       header .icon-btn {
         flex: none;
@@ -719,7 +728,7 @@ export class MpPointPopup extends MpElement {
         display: grid;
         gap: 2px;
         padding-block-start: 8px;
-        border-block-start: 1px solid var(--mp-border-soft);
+        border-block-start: 1px solid var(--mp-line);
       }
       .name {
         font-weight: 600;
@@ -738,7 +747,7 @@ export class MpPointPopup extends MpElement {
         padding-block-end: 8px;
       }
       .link {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
         display: inline-flex;
         align-items: center;
         gap: 4px;
@@ -754,7 +763,7 @@ export class MpPointPopup extends MpElement {
         padding-block: 6px;
       }
       .card + .card {
-        border-block-start: 1px solid var(--mp-border-soft);
+        border-block-start: 1px solid var(--mp-line);
       }
       .ftitle {
         font-weight: 600;
@@ -782,7 +791,7 @@ export class MpPointPopup extends MpElement {
         overflow: auto;
         font-size: 12px;
         overflow-wrap: anywhere;
-        border: 1px solid var(--mp-border-soft);
+        border: 1px solid var(--mp-line);
         border-radius: 6px;
         padding: 4px 6px;
       }
@@ -798,22 +807,22 @@ export class MpPointPopup extends MpElement {
         vertical-align: top;
       }
       .desc tr:nth-child(even) {
-        background: var(--mp-surface-2);
+        background: var(--mp-well);
       }
       .desc img {
         max-inline-size: 100%;
         block-size: auto;
       }
       .desc a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
       }
-      @media (max-width: 640px) {
+      /* A sheet at the bottom, clear of the credits. */
+      @container (max-width: 720px) {
         .popup {
-          inset-inline: 0;
-          inset-block: auto 0;
+          inset-inline: var(--mp-inset);
+          inset-block: auto calc(var(--mp-attr-h) + var(--mp-inset));
           inline-size: auto;
-          max-block-size: 60vh;
-          border-radius: 12px 12px 0 0;
+          max-block-size: 60cqh;
         }
       }
     `,

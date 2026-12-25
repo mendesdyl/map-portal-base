@@ -1,5 +1,6 @@
 // Compact legend chips for active layers (top of the draw order first). Clicking a layer's name opens
 // its colour bar; only one entry is open at a time (accordion, see legendAccordion.ts).
+import { isNarrow } from "./theme/size";
 import { html, css, nothing, type PropertyValues } from "lit";
 import { MpElement } from "./base";
 import type { AppState, LayerConfig, LayerInstance, PointClasses } from "../core/types";
@@ -31,8 +32,8 @@ interface Tip {
 export class MpLegend extends MpElement {
   static override properties = {
     ...MpElement.properties,
-    collapsed: { state: true },
-    closed: { state: true },
+    collapsed: { reflect: true, type: Boolean },
+    closed: { reflect: true, type: Boolean },
     tip: { state: true },
   };
   declare collapsed: boolean;
@@ -66,8 +67,7 @@ export class MpLegend extends MpElement {
     if (!this.initialised && this.ctx) {
       // Once, when config first arrives: later toggles by the user stick.
       this.initialised = true;
-      const phone = window.matchMedia?.("(max-width: 640px)").matches ?? false;
-      this.collapsed = phone || resolveUi(this.ctx.config.app).legendStartCollapsed;
+      this.collapsed = isNarrow(this.ctx.scope) || resolveUi(this.ctx.config.app).legendStartCollapsed;
     }
     this.acc = syncAccordion(
       this.acc,
@@ -179,10 +179,14 @@ export class MpLegend extends MpElement {
     const user = this.userLayers;
     if (!layers.length && !user.length) return nothing;
     if (this.closed)
-      return html`<button class="toggle btn" aria-expanded="false" @click=${() => (this.closed = false)}>
+      return html`<button
+        class="toggle btn glass alone"
+        aria-expanded="false"
+        @click=${() => (this.closed = false)}
+      >
         Legend
       </button>`;
-    return html`<section class="legend" aria-label="Legend">
+    return html`<section class="legend glass" aria-label="Legend">
       <div class="bar">
         <button
           class="toggle btn"
@@ -203,7 +207,7 @@ export class MpLegend extends MpElement {
       ${
         this.collapsed
           ? nothing
-          : html`<ul>
+          : html`<ul class="rows">
               ${layers.map((inst) => {
                 const cfg = this.ctx.config.layers.get(inst.id);
                 if (!cfg) return nothing;
@@ -384,80 +388,94 @@ export class MpLegend extends MpElement {
     ...MpElement.styles,
     unitStyles,
     css`
+      /* The shell limits the host's height; the list in it scrolls. */
+      :host {
+        display: flex;
+        flex-direction: column;
+        min-block-size: 0;
+      }
+      .legend,
+      .alone {
+        pointer-events: auto;
+      }
       .legend {
         display: flex;
         flex-direction: column;
-        align-items: flex-end;
-        gap: 4px;
-        max-block-size: 50vh;
+        min-block-size: 0;
+        inline-size: max-content;
+        max-inline-size: min(320px, 100%);
+      }
+      :host([collapsed]) .legend {
+        border-radius: var(--mp-r-round);
       }
       ul {
         list-style: none;
         margin: 0;
-        padding: 0;
-        display: grid;
-        gap: 4px;
+        padding: 0 5px 8px;
         overflow: auto;
         overscroll-behavior: contain;
-        /* Shrink inside the capped .legend column so every layer row stays reachable. */
+        scrollbar-width: thin;
+        scrollbar-color: var(--mp-fg-muted) transparent;
+        /* Shrinks inside the capped legend, so every row stays reachable. */
         min-block-size: 0;
-        justify-items: end;
+        border-end-start-radius: var(--mp-r-card);
+        border-end-end-radius: var(--mp-r-card);
       }
-      li {
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-radius: 10px;
-        max-inline-size: 320px;
+      .rows > li + li {
+        border-block-start: 1px solid var(--mp-line);
       }
-      li.sel {
-        border-color: var(--mp-accent);
+      li.sel .label {
+        font-weight: 700;
       }
       .classes ul {
-        justify-items: start;
+        padding: 0;
         overflow: visible;
       }
       .classes li {
         display: flex;
         align-items: center;
         gap: 6px;
-        border: 0;
-        font-size: 12px;
+        padding-block: 2px;
+        font-size: 12.5px;
       }
       .swatch {
         inline-size: 12px;
         block-size: 12px;
         flex: none;
-        border: 1px solid var(--mp-border);
+        border: 1px solid var(--mp-line);
         border-radius: 50%;
         forced-color-adjust: none;
       }
       .chip {
         display: flex;
         align-items: center;
+        justify-content: space-between;
       }
       .name {
         display: flex;
         align-items: center;
         gap: 6px;
+        min-block-size: 34px;
         padding: 4px 4px 4px 10px;
-        font-size: 12px;
+        font-size: 13px;
         min-inline-size: 0;
       }
       .label {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        max-inline-size: 220px;
+        max-inline-size: min(210px, 100cqw - 150px);
       }
       .dot {
         inline-size: 8px;
         block-size: 8px;
         border-radius: 50%;
-        background: var(--mp-accent);
+        background: var(--mp-accent-ink);
         flex: none;
       }
       .dot[data-hidden] {
-        background: var(--mp-fg-muted);
+        background: none;
+        border: 1px solid var(--mp-fg-muted);
       }
       .icon-btn.small {
         inline-size: 28px;
@@ -465,28 +483,29 @@ export class MpLegend extends MpElement {
       }
       figure {
         margin: 0;
-        padding: 0 10px 8px;
+        padding: 0 10px 10px;
       }
       img {
         display: block;
         max-inline-size: 100%;
         /* The box is reserved at its final height so the bar settling in moves nothing (CLS). */
-        block-size: min(260px, 28vh);
+        block-size: min(260px, 28cqh);
         min-inline-size: 72px;
         object-fit: contain;
         object-position: left top;
         background: var(--mp-legend-img-bg);
-        border-radius: 4px;
+        padding: 4px;
+        border-radius: 8px;
       }
       .cropbar {
         block-size: 16px;
-        border: 1px solid var(--mp-border);
+        border: 1px solid var(--mp-line);
         border-radius: 3px;
         forced-color-adjust: none;
       }
       figure.own,
       figure.crop {
-        inline-size: min(280px, 70vw);
+        inline-size: min(280px, 70cqw);
       }
       .croplabels {
         position: relative;
@@ -502,7 +521,7 @@ export class MpLegend extends MpElement {
       }
       .no-scale {
         margin: 0;
-        padding: 0 10px 8px;
+        padding: 0 10px 10px;
         font-size: 11px;
       }
       figcaption {
@@ -514,16 +533,18 @@ export class MpLegend extends MpElement {
       .bar {
         display: flex;
         align-items: center;
-        gap: 4px;
-      }
-      .close {
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
+        justify-content: space-between;
+        padding: 4px 5px;
       }
       .toggle {
-        font-size: 12px;
-        padding: 4px 10px;
-        background: var(--mp-surface);
+        min-block-size: 32px;
+        padding: 4px 12px;
+        font-size: 13.5px;
+        background: none;
+        border-color: transparent;
+      }
+      .alone {
+        min-block-size: 40px;
       }
       [hidden] {
         display: none;
@@ -550,13 +571,7 @@ export class MpLegend extends MpElement {
       .tip {
         position: fixed;
         z-index: 1000;
-        max-inline-size: calc(100vw - 16px);
-        padding: 6px 10px;
-        border-radius: 6px;
-        font-size: 12px;
-        background: var(--mp-fg);
-        color: var(--mp-bg);
-        box-shadow: var(--mp-shadow);
+        max-inline-size: calc(100cqw - 16px);
         pointer-events: none;
         visibility: hidden;
         opacity: 0;
@@ -564,36 +579,16 @@ export class MpLegend extends MpElement {
       .tip[data-show] {
         visibility: visible;
         opacity: 1;
-        transition: opacity 0.12s;
+        transition: opacity calc(0.12s * var(--mp-motion));
       }
-      @media (prefers-reduced-motion: reduce) {
-        .tip[data-show] {
-          transition: none;
-        }
-      }
-      @media (max-width: 640px) {
-        .legend {
-          max-inline-size: calc(100vw - 16px);
-          max-block-size: 45vh;
-        }
-        li {
-          max-inline-size: 100%;
-        }
-        .icon-btn.small,
-        .toggle.btn {
-          min-inline-size: 44px;
-          min-block-size: 44px;
-        }
+      @media (pointer: coarse) {
         .icon-btn.small {
           inline-size: 44px;
           block-size: 44px;
         }
+        .toggle,
         .name {
           min-block-size: 44px;
-          padding-block: 0;
-        }
-        .label {
-          max-inline-size: calc(100vw - 150px);
         }
       }
     `,

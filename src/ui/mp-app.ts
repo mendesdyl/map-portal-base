@@ -1,12 +1,17 @@
 // App shell: floating icon groups, floating drawer with a pointer to its button, date bar, legend,
 // cursor readout, source line and status.
 // The map itself lives beside this element, so OpenLayers' CSS works in the light DOM.
+//
+// Everything that floats on the map has its own cell of one grid, so nothing can cover anything else, however wide
+// the portal is. The grid follows the portal's box (container queries), never the window. OpenLayers' own controls
+// (zoom, scale lines) are outside this element: empty elements keep their places free.
 import { html, css, nothing } from "lit";
 import { MpElement } from "./base";
 import { countIcon, icon } from "./icons";
 import { railCue, railNudge, railPage, type RailCue } from "./railScroll";
 import type { Shell } from "./context";
 import { shownPanels, type PanelDef, type PanelElement } from "./panels";
+import { isNarrow } from "./theme/size";
 import { resolveUi } from "../core/ui";
 import type { AppState } from "../core/types";
 import { COVERS_KEY, type Rect } from "../map/insets";
@@ -27,6 +32,7 @@ export class MpApp extends MpElement implements Shell {
     via: { state: true },
     fullMap: { state: true },
     cue: { state: true },
+    drawer: { reflect: true },
   };
   declare open: string | null;
   /** Id of the rail entry that opened `open` when it is not the panel's own button (Active layers). */
@@ -34,6 +40,8 @@ export class MpApp extends MpElement implements Shell {
   /** Phone rail: which ends have buttons scrolled out of view (shows the chevrons). */
   declare cue: RailCue;
   declare fullMap: boolean;
+  /** Where the open drawer hangs, for the layout; null while none shows. */
+  declare drawer: "top" | "bottom" | null;
   private panelEls = new Map<string, PanelElement>();
   private initialised = false;
   /** Somebody opened or closed a panel, or hid them all: the default panel must not come after that. */
@@ -47,6 +55,7 @@ export class MpApp extends MpElement implements Shell {
     this.via = null;
     this.fullMap = false;
     this.cue = { start: false, end: false };
+    this.drawer = null;
   }
 
   /** Last rendered panel counts, so a state change only re-renders the shell when a count moved. */
@@ -105,7 +114,13 @@ export class MpApp extends MpElement implements Shell {
   // Open app.json ui.defaultPanel once the context arrives.
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     super.willUpdate(changed);
-    if (this.initialised || !this.ctx) return;
+    if (!this.ctx) return;
+    if (!this.initialised) this.start();
+    const shown = this.open && !this.fullMap ? this.panelDef(this.open) : undefined;
+    this.drawer = shown ? (shown.placement === "bottom" ? "bottom" : "top") : null;
+  }
+
+  private start(): void {
     this.initialised = true;
     this.chosen = false;
     // Tell the map layer what floats over it, so zoom-to-fit keeps targets in the clear area.
@@ -120,9 +135,8 @@ export class MpApp extends MpElement implements Shell {
       }
     }
     const id = resolveUi(this.ctx.config.app).defaultPanel;
-    // On phones the drawer covers the whole map, so it stays closed until asked for.
-    const phone = window.matchMedia?.("(max-width: 640px)").matches ?? false;
-    const panel = id && !phone ? this.panelDef(id) : undefined;
+    // In a narrow portal the drawer covers the whole map, so it stays closed until asked for.
+    const panel = id && !isNarrow(this.ctx.scope) ? this.panelDef(id) : undefined;
     if (panel) void this.openDefault(panel);
   }
 
@@ -154,9 +168,8 @@ export class MpApp extends MpElement implements Shell {
       ),
       ...Array.from(this.ctx.map.map.getTargetElement()?.querySelectorAll(".ol-control") ?? []),
     ];
-    // On phones the drawer is full width and closes while drawing: fit to the visible map only.
-    const phone = window.matchMedia?.("(max-width: 640px)").matches ?? false;
-    if (!phone) els.push(root.querySelector(".drawer-pos"));
+    // In a narrow portal the drawer is full width and closes while drawing: fit to the visible map only.
+    if (!isNarrow(this.ctx.scope)) els.push(root.querySelector(".drawer-pos"));
     return els.flatMap((e) => {
       if (!e) return [];
       const r = e.getBoundingClientRect();
@@ -269,11 +282,16 @@ export class MpApp extends MpElement implements Shell {
     const el = this.railEl();
     if (!el) return;
     const rtl = getComputedStyle(el).direction === "rtl" ? -1 : 1;
-    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const calm = this.ctx.display.now().motion === "still";
     el.scrollBy({ left: dir * rtl * railPage(el.clientWidth), behavior: calm ? "auto" : "smooth" });
   }
 
   protected override updated(): void {
+    // theme.css moves or hides OpenLayers' controls with these.
+    const { root } = this.ctx.scope;
+    root.classList.toggle("full-map", this.fullMap);
+    if (this.drawer) root.dataset["drawer"] = this.drawer;
+    else delete root.dataset["drawer"];
     const rail = this.railEl();
     if (rail && !this.railRo) {
       this.railRo = new ResizeObserver(this.measureRail);
@@ -390,7 +408,7 @@ export class MpApp extends MpElement implements Shell {
   }
 
   /**
-   * Phones only (hidden by CSS elsewhere): a chevron at an end of the rail that has buttons scrolled out of
+   * Narrow portals only (hidden by CSS elsewhere): a chevron at an end of the rail that has buttons scrolled out of
    * view. It is a visible cue and a tap target. Keyboard and screen-reader users reach every rail button by
    * Tab, which scrolls it into view, so the chevron stays out of the tab order and the accessibility tree.
    */
@@ -437,12 +455,18 @@ export class MpApp extends MpElement implements Shell {
     const panels = this.panels();
     const current = panels.find((p) => p.id === this.open);
     return html`
-      <div class="rail">
-        <div class="groups" @scroll=${this.measureRail} @focusin=${this.onRailFocus}>
-          <nav class="group top" aria-label="Tools" ?hidden=${this.fullMap}>
+      <div class="rail glass" ?hidden=${this.fullMap}>
+        <div
+          class="groups"
+          ?data-more-start=${this.cue.start}
+          ?data-more-end=${this.cue.end}
+          @scroll=${this.measureRail}
+          @focusin=${this.onRailFocus}
+        >
+          <nav class="group glass top" aria-label="Tools">
             ${panels.filter((p) => p.placement !== "bottom").map((p) => this.railButton(p))}
           </nav>
-          <nav class="group low" aria-label="Help and map view" ?hidden=${this.fullMap}>
+          <nav class="group glass low" aria-label="Help and map view">
             ${panels.filter((p) => p.placement === "bottom").map((p) => this.railButton(p))}
             <button
               class="icon-btn"
@@ -457,17 +481,14 @@ export class MpApp extends MpElement implements Shell {
         </div>
         ${this.railMore("start", this.cue.start)}${this.railMore("end", this.cue.end)}
       </div>
-      <div
-        class=${`drawer-pos${current?.placement === "bottom" ? " from-bottom" : ""}`}
-        ?hidden=${!current || this.fullMap}
-      >
+      <div class="drawer-pos" ?hidden=${!this.drawer}>
         <span class="caret" aria-hidden="true"></span>
         <section
           id="drawer"
-          class="drawer"
+          class="drawer glass"
           role="region"
           aria-labelledby="drawer-title"
-          ?hidden=${!current || this.fullMap}
+          ?hidden=${!this.drawer}
         >
           ${
             current
@@ -495,15 +516,26 @@ export class MpApp extends MpElement implements Shell {
       </div>
       ${
         this.fullMap
-          ? html`<button class="btn restore" aria-label="Show panels" @click=${() => this.setFull(false)}>
+          ? html`<button
+              class="btn glass restore"
+              aria-label="Show panels"
+              @click=${() => this.setFull(false)}
+            >
               ${icon("fullscreen")} Show panels
             </button>`
           : nothing
       }
-      <mp-status class=${current && !this.fullMap ? "beside-drawer" : ""} .ctx=${this.ctx}></mp-status>
+      <div class="head">
+        <slot></slot>
+        <div class="cluster" ?hidden=${this.fullMap}>
+          <span class="scale-space"></span>
+          <mp-readout .ctx=${this.ctx}></mp-readout>
+        </div>
+        <mp-map-tools .ctx=${this.ctx} ?hidden=${this.fullMap}></mp-map-tools>
+      </div>
+      <span class="zoom-space"></span>
+      <mp-status .ctx=${this.ctx}></mp-status>
       <mp-nodata-notice .ctx=${this.ctx}></mp-nodata-notice>
-      <mp-readout .ctx=${this.ctx} ?hidden=${this.fullMap}></mp-readout>
-      <mp-map-tools .ctx=${this.ctx} ?hidden=${this.fullMap}></mp-map-tools>
       <div class="bottombar" ?hidden=${this.fullMap}>
         <mp-datebar .ctx=${this.ctx}></mp-datebar>
         <mp-legend .ctx=${this.ctx}></mp-legend>
@@ -519,7 +551,6 @@ export class MpApp extends MpElement implements Shell {
     if (on) this.restoreOpen = this.open;
     this.fullMap = on;
     this.open = on ? null : this.restoreOpen;
-    this.ctx.scope.root.classList.toggle("full-map", on); // theme.css moves the scale lines
     await this.updateComplete;
     // Keep keyboard focus on the control that replaced the one just used.
     this.renderRoot.querySelector<HTMLElement>(on ? ".restore" : '[data-action="full-map"]')?.focus();
@@ -529,56 +560,58 @@ export class MpApp extends MpElement implements Shell {
     ...MpElement.styles,
     css`
       :host {
-        /* The drawer's width, capped so its right edge stays within --mp-panel-max (app.json ui.maxPanelWidth). */
-        --mp-drawer-w: min(
-          320px,
-          calc(100vw - var(--mp-drawer-x) - 8px),
-          calc(var(--mp-panel-max) - var(--mp-drawer-x))
-        );
-        position: fixed;
+        --zoom-w: calc(var(--mp-btn) + 8px);
+        --zoom-h: calc(2 * var(--mp-btn) + 8px);
+        position: absolute;
         inset: 0;
-        pointer-events: none;
-        display: block;
         z-index: 10;
+        pointer-events: none;
+        display: grid;
+        padding: var(--mp-inset);
+        padding-block-end: calc(var(--mp-attr-h) + var(--mp-inset));
+        grid-template:
+          [head] auto [status] auto [body] minmax(0, 1fr)
+          [note] auto [legend] auto [foot] auto [bottom] / [rail] auto
+          [drawer] auto [mid] minmax(0, 1fr) [side] auto [zoom] var(--zoom-w) [end];
       }
       [hidden] {
         display: none !important;
       }
-      .group,
+      .rail,
       .drawer-pos,
-      .bottombar > *,
-      mp-readout,
+      .cluster,
       mp-map-tools,
       mp-attribution,
       .restore {
         pointer-events: auto;
       }
-      mp-status {
-        --mp-status-top: 52px;
-        --mp-status-start: calc(var(--mp-bl-x));
+
+      /* ---- The icon groups: panel buttons at the top left, Help and Full map at the bottom left ---- */
+      .rail {
+        grid-area: head / rail / bottom;
+        min-block-size: 0;
+        margin-inline-end: var(--mp-gap);
+        pointer-events: none;
       }
-      mp-status.beside-drawer {
-        --mp-status-start: calc(var(--mp-drawer-x) + var(--mp-drawer-w) + 8px);
-      }
-      /* Compact floating icon groups: panel buttons top-left, Help and Full map bottom-left. */
-      .rail,
-      .groups {
-        display: contents;
-      }
+      .rail::before,
       .rail-more {
         display: none;
       }
+      .groups {
+        block-size: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: var(--mp-gap);
+      }
       .group {
-        position: absolute;
-        inset-inline-start: 8px;
+        flex: none;
         display: flex;
         flex-direction: column;
         gap: 2px;
-        padding: 4px;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
+        padding: 5px;
+        border-radius: var(--mp-r-panel);
+        pointer-events: auto;
       }
       .rail-btn {
         position: relative;
@@ -591,9 +624,7 @@ export class MpApp extends MpElement implements Shell {
         block-size: 22px;
         border: 1.8px solid currentColor;
         border-radius: 50%;
-        font:
-          700 12px/1 system-ui,
-          sans-serif;
+        font: 700 12px/1 var(--mp-font-family);
         font-variant-numeric: tabular-nums;
       }
       .count-icon::after {
@@ -609,8 +640,8 @@ export class MpApp extends MpElement implements Shell {
       }
       .rail-badge {
         position: absolute;
-        inset-block-start: 2px;
-        inset-inline-end: 2px;
+        inset-block-start: 0;
+        inset-inline-end: 0;
         min-inline-size: 16px;
         block-size: 16px;
         padding: 0 4px;
@@ -618,101 +649,81 @@ export class MpApp extends MpElement implements Shell {
         border-radius: 8px;
         display: grid;
         place-items: center;
-        font:
-          700 10px/16px system-ui,
-          sans-serif;
+        font: 700 10px/16px var(--mp-font-family);
         background: var(--mp-accent);
         color: var(--mp-on-accent);
         pointer-events: none;
       }
-      .group.top {
-        inset-block-start: 8px;
-      }
-      .group.low {
-        inset-block-end: calc(var(--mp-attr-h) + 8px);
-      }
+
+      /* ---- The drawer: as tall as its content, up to a limit; its body scrolls ---- */
       .drawer-pos {
-        position: absolute;
-        /* Floating panel beside the top group: height fits its content, capped to leave the
-           bottom-left stack (scale lines) free. The body scrolls. */
-        inset-block-start: 8px;
-        inset-inline-start: var(--mp-drawer-x);
-        inline-size: var(--mp-drawer-w);
-        max-block-size: min(
-          calc(100% - 16px - var(--mp-attr-h) - var(--mp-bl-h)),
-          max(var(--mp-panel-max-h), 240px)
+        grid-area: head / drawer / foot;
+        align-self: start;
+        position: relative;
+        inline-size: min(
+          var(--mp-panel-w),
+          calc(var(--mp-panel-max) - var(--mp-inset) - var(--mp-capsule) - var(--mp-gap))
         );
+        max-block-size: min(100%, max(var(--mp-panel-max-h), 240px));
+        margin-inline-end: var(--mp-gap);
         display: flex;
         flex-direction: column;
-        z-index: 2; /* above the date bar when Help grows up from the bottom */
-        animation: slide 120ms ease-out;
+        animation: slide calc(120ms * var(--mp-motion)) ease-out;
       }
-      /* Help sits in the bottom group: its drawer grows up from there. */
-      .drawer-pos.from-bottom {
-        inset-block: auto calc(var(--mp-attr-h) + 8px);
-        max-block-size: min(calc(100% - 16px - var(--mp-attr-h)), max(var(--mp-panel-max-h), 240px));
-      }
-      /* It overlays the date bar and scale lines, so it must not let them show through. */
-      .from-bottom .drawer,
-      .from-bottom .caret {
-        background: var(--mp-bg);
+      /* Help is a button at the bottom: its drawer grows up from there, and the date bar makes room. */
+      :host([drawer="bottom"]) .drawer-pos {
+        grid-row-end: bottom;
+        align-self: end;
       }
       .drawer {
         flex: 0 1 auto;
         min-block-size: 0;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        overflow: hidden;
         display: flex;
         flex-direction: column;
-        box-shadow: var(--mp-shadow);
+        border-radius: var(--mp-r-panel);
       }
-      /* Pointer on the drawer's edge, level with the open panel's button. */
+      /* Points at the open panel's button. */
       .caret {
         position: absolute;
-        inset-inline-start: -7px;
-        inset-block-start: calc(var(--caret-y, 24px) - 6px);
-        inline-size: 12px;
-        block-size: 12px;
-        z-index: 1;
-        background: var(--mp-surface);
-        border-inline-start: 1px solid var(--mp-border);
-        border-block-end: 1px solid var(--mp-border);
-        transform: rotate(45deg);
+        inset-inline-start: -6px;
+        inset-block-start: calc(var(--caret-y, 24px) - 7px);
+        inline-size: 6px;
+        block-size: 14px;
+        background: var(--mp-veil);
+        clip-path: polygon(100% 0, 100% 100%, 0 50%);
       }
       @keyframes slide {
         from {
           transform: translateX(-12px);
-          opacity: 0;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .drawer-pos {
-          animation: none;
         }
       }
       .drawer header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 8px 8px 8px 16px;
-        border-block-end: 1px solid var(--mp-border);
+        padding: 8px 9px 6px 18px;
       }
       h2 {
-        font-size: 15px;
+        font-size: 17px;
         margin: 0;
-        font-weight: 600;
+        font-weight: 700;
       }
       .drawer-body {
         flex: 1 1 auto;
         min-block-size: 0;
+        /* A panel that can shrink scrolls by itself, like the layer list. */
+        display: flex;
+        flex-direction: column;
         overflow: auto;
         overscroll-behavior: contain;
-        /* Thin but visible scrollbar that keeps its own gutter, so it never overlaps a row's (i) button. */
+        border-end-start-radius: var(--mp-r-panel);
+        border-end-end-radius: var(--mp-r-panel);
         scrollbar-width: thin;
         scrollbar-color: var(--mp-fg-muted) transparent;
-        scrollbar-gutter: stable;
+      }
+      .drawer-body > p {
+        margin: 0;
+        padding: 4px 18px 18px;
       }
       @supports not (scrollbar-width: thin) {
         .drawer-body::-webkit-scrollbar {
@@ -725,142 +736,272 @@ export class MpApp extends MpElement implements Shell {
           background-clip: content-box;
         }
       }
-      .bottombar {
-        position: absolute;
-        /* Clear of the bottom-left group and scale lines, and of the source line. */
-        inset-inline: calc(var(--mp-bl-x) + var(--mp-bl-w) + 8px) 0;
-        inset-block-end: var(--mp-attr-h);
+      .restore {
+        grid-area: head / rail / auto / mid;
+        align-self: start;
+        margin-inline-end: var(--mp-gap);
+        background: none;
+        border: 0;
+        min-block-size: var(--mp-capsule);
+        border-radius: var(--mp-r-round);
+      }
+
+      /* ---- Along the top: notices, coordinates and map tools, on more lines when they do not fit on one ---- */
+      .head {
+        grid-area: head / mid / auto / zoom;
         display: flex;
-        align-items: flex-end;
-        gap: 8px;
-        padding: 8px;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: flex-end;
+        gap: var(--mp-gap);
+        min-inline-size: 0;
+        margin-inline-end: var(--mp-gap);
       }
-      mp-readout {
-        position: absolute;
-        /* Level with the first zoom button, right of the OL zoom control (8px + 40px + gap). */
-        inset-block-start: 14px;
-        inset-inline-end: 56px;
+      ::slotted(mp-notices) {
+        flex: 1 1 340px;
+        min-inline-size: 0;
+        max-inline-size: 560px;
+        margin-inline: auto;
       }
-      /* Under the zoom buttons. */
+      .cluster {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px var(--mp-gap);
+        min-block-size: var(--mp-capsule);
+      }
+      .cluster .scale-space {
+        display: none;
+      }
       mp-map-tools {
-        position: absolute;
-        inset-block-start: 96px;
-        inset-inline-end: 8px;
+        min-inline-size: 0;
+        max-inline-size: 100%;
+      }
+      .zoom-space {
+        grid-area: head / zoom;
+        block-size: var(--zoom-h);
+      }
+
+      /* ---- Messages ---- */
+      mp-status {
+        grid-area: status / mid / auto / side;
+        margin-block-start: var(--mp-gap);
+      }
+      mp-nodata-notice {
+        grid-area: note / mid / auto / side;
+        margin-block: var(--mp-gap);
+      }
+
+      /* ---- Along the bottom: scale lines, date bar, legend ---- */
+      .bottombar {
+        display: contents;
+      }
+      mp-datebar {
+        grid-area: foot / drawer / auto / side;
+        margin-inline-start: calc(var(--mp-scale-w) + var(--mp-gap));
+        min-inline-size: 0;
+        display: flex;
+        justify-content: center;
+      }
+      :host([drawer="bottom"]) mp-datebar {
+        grid-column-start: mid;
+        margin-inline-start: 0;
+      }
+      mp-legend {
+        grid-area: status / side / bottom / end;
+        align-self: end;
+        justify-self: end;
+        max-block-size: 100%;
+        margin-block-start: var(--mp-gap);
+        margin-inline-start: var(--mp-gap);
       }
       mp-attribution {
         position: absolute;
-        inset-inline-end: 0;
-        max-inline-size: 100%;
-        inset-block-end: 0;
-        z-index: 1;
+        inset: auto 0 0;
       }
-      mp-datebar {
-        flex: 1 1 auto;
-        display: flex;
-        justify-content: center;
-        min-inline-size: 0;
+
+      /* No room for the legend beside the date bar: it goes above it. */
+      @container (max-width: 1000px) {
+        mp-datebar {
+          grid-column-end: end;
+        }
+        mp-status,
+        mp-nodata-notice {
+          grid-column-end: end;
+        }
+        mp-legend {
+          grid-area: legend / mid / auto / end;
+          max-block-size: 40cqh;
+          margin-block: 0 var(--mp-gap);
+        }
       }
-      /* Retracted to its pill: shrink to the pill, centred, so the map stays clickable around it. */
-      mp-datebar[collapsed] {
-        flex: 0 0 auto;
-        margin-inline: auto;
+
+      /* A low portal: the icon groups scroll. */
+      @container (max-height: 520px) {
+        .groups {
+          overflow: auto;
+          scrollbar-width: none;
+        }
       }
-      mp-legend {
-        flex: 0 1 auto;
-      }
-      .restore {
-        position: absolute;
-        inset-block-start: 8px;
-        inset-inline-start: 8px;
-        background: var(--mp-surface);
-      }
-      @media (max-width: 640px) {
-        /* One row of icons at the top-left, clear of the zoom buttons; the readout sits under the row. When
-           the buttons do not all fit (320 to 390px wide) the row scrolls, and a chevron at the end that has
-           more buttons shows it and scrolls on tap. */
+
+      @container (max-width: 720px) {
+        :host {
+          grid-template:
+            [head] auto [cluster] auto [banner] auto [status] auto [body] minmax(0, 1fr)
+            [note] auto [tools] auto
+            [legend] auto [foot] auto [bottom] / [rail] minmax(0, 1fr) [split] minmax(0, auto) [zoom]
+            var(--zoom-w) [end];
+        }
+        /* One row of icons at the top left. When the buttons do not all fit, the row scrolls; a chevron at the end
+           that has more of them shows it, and scrolls on a tap. */
         .rail {
+          grid-area: head / rail / auto / zoom;
+          justify-self: start;
+          max-inline-size: calc(100% - var(--mp-gap));
+          border-radius: var(--mp-r-round);
+        }
+        .rail::before {
           display: block;
-          position: absolute;
-          inset-block-start: 8px;
-          inset-inline-start: 8px;
-          max-inline-size: calc(100vw - 8px - 56px - 8px);
-          pointer-events: none;
         }
         .groups {
-          display: flex;
-          gap: 6px;
+          block-size: auto;
+          flex-direction: row;
+          justify-content: start;
+          gap: 2px;
           overflow-x: auto;
           scrollbar-width: none;
-          scroll-padding-inline: 32px;
-          padding: 2px;
-          margin: -2px;
+          scroll-padding-inline: 34px;
+          padding: 5px;
+          border-radius: inherit;
           pointer-events: auto;
         }
         .groups::-webkit-scrollbar {
           display: none;
         }
+        /* What scrolls under a chevron fades out before it. */
+        .groups {
+          --from: 0px;
+          --to: 0px;
+          mask-image: linear-gradient(
+            to right,
+            transparent var(--from),
+            #000 calc(var(--from) * 1.4),
+            #000 calc(100% - var(--to) * 1.4),
+            transparent calc(100% - var(--to))
+          );
+        }
+        .groups[data-more-start] {
+          --from: 30px;
+        }
+        .groups[data-more-end] {
+          --to: 30px;
+        }
+        .group {
+          flex-direction: row;
+          padding: 0;
+        }
+        .group::before {
+          display: none;
+        }
         .rail-more {
           position: absolute;
-          inset-block: 0;
+          inset-block: 5px;
           display: grid;
           place-items: center;
           inline-size: 28px;
-          padding: 0;
+          border-radius: var(--mp-r-round);
           color: var(--mp-fg);
-          background: var(--mp-surface);
-          border: 1px solid var(--mp-border);
-          border-radius: 12px;
-          box-shadow: var(--mp-shadow);
           pointer-events: auto;
-          cursor: pointer;
+        }
+        .rail-more:hover {
+          background: var(--mp-hover);
         }
         .rail-more.start {
-          inset-inline-start: 0;
+          inset-inline-start: 3px;
         }
         .rail-more.end {
-          inset-inline-end: 0;
+          inset-inline-end: 3px;
         }
-        .group {
-          position: static;
-          flex: none;
-          flex-direction: row;
+        .restore {
+          grid-area: head / rail;
+          justify-self: start;
         }
-        .drawer-pos,
-        .drawer-pos.from-bottom {
-          inset: 56px 0 var(--mp-attr-h) 0;
-          inline-size: auto;
-          max-block-size: none;
-          z-index: 2;
+
+        .head {
+          display: contents;
         }
-        /* Below the scale line, so the two never overlap on a narrow screen. */
-        mp-readout {
-          inset-block-start: 84px;
+        ::slotted(mp-notices) {
+          grid-area: banner / rail / auto / end;
+          max-inline-size: none;
+          margin: var(--mp-gap) 0 0;
         }
-        mp-map-tools {
-          inset-block-start: 116px;
+        .zoom-space {
+          grid-area: head / zoom / banner;
         }
-        .drawer {
-          flex: 1 1 auto;
-          background: var(--mp-bg); /* opaque: the map controls would show through the glass surface */
-          border-radius: 12px 12px 0 0;
-          border-inline: 0;
-          border-block-end: 0;
+        .cluster {
+          grid-area: cluster / rail / auto / zoom;
+          justify-content: space-between;
+          min-block-size: 0;
+          margin: var(--mp-gap) var(--mp-gap) 0 0;
         }
-        .caret {
-          display: none;
-        }
-        .bottombar {
-          inset-inline-start: 0;
-          flex-wrap: wrap;
+        /* The scale line sits right under the icons; the coordinates come beside it, or under it. */
+        .cluster .scale-space {
+          display: block;
+          inline-size: 134px;
+          block-size: 24px;
         }
         mp-status {
-          --mp-status-top: 116px;
-          --mp-status-start: 8px;
+          grid-area: status / rail / auto / end;
         }
-        /* The drawer covers the map on phones; messages sit over it. */
-        mp-status.beside-drawer {
-          --mp-status-start: 8px;
-          z-index: 3;
+        mp-nodata-notice {
+          grid-area: note / rail / auto / end;
+          margin-block: var(--mp-gap) 0;
+        }
+        mp-map-tools {
+          grid-area: tools / split / auto / end;
+          justify-self: end;
+          margin-block-start: var(--mp-gap);
+        }
+        mp-legend {
+          grid-area: legend / rail / auto / end;
+          justify-self: start;
+          max-inline-size: 100%;
+          max-block-size: 45cqh;
+          margin: var(--mp-gap) 0 0;
+        }
+        /* Only its button: that goes beside the map tools. */
+        mp-legend[collapsed] {
+          grid-area: tools / rail / auto / split;
+          align-self: end;
+        }
+        mp-datebar,
+        :host([drawer="bottom"]) mp-datebar {
+          grid-area: foot / rail / auto / end;
+          margin: var(--mp-gap) 0 0;
+        }
+
+        /* An open panel takes the place of the map and of what is on it. Messages stay in view. */
+        .drawer-pos,
+        :host([drawer="bottom"]) .drawer-pos {
+          grid-area: body / rail / note / end;
+          align-self: start;
+          inline-size: auto;
+          max-block-size: 100%;
+          margin: var(--mp-gap) 0 0;
+        }
+        .caret,
+        :host([drawer]) :is(.cluster, .zoom-space, .bottombar, mp-map-tools) {
+          display: none;
+        }
+        :host([drawer]) .rail {
+          grid-column-end: end;
+          max-inline-size: 100%;
+          margin: 0;
+        }
+      }
+      @media (forced-colors: active) {
+        .caret {
+          display: none;
         }
       }
     `,

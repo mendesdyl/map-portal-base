@@ -3,7 +3,9 @@ import OlMap from "ol/Map";
 import View from "ol/View";
 import LayerGroup from "ol/layer/Group";
 import { defaults as defaultControls, ScaleLine } from "ol/control";
+import DragPan from "ol/interaction/DragPan";
 import { defaults as defaultInteractions } from "ol/interaction/defaults";
+import Kinetic from "ol/Kinetic";
 import { fromLonLat, toLonLat } from "ol/proj";
 import { runAll } from "../core/cleanup";
 import type { Store } from "../core/store";
@@ -33,6 +35,8 @@ export function createMap(
   store: Store<AppState>,
   ctx: LayerContext,
   scope: Scope,
+  /** The user wants no movement: the view goes where it is sent at once, and stops when a drag ends. */
+  still: () => boolean = () => false,
 ): MapApi {
   const { app } = config;
   const s = store.get();
@@ -43,6 +47,15 @@ export function createMap(
     maxZoom: app.view.maxZoom,
     constrainResolution: false,
   });
+  // Every animation of the view goes through this one method: ours, the zoom buttons', the wheel's and the keys'.
+  const animate = view.animateInternal.bind(view);
+  view.animateInternal = (...steps) =>
+    animate(...steps.map((s) => (typeof s === "object" && still() ? { ...s, duration: 0 } : s)));
+  const kinetic = new Kinetic(-0.005, 0.05, 100); // OpenLayers' own values
+  const glides = kinetic.end.bind(kinetic);
+  kinetic.end = () => !still() && glides();
+  const interactions = defaultInteractions({ onFocusOnly: false, dragPan: false });
+  interactions.insertAt(0, new DragPan({ kinetic }));
   const dataGroup = new LayerGroup({ zIndex: 100, properties: { role: "data" } });
   const { basemap, labels, dispose: unsubBasemap } = createBasemapLayers(app, store);
   const map = new OlMap({
@@ -57,7 +70,7 @@ export function createMap(
     // OL's Map defaults to onFocusOnly interactions, which (because the map has a tabindex for keyboard
     // users) makes the first mouse drag do nothing. Pointer gestures always work; keyboard pan/zoom
     // still only react when the map is focused, since key events target the map element.
-    interactions: defaultInteractions({ onFocusOnly: false }),
+    interactions,
     // Above OL's 16: tiles held for a capped host (tileFocus) occupy slots without using a
     // connection, and must not starve the basemap and other fast hosts.
     maxTilesLoading: 32,

@@ -207,7 +207,6 @@ export class MpDateTag extends MpElement {
       }
       button:focus-visible,
       a:focus-visible {
-        outline: 2px solid var(--mp-accent);
         outline-offset: 1px;
       }
       .tip {
@@ -216,14 +215,15 @@ export class MpDateTag extends MpElement {
         margin: 0;
         box-sizing: border-box;
         inline-size: max-content;
+        /* In the top layer, so this belongs to the window and not to the portal. It has links, so it keeps the
+           theme's colours. */
         max-inline-size: min(340px, calc(100vw - 16px));
-        padding: 10px 12px;
-        border: 1px solid var(--mp-border);
-        border-radius: 8px;
-        background: var(--mp-surface-2);
+        padding: 10px 14px;
+        border-color: var(--mp-field-line);
+        border-radius: var(--mp-r-field);
+        background: var(--mp-tint);
         color: var(--mp-fg);
-        box-shadow: var(--mp-shadow);
-        font-size: 12px;
+        font-size: 12.5px;
         line-height: 1.4;
         z-index: 5;
       }
@@ -252,7 +252,7 @@ export class MpDateTag extends MpElement {
       }
       .link,
       .tip a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
       }
       .link svg.icon {
         inline-size: 14px;

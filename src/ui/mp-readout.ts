@@ -39,7 +39,7 @@ export class MpReadout extends MpElement {
     const [lon, lat] = this.pos ?? view.center;
     const r = formatReadout(lon, lat, view.zoom);
     return html`<div
-      class="readout"
+      class="readout veil"
       role="region"
       aria-label="Map position and zoom level"
       aria-live="off"
@@ -53,24 +53,21 @@ export class MpReadout extends MpElement {
     ...MpElement.styles,
     css`
       .readout {
-        font: 12px/1.4 var(--mp-mono);
-        padding: 4px 8px;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-radius: 8px;
+        font: 500 12px/1.4 var(--mp-mono);
+        padding: 4px 10px;
+        border-radius: var(--mp-r-round);
         text-align: end;
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
-        box-shadow: var(--mp-shadow);
       }
       .zoom {
         color: var(--mp-fg-muted);
       }
-      /* Phones keep the zoom too; just a little tighter so the pair fits beside the zoom buttons. */
-      @media (max-width: 640px) {
+      /* A little tighter, so that it fits beside the scale line. */
+      @container (max-width: 720px) {
         .readout {
           font-size: 11px;
-          padding: 3px 6px;
+          padding-inline: 8px;
         }
       }
     `,

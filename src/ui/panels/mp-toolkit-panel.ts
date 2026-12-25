@@ -124,7 +124,7 @@ export class MpToolkitPanel extends MpElement {
     css`
       :host {
         display: block;
-        padding: 8px 16px 16px;
+        padding: 0 18px 18px;
         font-size: 14px;
         line-height: 1.45;
       }
@@ -165,7 +165,7 @@ export class MpToolkitPanel extends MpElement {
         accent-color: var(--mp-accent);
       }
       a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
       }
       .links a,
       .module a {

@@ -1,102 +1,20 @@
-/* Design tokens (dark default) and light-DOM styles for the map and OpenLayers controls. */
+/* The portal's element, and the light-DOM parts in it: the map and OpenLayers' controls. Nothing here styles the
+   page round a portal. The tokens, and how a portal sets its own, are in ui/theme/tokens.css. */
 @import "ol/ol.css";
-
-/*
- * Each colour token is written once as light-dark(light, dark). Which side applies follows
- * color-scheme: "light dark" tracks the OS (prefers-color-scheme) live, with no JS; startPortal sets
- * data-theme="dark|light" on the portal's own element only when app.json ui.theme forces one. The build
- * settles the side where a token is declared, so a portal declares them again for its own theme.
- */
-:root,
-.mp-portal {
-  color-scheme: light dark;
-  --mp-font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mp-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --mp-bg: light-dark(#f4f6f8, #0b1117);
-  --mp-surface: light-dark(rgb(255 255 255 / 0.96), rgb(17 24 32 / 0.94));
-  /* Translucent surface for text laid straight over the map (the Source line): enough alpha that
-     --mp-fg stays above 4.5:1 over both white and black imagery, with a blur on top. */
-  --mp-glass: light-dark(rgb(255 255 255 / 0.78), rgb(17 24 32 / 0.74));
-  --mp-surface-2: light-dark(#f1f4f7, #18222d);
-  --mp-surface-3: light-dark(#e3e8ee, #243140);
-  --mp-border: light-dark(#cbd4dd, #2c3a49);
-  --mp-border-soft: light-dark(#e3e8ee, #1f2a36);
-  --mp-hover: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07));
-  --mp-fg: light-dark(#14202b, #e8eef4);
-  --mp-fg-muted: light-dark(#4b5b6b, #a3b1bf); /* dark 7.4:1 on surface */
-  --mp-accent: light-dark(#005ea2, #4cc2ff); /* dark 8.9:1 on surface */
-  --mp-accent-bg: light-dark(rgb(0 94 162 / 0.1), rgb(76 194 255 / 0.16));
-  --mp-on-accent: light-dark(#ffffff, #04121c);
-  --mp-focus: light-dark(#b35c00, #ffd34d);
-  --mp-warn: light-dark(#7a4d00, #ffcf66);
-  --mp-warn-bg: rgb(255 207 102 / 0.14);
-  --mp-error: light-dark(#b3261e, #ff8a80);
-  /* Grey date pill (layer date ranges, "Latest:" lines). Text on its own opaque fill: light #3b4856 on
-     #e3e8ee 7.6:1, dark #c3cfdb on #2a3745 7.7:1; being opaque it reads the same on an accent-tinted row. */
-  --mp-tag-bg: light-dark(#e3e8ee, #2a3745);
-  --mp-tag-fg: light-dark(#3b4856, #c3cfdb);
-  --mp-error-bg: rgb(255 138 128 / 0.14);
-  --mp-shadow: light-dark(0 4px 16px rgb(0 0 0 / 0.15), 0 4px 16px rgb(0 0 0 / 0.35));
-  /* Legend images from map servers mostly have black text on an opaque or transparent white background,
-     so they sit on white in both themes (black on white is 21:1). */
-  --mp-legend-img-bg: #ffffff;
-  /* Layout: the floating icon groups are 44px wide at 8px from the edge; nothing reserves a strip. */
-  --mp-panel-max-h: 60vh; /* tallest the left drawer may be; app.json ui.maxPanelHeight overrides */
-  --mp-panel-max: 66.667vw; /* widest right edge of drawer panels and their menus; app.json ui.maxPanelWidth overrides */
-  --mp-drawer-x: 64px; /* left edge of the floating drawer, beside the icon groups */
-  --mp-bl-x: 60px; /* left edge of the scale lines, beside the bottom icon group */
-  --mp-bl-w: 150px; /* room for the scale lines before the date bar starts */
-  --mp-bl-h: 90px; /* height of the two stacked scale lines, kept clear by the drawer */
-  --mp-attr-line: 24px; /* one "Source:" line along the bottom edge */
-  /* What the controls above keep clear: more when a required credit wraps (mp-attribution sets it). */
-  --mp-attr-h: max(var(--mp-attr-line), var(--mp-attr-need, 0px));
-}
-@media (pointer: coarse) {
-  :root,
-  .mp-portal {
-    --mp-attr-line: 44px; /* a 44px touch target for the attribution button */
-  }
-}
+@import "./ui/theme/tokens.css";
 
 /* The element startPortal puts in its mount: everything of one portal is inside. */
 .mp-portal {
   position: relative;
   block-size: 100%;
+  overflow: hidden;
   background: var(--mp-bg);
   color: var(--mp-fg);
   font: var(--mp-font);
+  /* The layout inside follows this box and not the window: "@container (max-width: …)", cqw and cqh. */
+  container-type: size;
   /* Fixed positions inside count from this box, so windows and menus stay in their own portal. */
   contain: layout;
-}
-.mp-portal[data-theme="dark"] {
-  color-scheme: dark;
-}
-.mp-portal[data-theme="light"] {
-  color-scheme: light;
-}
-
-html,
-body {
-  margin: 0;
-  block-size: 100%;
-  background: var(--mp-bg);
-  color: var(--mp-fg);
-  font: var(--mp-font);
-  overflow: hidden;
-}
-
-.skip-link {
-  position: absolute;
-  inset-inline-start: 8px;
-  inset-block-start: -40px;
-  z-index: 100;
-  padding: 8px 12px;
-  background: var(--mp-accent);
-  color: var(--mp-on-accent);
-  border-radius: 8px;
-}
-.skip-link:focus {
-  inset-block-start: 8px;
 }
 
 .mp-map {
@@ -104,95 +22,148 @@ body {
   inset: 0;
   background: var(--mp-bg);
 }
+/* Two rings, one light and one dark: whatever the map shows, one of them stands out. */
 .mp-map:focus-visible {
   outline: 2px solid var(--mp-focus);
   outline-offset: -2px;
 }
+.mp-map:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 2px solid var(--mp-focus-rim);
+  pointer-events: none;
+}
+/* A file or link is being dragged over the map (My data). */
+.mp-map.mp-drop-over {
+  outline: 4px dashed var(--mp-fg);
+  outline-offset: -4px;
+}
 
-/* OpenLayers controls, restyled to match the shell. */
-.ol-zoom {
-  inset-block-start: 8px;
-  inset-inline: auto 8px;
-  left: auto;
-  right: 8px;
+/* The one tooltip of the portal for what has a data-tip (ui/tooltip.ts places it). */
+.mp-tip {
+  position: fixed;
+  z-index: 2000;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  max-inline-size: min(320px, calc(100cqw - 16px));
+  padding: 5px 11px;
+  border: 1px solid var(--mp-tip-edge);
+  border-radius: var(--mp-r-tip);
+  background: var(--mp-tip-bg);
+  color: var(--mp-tip-fg);
+  font: 500 12.5px/1.38 var(--mp-font-family);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
 }
-.ol-control {
+.mp-tip[data-show] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity calc(0.12s * var(--mp-motion));
+}
+
+/* OpenLayers' zoom buttons: the same glass as the capsules of the shell (ui/theme/glass.ts). */
+.mp-portal .ol-zoom {
+  inset: var(--mp-inset) var(--mp-inset) auto auto;
+  isolation: isolate;
+  display: grid;
+  padding: 4px;
   background: none;
+  border-radius: var(--mp-r-round);
 }
-.ol-control button {
-  background: var(--mp-surface);
+.mp-portal .ol-zoom::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-sizing: border-box;
+  border: var(--mp-edge-w) solid var(--mp-edge);
+  border-radius: inherit;
+  background: var(--mp-glass);
+  backdrop-filter: var(--mp-glass-filter);
+  box-shadow: var(--mp-shadow);
+}
+.mp-portal .ol-zoom button {
+  inline-size: var(--mp-btn);
+  block-size: var(--mp-btn);
+  margin: 0;
+  border-radius: 50%;
+  background: none;
   color: var(--mp-fg);
-  border: 1px solid var(--mp-border);
-  inline-size: 36px;
-  block-size: 36px;
-  font-size: 20px;
-  border-radius: 8px;
-  margin: 2px;
+  font: 400 24px/1 var(--mp-font-family);
 }
-.ol-control button:hover,
-.ol-control button:focus {
-  background: var(--mp-surface-3);
+.mp-portal .ol-zoom button:hover {
+  background: var(--mp-hover);
+}
+.mp-portal .ol-zoom button:focus {
   outline: none;
 }
-.ol-control button:focus-visible {
+.mp-portal .ol-zoom button:focus-visible {
   outline: 2px solid var(--mp-focus);
+  outline-offset: -2px;
 }
-/* Scale lines sit bottom-left beside the Help / Full map group, above the "Source:" line, under the drawer.
-   OL names the inner bar "<className>-inner", so these classes avoid "ol-scale-line" (which
-   would also match the inner element). */
+
+/* The scale lines, at the bottom beside the icon groups. OL names the inner bar "<className>-inner", so these
+   classes avoid "ol-scale-line" (which would also match the inner element). The shell keeps their place free. */
 .mp-scale-metric,
 .mp-scale-imperial {
   position: absolute;
-  left: var(--mp-bl-x);
-  background: var(--mp-surface);
-  border: 1px solid var(--mp-border);
-  border-radius: 6px;
-  padding: 2px 4px;
+  inset-inline-start: calc(var(--mp-inset) + var(--mp-capsule) + var(--mp-gap));
+  padding: 2px 6px 4px;
+  border: var(--mp-edge-w) solid var(--mp-edge);
+  border-radius: var(--mp-r-tip);
+  background: var(--mp-veil);
   pointer-events: none;
 }
 .mp-scale-imperial {
-  bottom: calc(var(--mp-attr-h) + 8px);
+  inset-block-end: calc(var(--mp-attr-h) + var(--mp-inset));
 }
 .mp-scale-metric {
-  bottom: calc(var(--mp-attr-h) + 36px);
+  inset-block-end: calc(var(--mp-attr-h) + var(--mp-inset) + 27px);
 }
-.mp-portal.full-map .mp-scale-metric,
-.mp-portal.full-map .mp-scale-imperial {
-  left: 8px;
+.mp-portal.full-map :is(.mp-scale-metric, .mp-scale-imperial) {
+  inset-inline-start: var(--mp-inset);
 }
 .mp-scale-metric-inner,
 .mp-scale-imperial-inner {
   border: 1px solid var(--mp-fg);
-  border-top: none;
+  border-block-start: none;
   color: var(--mp-fg);
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 15px;
   text-align: center;
-  margin: 1px;
   will-change: contents, width;
-  transition: all 0.25s;
+  transition: all calc(0.25s * var(--mp-motion));
+}
+/* Help grows up from the bottom, over the place of the scale lines. */
+.mp-portal[data-drawer="bottom"] :is(.mp-scale-metric, .mp-scale-imperial) {
+  display: none;
 }
 
-@media (max-width: 640px) {
-  /* Phones: the icon row owns the top-left, so one scale line sits just under it. */
+@container (max-width: 720px) {
+  /* The icon row is along the top, so one scale line sits just under it. */
   .mp-scale-metric,
   .mp-portal.full-map .mp-scale-metric {
-    top: 56px;
-    bottom: auto;
-    left: 8px;
+    inset-block: calc(var(--mp-inset) + var(--mp-capsule) + var(--mp-gap)) auto;
+    inset-inline-start: var(--mp-inset);
   }
   .mp-scale-imperial {
+    display: none;
+  }
+  /* An open panel covers the map: nothing of the map's own shows beside or under it. */
+  .mp-portal[data-drawer] :is(.ol-zoom, .mp-scale-metric) {
     display: none;
   }
 }
 
 @media (forced-colors: active) {
-  .ol-control button {
-    border: 1px solid ButtonText;
+  .mp-portal .ol-zoom::before,
+  .mp-scale-metric,
+  .mp-scale-imperial {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    backdrop-filter: none;
   }
-}
-
-/* A file or link is being dragged over the map (My data). */
-.mp-map.mp-drop-over {
-  outline: 4px dashed var(--mp-accent);
-  outline-offset: -4px;
 }

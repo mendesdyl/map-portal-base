@@ -87,12 +87,3 @@ export function noDataNotices(
 export function jumpName(n: NoDataNotice): string {
   return n.jump ? `Jump to ${n.jump.label}, the last day with data for ${n.title}` : "";
 }
-
-/**
- * Bottom offset (px from the viewport's bottom edge) that puts the notices' lower edge at the date bar's
- * top edge; null when the bar isn't on screen (full map), so CSS falls back to the source line.
- */
-export function anchorOffset(viewportH: number, bar: { top: number; height: number } | null): number | null {
-  if (!bar || bar.height <= 0) return null;
-  return Math.max(0, Math.round(viewportH - bar.top));
-}

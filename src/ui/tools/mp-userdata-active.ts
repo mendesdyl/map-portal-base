@@ -70,10 +70,10 @@ export class MpUserDataActive extends UserDataElement {
         display: flex;
         align-items: center;
         gap: 4px;
-        border: 1px solid var(--mp-border);
-        border-radius: 10px;
+        border: 1px solid var(--mp-line);
+        border-radius: var(--mp-r-well);
         padding: 4px;
-        background: var(--mp-surface-2);
+        background: var(--mp-hover);
       }
       .title {
         flex: 1;

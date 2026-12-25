@@ -3,6 +3,7 @@
 // Keyboard: [ and ] step the date anywhere outside text inputs.
 import { html, css, nothing } from "lit";
 import { MpElement } from "./base";
+import { watchHeight } from "./theme/size";
 import { icon } from "./icons";
 import type { AppState, IsoDate, IsoTime } from "../core/types";
 import { setDate, setDateEnd } from "../core/actions";
@@ -32,7 +33,6 @@ import {
   initialToOpen,
   pillLabel,
   pillText,
-  compactQuery,
   isCollapsed,
   gainedSubDaily,
   readCollapsed,
@@ -75,7 +75,7 @@ export class MpDatebar extends MpElement {
   private reveal = false;
   /** Uids of the sub-daily layers last seen (null before the first look), to notice one being added. */
   private subUids: string[] | null = null;
-  private compactMq: MediaQueryList | null = null;
+  private offHeight: (() => void) | null = null;
   private toInit = false;
   private unsubSlots: (() => void) | null = null;
 
@@ -89,17 +89,13 @@ export class MpDatebar extends MpElement {
     this.collapsed = isCollapsed(this.pref, this.compact, this.peek, this.reveal);
   }
 
-  private onCompact = (e: { matches: boolean }) => {
-    this.compact = e.matches;
-    if (!e.matches) this.peek = false;
-    this.syncCollapsed();
-  };
-
   private watchHeight(): void {
-    const q = compactQuery(resolveUi(this.ctx.config.app).dateBarCollapseHeight);
-    this.compactMq = q && window.matchMedia ? window.matchMedia(q) : null;
-    this.compactMq?.addEventListener("change", this.onCompact);
-    this.onCompact({ matches: this.compactMq?.matches ?? false });
+    const least = resolveUi(this.ctx.config.app).dateBarCollapseHeight;
+    this.offHeight = watchHeight(this.ctx.scope, (height) => {
+      this.compact = height < least;
+      if (!this.compact) this.peek = false;
+      this.syncCollapsed();
+    });
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
@@ -219,8 +215,8 @@ export class MpDatebar extends MpElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKey);
-    this.compactMq?.removeEventListener("change", this.onCompact);
-    this.compactMq = null;
+    this.offHeight?.();
+    this.offHeight = null;
     this.unsubSlots?.();
     this.unsubSlots = null;
     this.toInit = false;
@@ -352,7 +348,7 @@ export class MpDatebar extends MpElement {
     if (this.collapsed) {
       const text = pillText(s.date, s.time, subDaily);
       return html`<button
-        class="pill"
+        class="pill glass"
         aria-label=${pillLabel(text, subDaily && !!s.time)}
         title="Show the date bar"
         @click=${() => this.setCollapsed(false)}
@@ -361,7 +357,7 @@ export class MpDatebar extends MpElement {
       </button>`;
     }
     return html`
-      <div class="bar ${subDaily ? "" : "no-time"}" role="group" aria-label="Date">
+      <div class="bar glass ${subDaily ? "" : "no-time"}" role="group" aria-label="Date">
         <button
           class="icon-btn"
           aria-label="Previous date"
@@ -462,12 +458,10 @@ export class MpDatebar extends MpElement {
         gap: 4px;
         flex-wrap: wrap;
         justify-content: center;
-        padding: 6px 8px;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
+        padding: 7px 9px;
+        border-radius: var(--mp-r-panel);
         max-inline-size: 100%;
+        pointer-events: auto;
       }
       .time {
         display: inline-flex;
@@ -482,13 +476,13 @@ export class MpDatebar extends MpElement {
       }
       .time-part {
         inline-size: auto;
-        min-block-size: 32px;
+        min-block-size: 34px;
         padding: 2px 4px;
       }
-      /* Disabled: still readable (muted text on a flat surface), not faded below AA contrast. */
+      /* Disabled: still readable, not faded below AA contrast. */
       .time-part:disabled {
         color: var(--mp-fg-muted);
-        background: var(--mp-surface);
+        background: none;
         border-style: dashed;
         opacity: 1;
         cursor: not-allowed;
@@ -507,28 +501,22 @@ export class MpDatebar extends MpElement {
         inline-size: 8px;
         block-size: 8px;
         border-radius: 50%;
-        background: var(--mp-accent);
-        border: 1px solid var(--mp-surface);
-      }
-      .to-toggle[aria-expanded="true"] {
-        background: var(--mp-accent-bg);
+        background: var(--mp-accent-ink);
       }
       .pill {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        min-block-size: 36px;
-        padding: 4px 12px;
-        background: var(--mp-surface);
-        color: var(--mp-fg);
-        border: 1px solid var(--mp-border);
-        border-radius: 999px;
-        box-shadow: var(--mp-shadow);
-        font-size: 13px;
+        min-block-size: 40px;
+        padding: 4px 16px;
+        border-radius: var(--mp-r-round);
+        font-size: 13.5px;
+        font-weight: 600;
         white-space: nowrap;
+        pointer-events: auto;
       }
-      .pill:hover {
-        background: var(--mp-hover);
+      .pill:focus-visible {
+        border-radius: var(--mp-r-round);
       }
       .to {
         display: inline-flex;
@@ -544,12 +532,9 @@ export class MpDatebar extends MpElement {
         inline-size: 32px;
         block-size: 32px;
       }
-      .today {
-        padding-block: 4px;
-      }
-      .today:disabled {
-        opacity: 0.5;
-        cursor: default;
+      input[type="date"] {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
       }
       .strip {
         display: flex;
@@ -561,21 +546,19 @@ export class MpDatebar extends MpElement {
       .day {
         display: grid;
         align-content: center;
-        inline-size: 32px;
-        min-block-size: 36px;
+        inline-size: 34px;
+        min-block-size: 37px;
         padding-block: 2px;
-        border-radius: 6px;
+        border-radius: var(--mp-r-field);
         font-size: 12px;
         line-height: 1.2;
         color: var(--mp-fg-muted);
         text-align: center;
       }
-      @media (prefers-reduced-motion: no-preference) {
-        .day {
-          transition:
-            background-color 0.15s,
-            color 0.15s;
-        }
+      .day {
+        transition:
+          background-color calc(0.15s * var(--mp-motion)),
+          color calc(0.15s * var(--mp-motion));
       }
       .day:hover {
         background: var(--mp-hover);
@@ -591,13 +574,16 @@ export class MpDatebar extends MpElement {
         background: var(--mp-accent);
         color: var(--mp-on-accent);
       }
-      @media (max-width: 640px) {
+      @container (max-width: 720px) {
         .pill {
-          min-block-size: 40px;
+          min-block-size: 44px;
         }
         .bar {
-          gap: 2px 4px;
-          padding: 4px 6px;
+          gap: 2px 3px;
+          padding: 6px;
+        }
+        .today {
+          padding-inline: 11px;
         }
         .icon-btn {
           inline-size: 40px;

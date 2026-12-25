@@ -16,8 +16,8 @@ export function noticesDue(
 }
 
 /**
- * The banner comes before the shell in the DOM, so it is first in tab order like it is on screen.
- * `app` is the shell element it goes before. Returns what stops the watching.
+ * The banner goes in the shell element `app`, which has a place for it in its layout: first in tab order, like it
+ * is on screen. Returns what stops the watching.
  */
 export function mountOverlays(ctx: AppContext, app: Element): () => void {
   const { root, signal } = ctx.scope;
@@ -29,7 +29,7 @@ export function mountOverlays(ctx: AppContext, app: Element): () => void {
   const loadNotices = () => {
     if (!noticesDue(ctx)) return;
     window.clearInterval(timer);
-    void import("./mp-notices").then(() => mount("mp-notices", (el) => app.before(el)));
+    void import("./mp-notices").then(() => mount("mp-notices", (el) => app.append(el)));
   };
   const timer = window.setInterval(loadNotices, 60_000);
   loadNotices();

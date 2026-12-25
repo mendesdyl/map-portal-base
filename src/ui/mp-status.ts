@@ -50,7 +50,7 @@ export class MpStatus extends MpElement {
     return html`<div class="list" role="status" aria-live="polite">
       ${this.entries.map(
         (e) =>
-          html`<div class=${`msg ${e.level}`}>
+          html`<div class=${`msg glass ${e.level}`}>
             ${e.level === "busy" ? html`<span class="spinner" aria-hidden="true"></span>` : ""}
             <span>${e.text}</span>
             ${
@@ -77,44 +77,40 @@ export class MpStatus extends MpElement {
   static override styles = [
     ...MpElement.styles,
     css`
-      /* Centred in the free map area: the shell sets --mp-status-top and --mp-status-start (past the
-         icon groups and the drawer when it is open); the end leaves room for the zoom buttons. */
+      /* Centred in the cell that the shell gives it. */
       :host {
-        position: absolute;
-        inset-block-start: var(--mp-status-top, 8px);
-        inset-inline: var(--mp-status-start, 0) 56px;
         display: flex;
         justify-content: center;
-        pointer-events: none;
+        min-inline-size: 0;
       }
       .list {
         display: grid;
-        gap: 4px;
+        gap: 6px;
+        justify-items: center;
         max-inline-size: min(560px, 100%);
         pointer-events: auto;
       }
       .msg {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 4px 12px;
-        border-radius: 8px;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        box-shadow: var(--mp-shadow);
-        font-size: 13px;
+        gap: 9px;
+        padding: 8px 16px;
+        font-size: 13.5px;
+        overflow-wrap: anywhere;
       }
       .act {
         padding-block: 2px;
         white-space: nowrap;
       }
       .msg.error {
-        border-color: var(--mp-error);
-        padding-inline-end: 4px;
+        padding-inline-end: 7px;
+      }
+      .msg.error::before {
+        border: 1px solid var(--mp-error);
       }
       .icon-btn {
-        inline-size: 28px;
-        block-size: 28px;
+        inline-size: 32px;
+        block-size: 32px;
       }
       .spinner {
         inline-size: 12px;
@@ -122,16 +118,17 @@ export class MpStatus extends MpElement {
         border: 2px solid var(--mp-fg-muted);
         border-block-start-color: transparent;
         border-radius: 50%;
-        animation: spin 0.8s linear infinite;
+        animation: spin calc(0.8s * var(--mp-motion)) linear infinite;
       }
       @keyframes spin {
         to {
           transform: rotate(360deg);
         }
       }
-      @media (prefers-reduced-motion: reduce) {
-        .spinner {
-          animation-duration: 3s;
+      @media (pointer: coarse) {
+        .icon-btn {
+          inline-size: 44px;
+          block-size: 44px;
         }
       }
     `,

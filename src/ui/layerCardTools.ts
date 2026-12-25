@@ -67,7 +67,7 @@ export const layerToolsStyles = css`
     display: inline-block;
     justify-self: start;
     padding: 0 6px;
-    border: 1px solid var(--mp-border);
+    border: 1px solid var(--mp-line);
     border-radius: 999px;
     font-size: 11px;
     line-height: 16px;

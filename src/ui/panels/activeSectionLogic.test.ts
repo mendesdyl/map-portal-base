@@ -33,6 +33,6 @@ describe("active section logic", () => {
     expect(resolveOpen("junk", false)).toBe(false);
   });
   it("derives the list height from the drawer cap", () => {
-    expect(listMaxHeightCss(0.5)).toBe("calc(var(--mp-panel-max-h, 60vh) * 0.5)");
+    expect(listMaxHeightCss(0.5)).toBe("calc(var(--mp-panel-max-h, 60cqh) * 0.5)");
   });
 });

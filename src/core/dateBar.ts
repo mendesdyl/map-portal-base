@@ -74,8 +74,3 @@ export function gainedSubDaily(prev: readonly string[] | null, next: readonly st
   const had = new Set(prev);
   return next.some((uid) => !had.has(uid));
 }
-
-/** CSS media query that matches while the viewport is shorter than `px` (null when the rule is off). */
-export function compactQuery(px: number): string | null {
-  return px > 0 ? `(max-height: ${Math.ceil(px) - 1}px)` : null;
-}

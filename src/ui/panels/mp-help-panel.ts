@@ -55,16 +55,14 @@ export class MpHelpPanel extends MpElement {
     css`
       :host {
         display: block;
-        padding: 8px 16px 16px;
+        padding: 0 18px 18px;
         font-size: 14px;
         line-height: 1.5;
       }
       h3 {
-        font-size: 13px;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--mp-fg-muted);
-        margin: 16px 0 8px;
+        font-size: 14px;
+        font-weight: 700;
+        margin: 16px 0 6px;
       }
       dl {
         display: grid;
@@ -78,12 +76,12 @@ export class MpHelpPanel extends MpElement {
       kbd {
         font: 12px var(--mp-mono);
         padding: 1px 6px;
-        border: 1px solid var(--mp-border);
+        border: 1px solid var(--mp-line);
         border-radius: 4px;
-        background: var(--mp-surface-2);
+        background: var(--mp-well);
       }
       a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
       }
       /* Links are at least 24 px tall (44 px on touch screens) so they are easy to hit. */
       li a {
@@ -91,7 +89,7 @@ export class MpHelpPanel extends MpElement {
         align-items: center;
         min-block-size: 24px;
       }
-      @media (pointer: coarse), (max-width: 640px) {
+      @media (pointer: coarse) {
         li a {
           min-block-size: 44px;
         }

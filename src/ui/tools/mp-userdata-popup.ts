@@ -101,7 +101,7 @@ export class MpUserDataPopup extends MpElement {
 
   override render() {
     if (!this.hits.length) return nothing;
-    return html`<div class="popup" role="dialog" aria-labelledby="ud-title" tabindex="-1">
+    return html`<div class="popup glass" role="dialog" aria-labelledby="ud-title" tabindex="-1">
       <header>
         <h3 id="ud-title">My data</h3>
         <button
@@ -113,30 +113,32 @@ export class MpUserDataPopup extends MpElement {
           ${icon("close")}
         </button>
       </header>
-      ${this.hits.map((h) => {
-        const rows = Object.entries(h.properties).filter(([k]) => !(h.drawn && DRAWN_HIDDEN.has(k)));
-        return html`<section data-layer=${h.layerId}>
-          <h4>${h.layerTitle}</h4>
-          ${
-            rows.length
-              ? html`<dl>
-                  ${rows.map(
-                    ([k, v]) =>
-                      html`<dt>${k}</dt>
-                        <dd>${this.value(v)}</dd>`,
-                  )}
-                </dl>`
-              : html`<p class="muted">No fields.</p>`
-          }
-          ${
-            h.drawn && h.featureId !== undefined
-              ? html`<button class="btn" @click=${() => this.removeItem(h)}>
-                  ${icon("delete")} Remove this item
-                </button>`
-              : nothing
-          }
-        </section>`;
-      })}
+      <div class="scroll">
+        ${this.hits.map((h) => {
+          const rows = Object.entries(h.properties).filter(([k]) => !(h.drawn && DRAWN_HIDDEN.has(k)));
+          return html`<section data-layer=${h.layerId}>
+            <h4>${h.layerTitle}</h4>
+            ${
+              rows.length
+                ? html`<dl>
+                    ${rows.map(
+                      ([k, v]) =>
+                        html`<dt>${k}</dt>
+                          <dd>${this.value(v)}</dd>`,
+                    )}
+                  </dl>`
+                : html`<p class="muted">No fields.</p>`
+            }
+            ${
+              h.drawn && h.featureId !== undefined
+                ? html`<button class="btn" @click=${() => this.removeItem(h)}>
+                    ${icon("delete")} Remove this item
+                  </button>`
+                : nothing
+            }
+          </section>`;
+        })}
+      </div>
     </div>`;
   }
 
@@ -154,15 +156,23 @@ export class MpUserDataPopup extends MpElement {
         position: fixed;
         inset-inline-start: var(--x, 8px);
         inset-block-start: var(--y, 8px);
-        inline-size: min(340px, calc(100vw - 16px));
-        max-block-size: calc(100vh - 16px);
+        inline-size: min(340px, calc(100cqw - 16px));
+        max-block-size: calc(100cqh - 16px);
+        display: flex;
+        flex-direction: column;
+        font-size: 13.5px;
+      }
+      .popup > header {
+        flex: none;
+        padding: 8px 9px 4px 17px;
+      }
+      .scroll {
+        min-block-size: 0;
         overflow: auto;
-        background: light-dark(#ffffff, #111820);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
-        padding: 4px 12px 10px;
-        font-size: 13px;
+        overscroll-behavior: contain;
+        padding: 0 17px 14px;
+        border-end-start-radius: var(--mp-r-card);
+        border-end-end-radius: var(--mp-r-card);
       }
       header {
         display: flex;
@@ -176,7 +186,7 @@ export class MpUserDataPopup extends MpElement {
       }
       h4 {
         padding-block: 6px 2px;
-        border-block-start: 1px solid var(--mp-border-soft);
+        border-block-start: 1px solid var(--mp-line);
       }
       dl {
         display: grid;
@@ -193,16 +203,16 @@ export class MpUserDataPopup extends MpElement {
         overflow-wrap: anywhere;
       }
       a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
         text-decoration: underline;
       }
-      @media (max-width: 640px) {
+      /* A sheet at the bottom, clear of the credits. */
+      @container (max-width: 720px) {
         .popup {
-          inset-inline: 0;
-          inset-block: auto 0;
+          inset-inline: var(--mp-inset);
+          inset-block: auto calc(var(--mp-attr-h) + var(--mp-inset));
           inline-size: auto;
-          max-block-size: 60vh;
-          border-radius: 12px 12px 0 0;
+          max-block-size: 60cqh;
         }
       }
     `,

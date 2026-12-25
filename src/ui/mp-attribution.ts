@@ -77,13 +77,13 @@ export class MpAttribution extends MpElement {
     const parts = linkParts(text);
     // Links cannot sit inside a button, and a required one must not be cut off: show the whole line.
     if (parts.some((p) => p.href))
-      return html`<div class="line open required">
+      return html`<div class="line veil open required">
         ${parts.map((p) =>
           p.href ? html`<a href=${p.href} target="_blank" rel="noopener noreferrer">${p.text}</a>` : p.text,
         )}
       </div>`;
     return html`<button
-      class=${this.expanded ? "line open" : "line"}
+      class=${this.expanded ? "line veil open" : "line veil"}
       aria-expanded=${this.expanded}
       title=${text}
       @click=${() => (this.expanded = !this.expanded)}
@@ -95,43 +95,33 @@ export class MpAttribution extends MpElement {
   static override styles = [
     ...MpElement.styles,
     css`
-      /* Bottom-right, only as wide as the text, capped at the space available (mp-app places the host). */
+      /* A strip along the bottom edge (mp-app places the host). */
       :host {
         display: block;
-        max-inline-size: 100%;
       }
       .line {
         display: block;
-        box-sizing: border-box;
-        inline-size: max-content;
-        max-inline-size: 100%;
-        margin-inline-start: auto;
-        padding: 0 8px;
-        font-size: 11px;
-        line-height: calc(var(--mp-attr-line) - 1px);
+        inline-size: 100%;
+        padding: 0 var(--mp-inset);
+        border-radius: 0;
+        font-size: 12px;
+        line-height: var(--mp-attr-line);
         text-align: end;
-        color: var(--mp-fg);
-        background: var(--mp-glass);
-        -webkit-backdrop-filter: blur(6px);
-        backdrop-filter: blur(6px);
-        border-block-start: 1px solid var(--mp-border);
-        border-inline-start: 1px solid var(--mp-border);
-        border-start-start-radius: 8px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      /* Tap or click shows all of it, wrapped, growing upward from the corner. */
+      .line::before {
+        border-width: var(--mp-edge-w) 0 0;
+      }
+      /* Click or tap shows all of it, growing upward from the edge. */
       .line.open {
         white-space: normal;
         line-height: 1.4;
-        padding-block: 3px;
+        padding-block: 5px;
         min-block-size: var(--mp-attr-line);
-        max-inline-size: min(100%, 44em);
       }
-      /* Always there, so as few lines as the window allows. */
       .line.open.required {
-        max-inline-size: 100%;
         min-block-size: 0;
       }
       .line a {

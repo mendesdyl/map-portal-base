@@ -3,7 +3,7 @@ import { addLayer } from "../core/actions";
 import type { AppState, Config, LayerConfig } from "../core/types";
 import { createCoverage } from "./coverage";
 import { createLatestDates } from "./latestDates";
-import { anchorOffset, jumpName, jumpFrom, noDataNotices } from "./noData";
+import { jumpName, jumpFrom, noDataNotices } from "./noData";
 import type { StatusEntry } from "./status";
 
 const latest = createLatestDates({
@@ -192,15 +192,5 @@ describe("a layer that no service has", () => {
     const s = withLayers("lag");
     const e = entry({ uid: s.layers[0]!.uid, noData: { layerId: "lag", date: "2026-12-12" } });
     expect(noDataNotices([e], s, config, latest, coverage)[0]!.explain).toBeNull();
-  });
-});
-
-describe("anchorOffset", () => {
-  it("is the distance from the viewport bottom to the bar's top", () => {
-    expect(anchorOffset(800, { top: 730.4, height: 52 })).toBe(70);
-  });
-  it("is null when the bar is not on screen", () => {
-    expect(anchorOffset(800, null)).toBeNull();
-    expect(anchorOffset(800, { top: 0, height: 0 })).toBeNull();
   });
 });

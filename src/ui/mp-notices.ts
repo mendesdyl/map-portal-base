@@ -1,7 +1,6 @@
-// Notices banner: active notices from notices.json, stacked at the top centre, clear of the panel
-// buttons (top left) and the readout and zoom (top right). Dismissed ids live in localStorage.
-// The first-visit tour prompt sits at the bottom of the same stack.
-import { html, css } from "lit";
+// Notices banner: active notices from notices.json, in one card at the top of the map; the shell gives it its place.
+// Dismissed ids live in localStorage. The first-visit tour prompt is at the bottom of the same card.
+import { html, css, nothing } from "lit";
 import { MpElement } from "./base";
 import { icon } from "./icons";
 import { activeNotices, safeLinks, type Notice } from "../core/notices";
@@ -17,7 +16,8 @@ export class MpNotices extends MpElement {
   private timer = 0;
 
   protected override follow() {
-    return [this.ctx.notices.subscribe(() => this.requestUpdate())];
+    const again = () => this.requestUpdate();
+    return [this.ctx.notices.subscribe(again), this.ctx.tour.onSeen(again)];
   }
 
   override connectedCallback(): void {
@@ -53,17 +53,20 @@ export class MpNotices extends MpElement {
   }
 
   override render() {
-    const { config, notices } = this.ctx;
+    const { config, notices, tour } = this.ctx;
     const list = activeNotices(config.notices?.notices ?? [], new Date(), notices.dismissed());
-    return html`<div class="stack">
-      ${
-        list.length
-          ? html`<ul class="list" aria-label="Notices">
-              ${list.map((n) => this.item(n))}
-            </ul>`
-          : ""
-      }
-      <mp-tour-prompt .ctx=${this.ctx}></mp-tour-prompt>
+    if (!list.length && (tour.seen() || !config.tour?.steps.length)) return nothing;
+    return html`<div class="card glass">
+      <div class="stack">
+        ${
+          list.length
+            ? html`<ul class="list" aria-label="Notices">
+                ${list.map((n) => this.item(n))}
+              </ul>`
+            : nothing
+        }
+        <mp-tour-prompt .ctx=${this.ctx}></mp-tour-prompt>
+      </div>
     </div>`;
   }
 
@@ -71,46 +74,32 @@ export class MpNotices extends MpElement {
     ...MpElement.styles,
     css`
       :host {
-        position: fixed;
-        inset-block-start: 8px;
-        /* Centred in the free strip between the open drawer (left) and the readout and zoom (right). */
-        inset-inline: calc(var(--mp-drawer-x) + 328px) 240px;
-        margin-inline: auto;
-        inline-size: min(560px, 100%);
-        z-index: 20;
-        pointer-events: none;
+        display: block;
+      }
+      .card {
+        pointer-events: auto;
       }
       .stack {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        max-block-size: 45vh;
+        max-block-size: 45cqh;
         overflow: auto;
-        pointer-events: none;
-      }
-      .stack > *,
-      .notice {
-        pointer-events: auto;
+        border-radius: inherit;
       }
       .list {
         list-style: none;
         margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
+        padding: 6px;
+        display: grid;
         gap: 6px;
       }
       .notice {
         display: flex;
         align-items: flex-start;
         gap: 8px;
-        padding: 8px 6px 8px 12px;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-inline-start: 6px solid var(--mp-accent);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
-        font-size: 13px;
+        padding: 5px 4px 5px 12px;
+        background: var(--mp-well);
+        border-inline-start: 4px solid var(--mp-accent-ink);
+        border-radius: var(--mp-r-well);
+        font-size: 13.5px;
       }
       .notice.warning {
         border-inline-start-color: var(--mp-warn);
@@ -122,22 +111,7 @@ export class MpNotices extends MpElement {
         flex: 1 1 auto;
         min-inline-size: 0;
         overflow-wrap: anywhere;
-        padding-block: 4px;
-      }
-      a {
-        color: var(--mp-accent);
-      }
-      @media (max-width: 640px) {
-        /* Below the icon row, the readout and the scale line. */
-        :host {
-          inset-block-start: 116px;
-          inset-inline: 8px;
-          inline-size: auto;
-          margin-inline: 0;
-        }
-        .stack {
-          max-block-size: 40vh;
-        }
+        padding-block: 8px;
       }
     `,
   ];

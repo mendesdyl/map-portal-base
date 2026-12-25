@@ -27,5 +27,5 @@ export function resolveOpen(saved: string | null, fallback: boolean): boolean {
 
 /** max-block-size for the expanded list: a fraction of the drawer's own maximum height. */
 export function listMaxHeightCss(fraction: number): string {
-  return `calc(var(--mp-panel-max-h, 60vh) * ${Math.round(fraction * 1000) / 1000})`;
+  return `calc(var(--mp-panel-max-h, 60cqh) * ${Math.round(fraction * 1000) / 1000})`;
 }

@@ -160,6 +160,7 @@ export class MpInfoDialog extends LitElement {
         });
     const facts = [...c.facts.filter((f) => !none || f.label !== "Status"), ...coverage];
     return html`<dialog
+      class="glass"
       aria-labelledby="info-title"
       aria-describedby="info-body"
       @close=${() => this.remove()}
@@ -363,44 +364,50 @@ export class MpInfoDialog extends LitElement {
   }
 
   static override styles = [
-    sharedStyles,
+    ...sharedStyles,
     unitStyles,
     css`
+      /* Modal, so in the top layer: this belongs to the window and not to the portal. What is in it scrolls. */
       dialog {
+        position: fixed;
         inline-size: min(560px, calc(100vw - 24px));
         max-block-size: calc(100dvh - 24px);
         padding: 0;
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        background: var(--mp-surface-2);
-        color: var(--mp-fg);
-        box-shadow: var(--mp-shadow);
-        overflow: auto;
+        border: 0;
+        background: none;
+        overflow: visible;
+      }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
       }
       dialog::backdrop {
-        background: rgb(0 0 0 / 0.5);
+        background: var(--mp-dim);
       }
       header {
+        flex: none;
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 8px 8px 8px 16px;
-        position: sticky;
-        inset-block-start: 0;
-        background: var(--mp-surface-2);
-        border-block-end: 1px solid var(--mp-border-soft);
+        padding: 10px 11px 6px 20px;
       }
       h2 {
         flex: 1;
         margin: 0;
-        font-size: 16px;
+        font-size: 18px;
+        font-weight: 700;
       }
       h3 {
         margin: 12px 0 4px;
         font-size: 13px;
       }
       .body {
-        padding: 12px 16px 16px;
+        min-block-size: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: 6px 20px 20px;
+        border-end-start-radius: var(--mp-r-card);
+        border-end-end-radius: var(--mp-r-card);
       }
       img {
         display: block;
@@ -439,13 +446,13 @@ export class MpInfoDialog extends LitElement {
         outline: none;
       }
       section:focus-visible {
-        outline: 2px solid var(--mp-accent);
+        outline: 2px solid var(--mp-focus);
         outline-offset: 2px;
       }
       .why,
       .marked {
         padding: 8px 12px;
-        border-inline-start: 4px solid var(--mp-border);
+        border-inline-start: 4px solid var(--mp-line);
         border-radius: 4px;
       }
       .why {
@@ -495,7 +502,7 @@ export class MpInfoDialog extends LitElement {
         gap: 6px;
       }
       a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
         overflow-wrap: anywhere;
       }
     `,

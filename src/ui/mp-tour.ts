@@ -292,7 +292,7 @@ export class MpTour extends MpElement {
           : nothing
       }
       <div
-        class="pop"
+        class="pop glass"
         role="dialog"
         aria-labelledby="tour-title"
         data-side=${p?.side ?? ""}
@@ -326,27 +326,23 @@ export class MpTour extends MpElement {
       }
       .spot {
         position: fixed;
-        border-radius: 8px;
+        border-radius: var(--mp-r-card);
         box-shadow:
           0 0 0 3px var(--mp-focus),
-          0 0 0 100vmax rgb(0 0 0 / 0.42);
+          0 0 0 5px var(--mp-focus-rim),
+          0 0 0 calc(100cqw + 100cqh) var(--mp-dim);
         pointer-events: none;
       }
       .pop {
         position: fixed;
-        inline-size: min(340px, calc(100vw - 16px));
-        box-sizing: border-box;
-        padding: 12px 14px;
-        background: var(--mp-bg);
-        color: var(--mp-fg);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
+        inline-size: min(340px, calc(100cqw - 16px));
+        padding: 15px 17px;
         pointer-events: auto;
       }
       h2 {
         margin: 0 0 4px;
-        font-size: 15px;
+        font-size: 17px;
+        font-weight: 700;
       }
       p {
         margin: 0 0 10px;
@@ -369,19 +365,13 @@ export class MpTour extends MpElement {
         flex-wrap: wrap;
         justify-content: flex-end;
       }
-      .btn:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        .spot,
-        .pop {
-          transition:
-            left 0.15s ease,
-            top 0.15s ease,
-            width 0.15s ease,
-            height 0.15s ease;
-        }
+      .spot,
+      .pop {
+        transition:
+          left calc(0.15s * var(--mp-motion)) ease,
+          top calc(0.15s * var(--mp-motion)) ease,
+          width calc(0.15s * var(--mp-motion)) ease,
+          height calc(0.15s * var(--mp-motion)) ease;
       }
     `,
   ];

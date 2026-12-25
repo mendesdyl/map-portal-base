@@ -249,15 +249,11 @@ export class MpActiveSection extends UserDataElement {
     versionTagStyles,
     css`
       :host {
-        display: block;
-        position: sticky;
-        inset-block-end: 0;
-        z-index: 2;
-        /* The Layers panel pads its own bottom; keep the footer flush with the scroller's edge. */
-        margin-block-end: -16px;
-        background: var(--mp-surface-2);
-        border-block-start: 1px solid var(--mp-border);
-        box-shadow: 0 -4px 8px -4px rgb(0 0 0 / 0.18);
+        display: flex;
+        flex-direction: column;
+        background: var(--mp-well);
+        border-end-start-radius: var(--mp-r-panel);
+        border-end-end-radius: var(--mp-r-panel);
       }
       :host([hidden]) {
         display: none;
@@ -267,7 +263,8 @@ export class MpActiveSection extends UserDataElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 2px 8px 2px 4px;
+        flex: none;
+        padding: 4px 12px 4px 8px;
       }
       .toggle {
         display: flex;
@@ -287,11 +284,13 @@ export class MpActiveSection extends UserDataElement {
         padding: 4px 10px;
       }
       .list {
+        min-block-size: 0;
         overflow: auto;
         overscroll-behavior: contain;
         scrollbar-width: thin;
         scrollbar-color: var(--mp-fg-muted) transparent;
-        border-block-start: 1px solid var(--mp-border-soft);
+        border-end-start-radius: inherit;
+        border-end-end-radius: inherit;
       }
       .list[hidden] {
         display: none;
@@ -299,28 +298,28 @@ export class MpActiveSection extends UserDataElement {
       ol.cards {
         list-style: none;
         margin: 0;
-        padding: 6px 8px 6px;
+        padding: 2px 9px 9px;
         display: grid;
         gap: 6px;
       }
       li {
-        border: 1px solid var(--mp-border);
-        border-radius: 10px;
-        padding: 2px 4px 4px;
-        background: var(--mp-surface);
+        border: 1px solid var(--mp-line);
+        border-radius: var(--mp-r-well);
+        padding: 3px 5px 5px;
+        background: var(--mp-hover);
         min-inline-size: 0;
       }
       li.sel {
-        border-color: var(--mp-accent);
+        border-color: var(--mp-accent-ink);
       }
       li[data-dragging] {
         opacity: 0.5;
       }
       li[data-drop="before"] {
-        box-shadow: 0 -3px 0 var(--mp-accent);
+        box-shadow: 0 -3px 0 var(--mp-accent-ink);
       }
       li[data-drop="after"] {
-        box-shadow: 0 3px 0 var(--mp-accent);
+        box-shadow: 0 3px 0 var(--mp-accent-ink);
       }
       .handle {
         touch-action: none;
