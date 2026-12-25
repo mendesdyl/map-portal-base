@@ -201,7 +201,7 @@ export const VIEWS: Record<string, View> = {
         action: 1,
       });
       await status(page, { level: "busy", text: "Loading Sea level anomaly" });
-      // From a heading on: where the list stands otherwise depends on the height of the letters.
+      // From the top of a row on: where the list stands otherwise depends on the height of the letters.
       await page
         .locator("mp-layers-panel .tree button", { hasText: /^\s*Sea surface temperature/ })
         .first()

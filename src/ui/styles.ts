@@ -137,6 +137,19 @@ const controlStyles = css`
     padding: 6px 11px;
     min-block-size: 36px;
   }
+  /* The arrow is drawn here, as two short lines: the browser's own sits against the edge, whatever the padding. */
+  select {
+    appearance: none;
+    padding-inline-end: 28px;
+    background-image:
+      linear-gradient(45deg, transparent 36%, currentColor 40% 60%, transparent 64%),
+      linear-gradient(-45deg, transparent 36%, currentColor 40% 60%, transparent 64%);
+    background-repeat: no-repeat;
+    background-position:
+      right 15px center,
+      right 10px center;
+    background-size: 6px 6px;
+  }
   input::placeholder {
     color: var(--mp-fg-muted);
     opacity: 1;
