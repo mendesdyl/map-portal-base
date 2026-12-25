@@ -318,10 +318,35 @@ export class MpApp extends MpElement implements Shell {
     let el = this.panelEls.get(p.id);
     if (!el) {
       el = document.createElement(p.tag);
+      this.hearErrors(p, el);
       this.panelEls.set(p.id, el);
     }
     el.ctx = this.ctx;
     return el;
+  }
+
+  /**
+   * A Lit element draws itself again whenever it likes, and an error in that ends up in the browser's console by
+   * itself, with whatever address it quotes. So this listens in where Lit starts to draw. Other elements only have
+   * `updateComplete`, see drawn().
+   */
+  private hearErrors(p: PanelDef, el: PanelElement & { scheduleUpdate?: () => unknown }): void {
+    const draw = el.scheduleUpdate;
+    if (typeof draw !== "function") return;
+    let broken = false;
+    const stop = (e: unknown) => {
+      broken = true;
+      this.cannotShow(p, e);
+    };
+    el.scheduleUpdate = () => {
+      if (broken) return;
+      try {
+        const done = draw.call(el);
+        return done instanceof Promise ? done.catch(stop) : done;
+      } catch (e) {
+        stop(e);
+      }
+    };
   }
 
   /** Start fetching a lazy panel's code when its button is hovered or focused, so the click feels instant. */
@@ -360,8 +385,8 @@ export class MpApp extends MpElement implements Shell {
       await this.panelEls.get(p.id)?.updateComplete;
     } catch (e) {
       this.cannotShow(p, e);
-      await this.updateComplete;
     }
+    if (this.unshown.has(p.id)) await this.updateComplete;
   }
 
   /**

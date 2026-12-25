@@ -2,6 +2,7 @@
 // Whole portals, two on one page: each with its own config, features and state, and each one gone for good
 // after dispose().
 import { inspect } from "node:util";
+import { html, LitElement } from "lit";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import XYZ from "ol/source/XYZ";
@@ -515,6 +516,40 @@ describe("a feature whose parts break takes nothing else with it", () => {
   class Restless extends HTMLElement {
     updateComplete = Promise.reject(new Error("boom"));
   }
+  /** Draws itself well the first time. */
+  class Later extends LitElement {
+    broken = false;
+    override render() {
+      return this.broken ? boom() : "Here I am";
+    }
+  }
+  it("a panel that cannot draw itself again says so once, and can be tried again", async () => {
+    if (!customElements.get("x-breaks-later")) customElements.define("x-breaks-later", Later);
+    const { mount, ctx, heard } = await startFrail((api) =>
+      api.panel({ id: "bad", label: "Broken", icon: "help", tag: "x-breaks-later", order: 1 }),
+    );
+    const drawer = () => shellRoot(mount).querySelector(".drawer-body")!;
+    const panel = () => drawer().querySelector<Later>("x-breaks-later");
+    await ctx.shell.openPanel("bad");
+    const first = panel()!;
+    first.requestUpdate();
+    await rendered(first);
+    expect(heard()).toEqual([]);
+    first.broken = true;
+    for (let times = 0; times < 3; times++) {
+      first.requestUpdate();
+      await first.updateComplete;
+    }
+    await settled({ ctx } as Portal);
+    expect(heard()).toEqual([expect.stringContaining('Panel "bad" broke')]);
+    expect(drawer().querySelector('[role="alert"]')?.textContent).toContain("could not be shown");
+    expect(panel()).toBeNull();
+    await ctx.shell.openPanel(null);
+    await ctx.shell.openPanel("bad");
+    expect(panel()?.shadowRoot?.textContent).toContain("Here I am");
+    expect(drawer().querySelector('[role="alert"]')).toBeNull();
+  });
+
   class Shy extends HTMLElement {
     focusFirst = boom;
     override textContent = "Here I am";
@@ -627,6 +662,20 @@ describe("the user's key in an error of a feature", () => {
     const cause = new AggregateError([first], "tried once");
     throw new Error(`HTTP 500 for https://k.test/a?k=${encodeURIComponent(KEY)}`, { cause });
   };
+  /** Draws itself well the first time. */
+  class Later extends LitElement {
+    broken = false;
+    override render() {
+      return this.broken ? boom() : html`<p>Here I am</p>`;
+    }
+  }
+  const later = (mount: HTMLElement) => shellRoot(mount).querySelector<Later>("x-later")!;
+  const drawAgain = async ({ mount, ctx }: Awaited<ReturnType<typeof start>>) => {
+    await ctx.shell.openPanel("bad");
+    expect(later(mount).shadowRoot?.textContent).toContain("Here I am");
+    later(mount).broken = true;
+    later(mount).requestUpdate();
+  };
   const openLegend = async ({ mount, ctx }: Awaited<ReturnType<typeof start>>) => {
     const legend = shellRoot(mount).querySelector("mp-legend")!;
     const rendered = () => (legend as unknown as { updateComplete: Promise<unknown> }).updateComplete;
@@ -652,6 +701,14 @@ describe("the user's key in an error of a feature", () => {
         api.panel({ id: "bad", label: "Broken", icon: "help", tag: "x-bad", order: 1, count });
       },
       () => {},
+    ],
+    [
+      "a panel that draws itself again",
+      (api) => {
+        if (!customElements.get("x-later")) customElements.define("x-later", Later);
+        api.panel({ id: "bad", label: "Broken", icon: "help", tag: "x-later", order: 1 });
+      },
+      drawAgain,
     ],
     [
       "an availability check",
