@@ -1,15 +1,8 @@
-// Shared state and helpers for the data-access UI (ERDDAP link, download menu, cart, extent setting):
-// the cart (sessionStorage), the download-extent setting, and the glue to the map. One instance
-// per page, like the original's globals.
+// Shared state and helpers for the download UI (menu, cart, extent setting): the cart (sessionStorage), the
+// download-extent setting, and the glue to the map. One instance per page.
 import type { Extent4326, LayerConfig, LayerInstance } from "../../core/types";
 import { CART_KEY, createCart, type CartItem, type CartStorage } from "../../services/cart";
-import {
-  defaultLink,
-  downloadLinks,
-  type DataLink,
-  type DataMethod,
-  type DataRequest,
-} from "../../services/dataAccess";
+import { defaultLink, downloadLinks, type DataLink, type DataRequest } from "../../services/dataAccess";
 import { createDownloadSettings, resolveExtent } from "../../services/downloadSettings";
 import { extentTools } from "../../map/extentTools";
 import type { AppContext } from "../context";
@@ -51,43 +44,36 @@ export function currentExtent(ctx: AppContext): Extent4326 {
   return resolveExtent(downloadSettings.get(), extentTools(ctx.map).viewExtent());
 }
 
-const SHORT: Record<DataMethod, string> = {
-  fileserver: "full file",
-  ncss: "NCSS subset",
-  erddap: "ERDDAP subset",
-};
-
-export function itemFor(cfg: LayerConfig, req: DataRequest, link: DataLink): CartItem {
-  const when = req.dateEnd && link.method === "erddap" ? `${req.date} to ${req.dateEnd}` : req.date;
+export function itemFor(cfg: LayerConfig, link: DataLink): CartItem {
+  const detail = `${link.when}, ${link.label}`;
   return {
     url: link.url,
     filename: link.filename,
-    label: `${cfg.title}, ${when}, ${SHORT[link.method]}`,
+    label: `${cfg.title}, ${detail}`,
     title: cfg.title,
-    detail: `${when}, ${SHORT[link.method]}`,
-    method: link.method,
+    detail,
+    method: link.id,
   };
 }
 
-/** Add the link the original would (whole file for global, NCSS for view/box). Returns a message. */
+/** Add the layer's default download (whole file for global, a subset for view or box). Returns a message. */
 export function addDefaultToCart(ctx: AppContext, inst: LayerInstance, cfg: LayerConfig): string {
   const req = requestFor(ctx, inst);
   const link = defaultLink(cfg, req, downloadSettings.get().mode, currentExtent(ctx));
   if (!link) return `No download is available for ${cfg.title} on ${req.date}.`;
-  return addToCart(cfg, req, link);
+  return addToCart(cfg, link);
 }
 
-export function addToCart(cfg: LayerConfig, req: DataRequest, link: DataLink): string {
-  const added = cart.add(itemFor(cfg, req, link));
+export function addToCart(cfg: LayerConfig, link: DataLink): string {
+  const added = cart.add(itemFor(cfg, link));
   const n = cart.list().length;
-  const what = `${cfg.title}, ${req.date}`;
+  const what = `${cfg.title}, ${link.when}`;
   return added ? `Added to cart: ${what} (${n} item${n === 1 ? "" : "s"})` : `Already in the cart: ${what}`;
 }
 
 /**
- * Start a download the way the original does: a hidden anchor with `download` and a new tab. The
- * hosts aren't CORS-enabled, so there is no fetch; the browser navigates and the server's
- * Content-Disposition does the rest.
+ * Start a download with a hidden anchor (`download`, new tab). Data hosts are rarely CORS-enabled, so there
+ * is no fetch; the browser navigates and the server's Content-Disposition does the rest.
  */
 export function triggerDownload(url: string, filename: string): void {
   const a = document.createElement("a");

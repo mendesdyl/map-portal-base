@@ -7,6 +7,7 @@ import {
   DOWNLOAD_DELAY_MS,
   itemLabel,
   runSequential,
+  scriptName,
   urlList,
   wgetScript,
   type CartItem,
@@ -82,17 +83,20 @@ export class CwCartPanel extends CwElement {
   }
 
   private saveWget() {
-    const blob = new Blob([wgetScript(this.items)], { type: "text/x-shellscript;charset=utf-8" });
+    const name = scriptName(this.ctx.config.app.shortTitle);
+    const blob = new Blob([wgetScript(this.items, this.ctx.config.app.title)], {
+      type: "text/x-shellscript;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "CoastWatch_wget_list.sh";
+    a.download = name;
     a.style.display = "none";
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.notice = "Saved CoastWatch_wget_list.sh. Run it with: sh CoastWatch_wget_list.sh";
+    this.notice = `Saved ${name}. Run it with: sh ${name}`;
   }
 
   private clear() {

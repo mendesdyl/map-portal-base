@@ -182,8 +182,6 @@ export interface AppConfig {
   /** Units glossary (file under config/): full names for the short units layers show; absent = none. */
   unitsFile?: string;
   snapshotsPath: string;
-  /** ERDDAP griddap root, for layers that name an `erddapId` but have no subset template. */
-  erddapBase?: string;
   links: { name: string; url: string }[];
 }
 
@@ -454,15 +452,20 @@ export type LayerSource =
   | SnapshotVectorSource
   | SnapshotPointsSource;
 
-export interface DataAccess {
-  erddapId?: string;
-  erddapSubset?: string;
-  timeseries?: string;
-  ncss?: string;
-  ncssVars?: string;
-  wcs?: string;
-  iso?: string;
-  fileServer?: string;
+/** One way to get a layer's data: a link, filled in with the selected date and extent. */
+export interface DownloadConfig {
+  id: string;
+  /** What it is, e.g. "Full file". */
+  label: string;
+  /** One line under the label: what the file holds, its format. */
+  help?: string;
+  /**
+   * Time tokens (src/time/template.ts), {start} and {end} (YYYY-MM-DD, the same day without a range) and
+   * {west} {south} {east} {north}. With the last four it counts as cut to the extent.
+   */
+  url: string;
+  /** Name to save under, with the same tokens. Absent = the last part of the URL's path. */
+  filename?: string;
 }
 
 /** Where a service publishes its own words about a product; fetched when the description opens. */
@@ -501,7 +504,8 @@ export interface LayerConfig extends LayerBase {
   fallbacks?: LayerFallback[];
   style?: LayerStyle;
   legend?: { url: string };
-  data?: DataAccess;
+  /** Offered in the download menu and the cart, in this order. */
+  downloads?: DownloadConfig[];
 }
 
 export interface LayerTreeNode {

@@ -1,26 +1,9 @@
-// Per-layer data-access buttons in the Active Layers panel: open in ERDDAP, download menu, add to
-// cart. Each shows only when the layer's config has the fields it needs.
-import { erddapLink, hasDownloads, hasErddap } from "../../services/dataAccess";
+// Per-layer download buttons in the Active Layers panel: the download menu and add to cart. They show only
+// when the layer's config has `downloads`.
+import { hasDownloads } from "../../services/dataAccess";
 import { registerLayerButton } from "../layerTools";
 import { CwDataMenu } from "./cw-data-menu";
-import { addDefaultToCart, bindExtentOverlay, currentExtent, requestFor } from "./dataAccessState";
-
-registerLayerButton({
-  id: "erddap",
-  label: "Open in ERDDAP",
-  icon: "external",
-  order: 50,
-  applies: hasErddap,
-  run(ctx, inst, cfg) {
-    bindExtentOverlay(ctx);
-    const url = erddapLink(cfg, requestFor(ctx, inst), currentExtent(ctx), ctx.config.app.erddapBase);
-    if (!url) {
-      ctx.status.push({ level: "error", text: `No ERDDAP link for ${cfg.title}.`, uid: inst.uid });
-      return;
-    }
-    window.open(url, "_blank", "noopener");
-  },
-});
+import { addDefaultToCart, bindExtentOverlay } from "./dataAccessState";
 
 registerLayerButton({
   id: "download",

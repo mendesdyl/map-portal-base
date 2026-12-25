@@ -319,7 +319,6 @@
   "snapshots": {
     "slotDays": 10
   },
-  "erddapBase": "https://coastwatch.noaa.gov/erddap/griddap/",
   "links": [
     {
       "name": "NOAA CoastWatch",

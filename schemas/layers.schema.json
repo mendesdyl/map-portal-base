@@ -853,33 +853,35 @@
             }
           }
         },
-        "data": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "erddapId": {
-              "type": "string"
-            },
-            "erddapSubset": {
-              "$ref": "#/$defs/url"
-            },
-            "timeseries": {
-              "$ref": "#/$defs/url"
-            },
-            "ncss": {
-              "$ref": "#/$defs/url"
-            },
-            "ncssVars": {
-              "type": "string"
-            },
-            "wcs": {
-              "$ref": "#/$defs/url"
-            },
-            "iso": {
-              "$ref": "#/$defs/url"
-            },
-            "fileServer": {
-              "$ref": "#/$defs/url"
+        "downloads": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Offered in the download menu and the cart, in this order.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "url"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "help": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https://",
+                "description": "Time tokens, {start}, {end} and {west} {south} {east} {north}."
+              },
+              "filename": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         }

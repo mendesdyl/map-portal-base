@@ -38,6 +38,13 @@ describe("searchLayers", () => {
     const l = [...layers, L("granule", "Granule", { version: "2.8", dataType: "NRT" })];
     for (const q of ["v2.8", "2.8", "nrt"]) expect(searchLayers(l, q).map((x) => x.id)).toEqual(["granule"]);
   });
+  it("matches the data set's id at the service", () => {
+    const l = [
+      ...layers,
+      L("mur", "MUR", { source: { type: "gibs-wmts", layer: "GHRSST_L4_MUR" } as never }),
+    ];
+    expect(searchLayers(l, "l4_mur").map((x) => x.id)).toEqual(["mur"]);
+  });
   it("returns nothing for an empty query", () => {
     expect(searchLayers(layers, "  ")).toEqual([]);
   });

@@ -3,6 +3,7 @@ import {
   createCart,
   itemLabel,
   runSequential,
+  scriptName,
   uniqueNames,
   urlList,
   wgetScript,
@@ -22,7 +23,7 @@ const item = (n: number, filename = `f${n}.nc`): CartItem => ({
   url: `https://example.test/${n}?a=1&b=2`,
   filename,
   label: `Item ${n}`,
-  method: "fileserver",
+  method: "file",
 });
 
 describe("cart store", () => {
@@ -84,10 +85,14 @@ describe("exports", () => {
   });
   it("writes a wget script with quoted URLs and names", () => {
     const tricky = { ...item(2, "it's.nc"), url: "https://example.test/it's?x=1&y=2" };
-    const script = wgetScript([item(1), tricky]);
-    expect(script.startsWith("#!/bin/sh\n")).toBe(true);
+    const script = wgetScript([item(1), tricky], "My\nPortal");
+    expect(script.startsWith("#!/bin/sh\n# My Portal download list: 2 items\n")).toBe(true);
     expect(script).toContain("wget -c -O 'f1.nc' 'https://example.test/1?a=1&b=2'");
     expect(script).toContain(`wget -c -O 'it'\\''s.nc' 'https://example.test/it'\\''s?x=1&y=2'`);
+  });
+  it("names the script after the site", () => {
+    expect(scriptName("My Portal (test)")).toBe("My_Portal_test_wget_list.sh");
+    expect(scriptName("…")).toBe("portal_wget_list.sh");
   });
 });
 

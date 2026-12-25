@@ -62,8 +62,8 @@ export function infoContent(
   };
   add("Product page", cfg.info?.url);
   if (cfg.info?.doi) add("DOI", doiUrl(cfg.info.doi));
-  add("ISO metadata", cfg.info?.metadataUrl ?? cfg.data?.iso);
-  add("Coverage (THREDDS WCS GetCapabilities)", cfg.info?.coverageUrl ?? cfg.data?.wcs);
+  add("Metadata", cfg.info?.metadataUrl);
+  add("Coverage document", cfg.info?.coverageUrl);
 
   const facts: InfoContent["facts"] = [];
   const source = fallback?.source ?? cfg.source;
@@ -88,7 +88,7 @@ export function infoContent(
     ...(cfg.info?.sampleImage ? { sampleImage: cfg.info.sampleImage } : {}),
     facts,
     links,
-    coverageDoc: Boolean(cfg.info?.coverageUrl ?? cfg.data?.wcs),
+    coverageDoc: Boolean(cfg.info?.coverageUrl),
   };
 }
 

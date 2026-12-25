@@ -1,19 +1,12 @@
-// Download menu for one layer: the three methods (THREDDS file, THREDDS NCSS subset, ERDDAP subset)
-// for the selected date and extent, each with Download, Copy URL and Add to cart. A floating
-// dialog next to the button on wide screens, a bottom sheet on phones.
+// Download menu for one layer: each of its downloads (config `downloads`) for the selected date and extent,
+// with Download, Copy URL and Add to cart. A floating dialog next to the button on wide screens, a bottom
+// sheet on phones.
 import { html, css, nothing } from "lit";
 import { CwElement } from "../base";
 import type { LayerConfig, LayerInstance } from "../../core/types";
-import { METHOD_LABELS, type DataMethod } from "../../services/dataAccess";
 import { icon } from "../icons";
 import "./cw-extent-setting";
 import { addToCart, downloadSettings, linksFor, requestFor, triggerDownload } from "./dataAccessState";
-
-const HELP: Record<DataMethod, string> = {
-  fileserver: "The whole NetCDF file for the date, whatever the extent.",
-  ncss: "Cut to the extent on the server; NetCDF.",
-  erddap: "Cut to the extent (and date range) in ERDDAP; NetCDF.",
-};
 
 export class CwDataMenu extends CwElement {
   static override properties = {
@@ -141,16 +134,14 @@ export class CwDataMenu extends CwElement {
               ${links.map(
                 (l) =>
                   html`<li>
-                    <div class="m-title">${METHOD_LABELS[l.method]}</div>
-                    <div class="muted m-help">${HELP[l.method]}</div>
-                    <code class="url" tabindex="0" aria-label=${`${METHOD_LABELS[l.method]} URL`}
-                      >${l.url}</code
-                    >
+                    <div class="m-title">${l.label}</div>
+                    ${l.help ? html`<div class="muted m-help">${l.help}</div>` : nothing}
+                    <code class="url" tabindex="0" aria-label=${`${l.label} URL`}>${l.url}</code>
                     <div class="row">
                       <button
                         class="btn primary"
                         data-act="download"
-                        aria-label=${`Download ${METHOD_LABELS[l.method]}`}
+                        aria-label=${`Download ${l.label}`}
                         @click=${() => {
                           triggerDownload(l.url, l.filename);
                           this.notice = `Download started: ${l.filename}`;
@@ -161,7 +152,7 @@ export class CwDataMenu extends CwElement {
                       <button
                         class="btn"
                         data-act="copy"
-                        aria-label=${`Copy URL for ${METHOD_LABELS[l.method]}`}
+                        aria-label=${`Copy URL for ${l.label}`}
                         @click=${() => this.copy(l.url)}
                       >
                         ${icon("copy")} Copy URL
@@ -169,8 +160,8 @@ export class CwDataMenu extends CwElement {
                       <button
                         class="btn"
                         data-act="cart"
-                        aria-label=${`Add to cart: ${METHOD_LABELS[l.method]}`}
-                        @click=${() => (this.notice = addToCart(cfg, req, l))}
+                        aria-label=${`Add to cart: ${l.label}`}
+                        @click=${() => (this.notice = addToCart(cfg, l))}
                       >
                         ${icon("cart")} Add to cart
                       </button>

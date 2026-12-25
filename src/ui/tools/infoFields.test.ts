@@ -23,7 +23,7 @@ const cfg: LayerConfig = {
     doi: "doi.org/10.1/abc",
     sampleImage: "https://example.test/x.png",
     metadataUrl: "https://example.test/iso",
-    coverageUrl: "https://example.test/wcs?request=GetCapabilities",
+    coverageUrl: "https://example.test/coverage.xml",
   },
   source: {
     type: "thredds-wms",
@@ -34,7 +34,6 @@ const cfg: LayerConfig = {
     time: { code: "d", step: "P1D" },
   },
   style: { palette: "p", min: 0, max: 1, scale: "linear", sliderMin: 0, sliderMax: 1, units: "degC" },
-  data: { erddapSubset: "https://example.test/erddap/griddap/abc123.nc?v%5B(S)%5D" },
 };
 
 describe("info content", () => {
@@ -55,17 +54,12 @@ describe("info content", () => {
       { label: "Latest available", value: "Dec 13, 2026" },
       { label: "Units", value: "degC", kind: "units" },
     ]);
-    expect(c.links.map((l) => l.label)).toEqual([
-      "Product page",
-      "DOI",
-      "ISO metadata",
-      "Coverage (THREDDS WCS GetCapabilities)",
-    ]);
+    expect(c.links.map((l) => l.label)).toEqual(["Product page", "DOI", "Metadata", "Coverage document"]);
     expect(c.links[1]!.url).toBe("https://doi.org/10.1/abc");
     expect(c.coverageDoc).toBe(true);
   });
   it("omits what config lacks", () => {
-    const c = infoContent({ ...cfg, info: undefined, data: undefined, description: undefined });
+    const c = infoContent({ ...cfg, info: undefined, description: undefined });
     expect(c.links).toEqual([]);
     expect(c.sampleImage).toBeUndefined();
     expect(c.coverageDoc).toBe(false);

@@ -251,11 +251,6 @@
         }
       }
     },
-    "erddapBase": {
-      "type": "string",
-      "format": "uri",
-      "pattern": "/griddap/$"
-    },
     "links": {
       "type": "array",
       "items": {

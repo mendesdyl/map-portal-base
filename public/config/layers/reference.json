@@ -17,7 +17,53 @@
     },
     {
       "id": "ref-mpa",
-      "popup": {"title": ["{Site_Name}"], "fields": [{"field": "Gov_Level", "label": "Government level"}, {"field": "State", "label": "State"}, {"field": "Mgmt_Agen", "label": "Managed by"}, {"field": "Prot_Lvl", "label": "Protection level"}, {"field": "Fish_Rstr", "label": "Fishing"}, {"field": "Pri_Con_Fo", "label": "Conservation focus"}, {"field": "Estab_Yr", "label": "Established"}, {"field": "AreaMar", "label": "Marine area", "units": "km²", "format": "number"}], "links": [{"href": "{URL}", "label": "Website"}]},
+      "popup": {
+        "title": [
+          "{Site_Name}"
+        ],
+        "fields": [
+          {
+            "field": "Gov_Level",
+            "label": "Government level"
+          },
+          {
+            "field": "State",
+            "label": "State"
+          },
+          {
+            "field": "Mgmt_Agen",
+            "label": "Managed by"
+          },
+          {
+            "field": "Prot_Lvl",
+            "label": "Protection level"
+          },
+          {
+            "field": "Fish_Rstr",
+            "label": "Fishing"
+          },
+          {
+            "field": "Pri_Con_Fo",
+            "label": "Conservation focus"
+          },
+          {
+            "field": "Estab_Yr",
+            "label": "Established"
+          },
+          {
+            "field": "AreaMar",
+            "label": "Marine area",
+            "units": "km²",
+            "format": "number"
+          }
+        ],
+        "links": [
+          {
+            "href": "{URL}",
+            "label": "Website"
+          }
+        ]
+      },
       "legacyId": "NMS",
       "title": "US Marine Protected Areas and National Marine Sanctuaries",
       "group": "reference",
@@ -37,7 +83,19 @@
     },
     {
       "id": "ref-lme",
-      "popup": {"description": "fields", "hide": ["FID", "LME_NAME", "SUM_GIS_KM", "Shape_Leng", "InPoly_FID", "SimPgnFlag", "MaxSimpTol", "MinSimpTol"]},
+      "popup": {
+        "description": "fields",
+        "hide": [
+          "FID",
+          "LME_NAME",
+          "SUM_GIS_KM",
+          "Shape_Leng",
+          "InPoly_FID",
+          "SimPgnFlag",
+          "MaxSimpTol",
+          "MinSimpTol"
+        ]
+      },
       "legacyId": "LME",
       "title": "Large Marine Ecosystems",
       "group": "reference",
@@ -78,7 +136,9 @@
       "status": "active",
       "description": "Coastline outlines from NASA GIBS (Worldview's Coastlines layer, OpenStreetMap data). Replaces the NGDC reference/coastlines service, which is gone.",
       "attribution": "NASA EOSDIS GIBS, OpenStreetMap contributors",
-      "info": { "url": "https://nasa-gibs.github.io/gibs-api-docs/available-visualizations/#visualization-product-catalog" },
+      "info": {
+        "url": "https://nasa-gibs.github.io/gibs-api-docs/available-visualizations/#visualization-product-catalog"
+      },
       "source": {
         "type": "xyz-time",
         "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Coastlines/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png",
@@ -99,7 +159,9 @@
       "status": "active",
       "description": "Country borders with coastlines from NASA GIBS (Worldview's Reference Features layer, OpenStreetMap data). Replaces the NGDC reference/world_countries_overlay service, which is gone.",
       "attribution": "NASA EOSDIS GIBS, OpenStreetMap contributors",
-      "info": { "url": "https://nasa-gibs.github.io/gibs-api-docs/available-visualizations/#visualization-product-catalog" },
+      "info": {
+        "url": "https://nasa-gibs.github.io/gibs-api-docs/available-visualizations/#visualization-product-catalog"
+      },
       "source": {
         "type": "xyz-time",
         "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Reference_Features/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png",
@@ -112,7 +174,17 @@
     },
     {
       "id": "ref-currents",
-      "popup": {"title": ["{NAME}"], "fields": [{"field": "TEMP", "label": "Temperature"}]},
+      "popup": {
+        "title": [
+          "{NAME}"
+        ],
+        "fields": [
+          {
+            "field": "TEMP",
+            "label": "Temperature"
+          }
+        ]
+      },
       "legacyId": "gcurrents",
       "title": "Global common currents",
       "group": "reference",
@@ -131,7 +203,9 @@
     },
     {
       "id": "ref-mgrs",
-      "popup": {"description": false},
+      "popup": {
+        "description": false
+      },
       "legacyId": "S2regions",
       "title": "Military Grid Reference System (Sentinel-2 / Landsat tiles)",
       "group": "reference",
@@ -146,7 +220,11 @@
     },
     {
       "id": "ref-regions",
-      "popup": {"title": ["VIIRS sector {name}"]},
+      "popup": {
+        "title": [
+          "VIIRS sector {name}"
+        ]
+      },
       "legacyId": "cwregions",
       "title": "CoastWatch regions (VIIRS sectors)",
       "group": "reference",
@@ -189,7 +267,16 @@
     },
     {
       "id": "ref-cruise-track",
-      "popup": {"title": ["Cruise track"], "description": "fields", "hide": ["FID", "Shape_Leng"]},
+      "popup": {
+        "title": [
+          "Cruise track"
+        ],
+        "description": "fields",
+        "hide": [
+          "FID",
+          "Shape_Leng"
+        ]
+      },
       "legacyId": "ctrack",
       "title": "NOAA ocean color cruise track (2019)",
       "group": "reference",
@@ -204,7 +291,17 @@
     },
     {
       "id": "ref-cruise-stations",
-      "popup": {"title": ["Station {name}"], "description": "fields", "hide": ["FID", "Station", "Date_FULL"]},
+      "popup": {
+        "title": [
+          "Station {name}"
+        ],
+        "description": "fields",
+        "hide": [
+          "FID",
+          "Station",
+          "Date_FULL"
+        ]
+      },
       "legacyId": "cpoint",
       "title": "NOAA ocean color cruise stations (2019)",
       "group": "reference",
@@ -219,7 +316,21 @@
     },
     {
       "id": "ref-ndbc",
-      "popup": {"title": ["{name} ({id})", "{id}"], "fields": [{"field": "obs", "label": "Observed", "split": "; "}], "linksField": "links", "description": false},
+      "popup": {
+        "title": [
+          "{name} ({id})",
+          "{id}"
+        ],
+        "fields": [
+          {
+            "field": "obs",
+            "label": "Observed",
+            "split": "; "
+          }
+        ],
+        "linksField": "links",
+        "description": false
+      },
       "legacyId": "NDBCbuoys",
       "title": "NDBC buoy observations (by owner)",
       "group": "reference",
@@ -257,7 +368,19 @@
     },
     {
       "id": "ref-storms",
-      "popup": {"title": ["{stormName}", "{name}"], "fields": [{"field": "kind", "label": "Type"}], "description": false},
+      "popup": {
+        "title": [
+          "{stormName}",
+          "{name}"
+        ],
+        "fields": [
+          {
+            "field": "kind",
+            "label": "Type"
+          }
+        ],
+        "description": false
+      },
       "legacyId": "cyclone",
       "title": "Tropical cyclones (NHC Storm Watcher)",
       "group": "reference",
