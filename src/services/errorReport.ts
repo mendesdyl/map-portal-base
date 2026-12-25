@@ -46,8 +46,10 @@ export function readList<T>(list: unknown, read: (entry: unknown) => T | null, w
   return out;
 }
 
-const hasPlace = (feature: unknown): true | null =>
-  (feature as { geometry?: { type?: unknown } | null } | null)?.geometry?.type ? true : null;
+type MaybeFeature = { geometry?: { type?: unknown } | null } | null;
+const hasPlace = (feature: unknown): true | null => ((feature as MaybeFeature)?.geometry?.type ? true : null);
+/** `geometry: null` is how GeoJSON says that a feature has no place (RFC 7946, 3.2). */
+const saysNoPlace = (feature: unknown) => (feature as MaybeFeature)?.geometry === null;
 
 /**
  * Throws for an error report and for JSON that is not GeoJSON. OpenLayers does not: it takes any object for a
@@ -59,5 +61,7 @@ export function checkGeoJson(json: unknown): void {
   const { type, features } = Object(json) as { type?: unknown; features?: unknown };
   if (typeof type !== "string") throw new Error("not a GeoJSON file");
   const one = type === "Feature" ? json : { geometry: json };
-  readList(type === "FeatureCollection" ? features : [one], hasPlace, "features");
+  const list = type === "FeatureCollection" ? features : [one];
+  if (Array.isArray(list) && list.every(saysNoPlace)) return;
+  readList(list, hasPlace, "features");
 }

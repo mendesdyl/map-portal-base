@@ -22,6 +22,7 @@ export function kmlText(bytes: Uint8Array): string {
 const PROJ = { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" } as const;
 
 const KML_NAMESPACE = "http://www.opengis.net/kml/2.2";
+const GEOMETRY = /^(Point|LineString|LinearRing|Polygon|Model|Track|Multi(Geometry|Track))$/;
 
 /**
  * The same text with the prefixes declared that it uses without saying what they stand for. They then count as KML,
@@ -64,8 +65,9 @@ export function parseKml(text: string): Feature[] {
   if (first !== "kml" && !isPart) throw new Error(reportedError(text) ?? "not a KML file");
   if (tags.includes("parsererror")) throw new Error("the KML file is damaged or not complete");
   const features = new KML({ extractStyles: true, showPointNames: false }).readFeatures(doc, PROJ);
-  if (!features.some((f) => f.getGeometry()) && tags.includes("Placemark"))
-    throw new Error("none of the placemarks can be read");
+  // A placemark may have only a name. One with a place that cannot be read is something else.
+  const unread = tags.includes("Placemark") && (!features.length || tags.some((tag) => GEOMETRY.test(tag)));
+  if (unread && !features.some((f) => f.getGeometry())) throw new Error("none of the placemarks can be read");
   return features;
 }
 

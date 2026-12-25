@@ -62,6 +62,8 @@ describe("checkGeoJson", () => {
       collection([]),
       collection([feature]),
       collection([noPlace, feature]),
+      collection([noPlace, noPlace]), // RFC 7946, 3.2: a feature without a location
+      noPlace,
       feature,
       point,
     ])
@@ -75,8 +77,16 @@ describe("checkGeoJson", () => {
       expect(() => checkGeoJson(json)).toThrow("not a GeoJSON file");
     for (const features of [undefined, null, {}, "none"])
       expect(() => checkGeoJson(collection(features))).toThrow("not a list of features");
-    for (const features of [[{}], [null], [{ ...feature, geometry: null }]])
+    const { geometry: _, ...lacksIt } = feature;
+    const noPlace = { ...feature, geometry: null };
+    for (const features of [
+      [{}],
+      [null],
+      [lacksIt],
+      [noPlace, lacksIt],
+      [noPlace, { ...feature, geometry: {} }],
+    ])
       expect(() => checkGeoJson(collection(features))).toThrow("none of the features can be read");
-    expect(() => checkGeoJson({ ...feature, geometry: null })).toThrow("none of the features can be read");
+    expect(() => checkGeoJson(lacksIt)).toThrow("none of the features can be read");
   });
 });

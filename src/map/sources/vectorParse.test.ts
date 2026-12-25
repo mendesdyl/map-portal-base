@@ -58,8 +58,25 @@ describe("parseKml", () => {
       expect(() => parseKml(whole.slice(0, end))).toThrow("not complete");
   });
   it("placemarks that cannot be read are not an empty file", () => {
-    for (const text of [kml(place("A"), "http://www.opengis.net/kml/9.9"), kml("<Placemark></Placemark>")])
-      expect(() => parseKml(text)).toThrow("none of the placemarks can be read");
+    const nameOnly = "<Placemark><name>A</name></Placemark>";
+    for (const text of [
+      kml(place("A"), "http://www.opengis.net/kml/9.9"),
+      kml(nameOnly, "http://www.opengis.net/kml/9.9"),
+      kml(place("A").replace("10,20", "here")),
+      kml(nameOnly + place("B").replace("10,20", "here")),
+      kml(place("A").replaceAll("Point", "Model")),
+    ])
+      expect(() => parseKml(text), text).toThrow("none of the placemarks can be read");
+  });
+  it("placemarks may have no place, and then there is nothing to draw", () => {
+    const placed = (text: string) => parseKml(text).filter((f) => f.getGeometry());
+    for (const text of [
+      kml("<Placemark><name>No active storms</name></Placemark>"),
+      kml("<Placemark></Placemark>"),
+      "<Placemark><name>A</name></Placemark>",
+    ])
+      expect(placed(text), text).toEqual([]);
+    expect(placed(kml("<Placemark><name>A</name></Placemark>" + place("B")))).toHaveLength(1);
   });
 });
 
@@ -71,6 +88,8 @@ describe("parseGeoJson", () => {
       1,
     );
     expect(parseGeoJson(collection([]))).toEqual([]);
+    const [noPlace] = parseGeoJson(collection([{ type: "Feature", properties: {}, geometry: null }]));
+    expect(noPlace?.getGeometry()).toBeFalsy();
     for (const text of ["", "{}", "[]", "null", "<html></html>", collection({}), collection([{}])])
       expect(() => parseGeoJson(text), text).toThrow();
   });

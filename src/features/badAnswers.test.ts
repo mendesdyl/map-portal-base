@@ -77,7 +77,7 @@ const kmz = (doc: string) => zipSync({ "doc.kml": strToU8(doc) });
 const GPX = `<?xml version="1.0"?><gpx version="1.1" creator="x"><wpt lat="20" lon="10"><name>Alpha</name></wpt></gpx>`;
 const WRONG_KML = [
   GPX,
-  KML(place("")), // no place at all
+  KML(place("<Point><coordinates>here</coordinates></Point>")), // a place that cannot be read
   GOOD_KML.replace("kml/2.2", "kml/9.9"), // not a version that can be read
 ];
 const collection = (features: Body) => ({ type: "FeatureCollection", features });
