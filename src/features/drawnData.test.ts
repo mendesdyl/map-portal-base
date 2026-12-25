@@ -412,12 +412,19 @@ describe("while a click waits", () => {
   });
 
   it("the answer is that of the service that took over", async () => {
-    data = (url) => (url.includes("backup") ? kml(HERE) : new Response("", { status: 503 }));
+    const give: ((r: Response) => void)[] = [];
+    data = () => new Promise((r) => give.push(r));
     const source = { type: "kml", url: `${CORS}/backup.kml`, format: "kml" };
-    const { click, text, finds } = await startKind(kmlKind, {
+    const { click, text, says, finds } = await startKind(kmlKind, {
       fallbacks: [{ service: "b", product: "p", source }],
     });
     click();
+    await says("Checking Data…");
+    give[0]!(new Response("", { status: 503 }));
+    await vi.waitFor(() => expect(give).toHaveLength(2));
+    await settle();
+    expect(text()).toContain("Checking Data…");
+    give[1]!(kml(HERE));
     await finds("Alpha");
     expect(text()).not.toContain("did not answer");
   });

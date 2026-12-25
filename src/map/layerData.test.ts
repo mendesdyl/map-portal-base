@@ -35,6 +35,17 @@ describe("createLayerData", () => {
     expect(await answer).toEqual(failed("second"));
   });
 
+  it("waits for an area on its way that has the place, where another one failed", async () => {
+    const data = createLayerData();
+    const beside = data.load([5, 5, 20, 20]);
+    data.load(small).failed("down");
+    const answer = data.dataAt([7, 7]);
+    expect(answer).toBeInstanceOf(Promise);
+    expect(data.dataAt([2, 2])).toEqual(failed("down"));
+    beside.done();
+    expect(await answer).toBeUndefined();
+  });
+
   it("a load of everything takes the place of the one before", async () => {
     const data = createLayerData();
     const old = data.load();

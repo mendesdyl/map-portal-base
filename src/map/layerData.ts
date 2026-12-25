@@ -50,7 +50,7 @@ export function createLayerData(): LayerData {
     dataAt,
     load(area) {
       const part: Part = { area: area ?? null, end: null };
-      // What failed there is being tried again, so its reason has had its day.
+      // What failed there is being tried again. A map that keeps trying must not make the list longer each time.
       const old = ({ area: a, end }: Part) => end && end !== "there" && a && area && containsExtent(area, a);
       parts = area ? [...parts.filter((p) => !old(p)), part] : [part];
       const finish = (end: "there" | Failed) => {
