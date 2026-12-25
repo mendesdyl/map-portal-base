@@ -70,7 +70,12 @@ part out or bring its own under the same name.
 | `urlField(field)`                | one more value per layer in the link                                                       |
 
 A name or shortcut that is taken is an error that names both features. A layer whose source type nobody brought gets a message,
-and the others go on.
+and the others go on. A part that throws later takes nothing with it but itself: the console names the feature, and where the
+user meets it (a legend, a button, a panel, a row in the popup) it says so.
+
+`mount` must be in the page. `signal` in the options takes the portal away at once, like `dispose()`, also while it starts; then
+`startPortal` rejects with the signal's reason. A config file that does not arrive within 15 seconds is an error. `dispose()` runs
+every step and then reports the errors together.
 
 **Several portals on a page.** Each `startPortal` call makes its own registry (`src/ui/registry.ts`) and its own context
 (`src/ui/context.ts`); there is nothing to register with outside it. So:
@@ -78,8 +83,13 @@ and the others go on.
 - The second portal needs an `id`. It prefixes the names of what is kept in the browser (`mp.cart` becomes `<id>:mp.cart`).
 - One portal keeps its state in the page's address; the others start with `urlSync: false`.
 - A component never looks for elements in `document` and never sends window events: it asks `ctx.shell`, `ctx.tour` or
-  `ctx.scope`. `Scope.hears(event)` says whether a key pressed on the page is for this portal; `Scope.signal` ends its listeners.
-- Module-level state is allowed only for caches of what an address returned and for counters. `scripts/boundary.test.mjs` has the list.
+  `ctx.scope`. `Scope.hears(event)` says whether a key pressed on the page is for this portal: it happened inside, or outside all of
+  them and this one was last pressed or focused (the first one when none was). `Scope.signal` ends its listeners.
+- Module-level state is allowed only for caches of what an address gives anybody and for counters. `scripts/boundary.test.mjs` has the
+  list. What came back for a user's key, or a request that failed, stays in its portal.
+- **Smallest width, for now.** A portal that fills the window works from 320 px. The layout follows the window (`vw`, media queries), not
+  the portal, so one that is narrower than the window needs 960 px, or 680 px when it has no notices and no tour: below that the parts
+  cover each other or stick out.
 
 **Checking the config of a feature's source type.** The feature ships a JSON Schema for its `source`, and
 `pnpm validate:config --source <schema file>` adds it to `schemas/layers.schema.json`. `src/fixtures/pinsFeature.ts` with
@@ -155,7 +165,7 @@ the table above. Where the built-in parts are:
 - **Panels**: `src/ui/panels/`, listed in `src/features/standardPanels.ts`. All but Layers and Basemaps load on first use.
 - **Layer tools** (description, palette, download, cart, study copy): `src/ui/tools/`, listed in `src/features/layerTools.ts`. They show on the layer's row and card.
 - **Legends**: layers we paint ourselves get their scale from their palette; others show `legend.url`, or what their type's legend builder gives.
-- **Clicks**: `src/map/identify.ts` asks every provider that applies. Each keeps its own `Answer` (`src/core/answer.ts`: ok, none or failed), so a service that did not answer is named and never reads as "nothing here".
+- **Clicks**: `src/map/identify.ts` asks every provider that applies. Each keeps its own `Answer` (`src/core/answer.ts`: ok, none or failed), so a service that did not answer is named and never reads as "nothing here". The popup accounts for all of them from the start (checking, nothing here, or why there is no answer), and a silent one counts as failed after `fallback.timeoutMs`.
 - **Movable windows**: `src/ui/mp-float-window.ts` is a generic non-modal dialog (drag, keyboard move and resize, Esc, bottom sheet on phones). Geometry is in `src/ui/floatMath.ts`; sizes come from `app.json` `ui.windows.<id>`, never from components.
 
 Colours come from the tokens in `src/theme.css`. Details and accessibility rules: [src/ui/CLAUDE.md](src/ui/CLAUDE.md).

@@ -40,7 +40,8 @@ import { hasDate } from "./url/codec";
 export interface PortalOptions {
   /**
    * The element the portal goes in. It must be in the page (not in a shadow root, where the portal's styles do
-   * not reach). The portal fills it, so give it a size. What is in it already stays.
+   * not reach). The portal fills it, so give it a size. What is in it already stays. For now a portal that is
+   * narrower than the window needs 960 px (680 px without notices and a tour), as the layout follows the window.
    */
   mount: HTMLElement;
   /** Address of the folder with app.json. Snapshots are looked up from the folder above it. */

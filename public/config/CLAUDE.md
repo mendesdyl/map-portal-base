@@ -16,7 +16,7 @@ small neutral demo that uses every source type once; a site replaces them.
 - `layerFiles`, the other files by name (`toolkitFile`, `servicesFile`, ...), and `modules` to turn a panel off.
 - `hosts.<host>`: `cors: true` only after you have seen an `Access-Control-Allow-Origin` response header; `service` ties its layers
   to an entry of `services.json`; `maxConnections` only for HTTP/1.1 hosts (see `src/map/CLAUDE.md`).
-- `fallback`: when a layer moves on to its next service (`failures`, `timeoutMs`).
+- `fallback`: when a layer moves on to its next service (`failures`, `timeoutMs`). After `timeoutMs` a click counts a silent service as failed too.
 - `ui.windows.<id>`: size (`width`, `height`, `minWidth`, `minHeight`), `phoneHeight` and first `anchor`/`x`/`y` of a movable window (`palette`).
 - `ui.maxPanelHeight` (fraction of window height, 0.3 to 1, default 0.6): tallest the left drawer may be on desktop (never below 240px; phones use the full sheet). `ui.legend.startCollapsed` (default true): the legend loads showing only its Legend (N) toggle and close button; phones always do.
 - `ui.dateBar.collapseBelowHeight`: viewport height (CSS px, default 420, 0 = off) below which the date bar retracts to its pill.

@@ -8,7 +8,7 @@
 - What belongs to one map (point query, my data) is kept on the map with `perMap.ts`, never in a module.
 - **Clicks**: `identify.ts` has the provider types and `ask()`. Return `none` only when the source really
   answered that nothing is here; throw, or return `failed`, for everything else. An HTTP 200 with an error
-  in it is a failure too (`arcgisQuery.ts`).
+  in it is a failure too (`arcgisQuery.ts`). `ask()` ends a service that stays silent, and `providersFor()` one that breaks on `applies`.
 - `layerSync.ts` owns create / update / reorder / dispose. Factories only build the OL layer and
   implement `update(inst, state)` for style and date changes. Opacity, visibility and z-index are
   applied by layerSync for every layer.
@@ -57,10 +57,11 @@ Point values are `serviceValue.ts`; requests and parsers are pure in `services/s
 
 - **Never scale or colour-manage a picture before decoding it** (`readPixels.ts`, `interpolate: false`).
 - **GIBS** colours are inverted with the published colour map (`services/gibsColormap.ts`), so values are
-  classes. No GetFeatureInfo. The request never depends on the style.
+  classes. No GetFeatureInfo. The request never depends on the style. Each portal has its own colour maps, made in
+  `standardSources`; a picture asked for with a key stays with its layer.
 - Take a tile's `z/x/y` from its URL, never from `tile.getTileCoord()`: only the URL has the column wrapped at the
   date line, and asking for column -1 fails fast enough to trigger a fallback.
-- A second service of this kind is a new source file that gives `repaintedTiles()` its request and a decoder from
+- A second service of this kind is a new source file that gives `repaintedLayer()` its request and a decoder from
   pixel to value, brought with the trait `repainted: true`.
 
 ## Fallback services
