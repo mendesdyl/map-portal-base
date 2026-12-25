@@ -9,6 +9,7 @@ import { fromLonLat } from "ol/proj";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import type { LayerConfig, SnapshotPointsSource, VectorSymbol } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
+import { readList } from "../../services/errorReport";
 import type { LegendBuilder } from "../../services/legend";
 import { colorFor } from "../../services/pointClasses";
 import { createLayerData } from "../layerData";
@@ -18,21 +19,24 @@ import { MISSING, snapshotMissing } from "./snapshotVector";
 
 type PointsCfg = LayerConfig & { source: SnapshotPointsSource };
 
-/** Features for the records of a snapshot (EPSG:3857). Records without a numeric position are skipped. */
+/**
+ * Features for the records of a snapshot (EPSG:3857); none for an empty list. Records without a numeric position
+ * are skipped. Throws when there is no list, or when no record in it has a position.
+ */
 export function pointFeatures(json: unknown, src: SnapshotPointsSource): Feature<Point>[] {
-  const list = (json as Record<string, unknown> | null)?.[src.records];
-  if (!Array.isArray(list)) return [];
   const [idKey, lonKey, latKey] = [src.idField ?? "id", src.lonField ?? "lon", src.latField ?? "lat"];
-  const out: Feature<Point>[] = [];
-  for (const rec of list as Record<string, unknown>[]) {
+  let count = 0;
+  const read = (entry: unknown): Feature<Point> | null => {
+    const rec = Object(entry) as Record<string, unknown>;
     const lon = rec[lonKey];
     const lat = rec[latKey];
-    if (typeof lon !== "number" || typeof lat !== "number") continue;
+    if (typeof lon !== "number" || typeof lat !== "number") return null;
     const f = new Feature({ ...rec, geometry: new Point(fromLonLat([lon, lat])) });
-    f.setId(String(rec[idKey] ?? out.length));
-    out.push(f as Feature<Point>);
-  }
-  return out;
+    f.setId(String(rec[idKey] ?? count));
+    count++;
+    return f as Feature<Point>;
+  };
+  return readList((json as Record<string, unknown> | null)?.[src.records], read, src.records);
 }
 
 function circle(symbol: VectorSymbol | undefined, fill: string | null): Style {
@@ -92,7 +96,6 @@ export const snapshotPointsLayer: LayerFactory = (cfg, inst, _state, ctx) => {
       const text = await res.text();
       if (!res.ok || looksLikeHtml(text)) throw new Error("missing");
       const features = pointFeatures(JSON.parse(text), src);
-      if (features.length === 0) throw new Error("empty");
       if (disposed) return;
       source.addFeatures(features);
       all.done();

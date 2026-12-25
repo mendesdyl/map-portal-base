@@ -3,6 +3,7 @@
 // HTML description (services/sanitizeHtml.ts) and fetches the live reading (services/featureLive.ts).
 import type { LayerConfig, LonLat, PopupConfig, PopupField, SourceTraits } from "../core/types";
 import { descriptionFields, isBlankValue } from "./descriptionFields";
+import { jsonError, readList } from "./errorReport";
 
 /** A feature as the popup sees it: its id (KML Placemark id, GeoJSON id, OBJECTID) and its attributes. */
 export interface FeatureInput {
@@ -275,16 +276,15 @@ export function arcgisQueryUrl(
 
 /** The features of an ArcGIS query answer. Throws on an error, which ArcGIS sends with status 200. */
 export function parseArcgisQuery(json: unknown): FeatureInput[] {
-  const doc = json as { features?: unknown; error?: { code?: unknown; message?: unknown } } | null;
-  if (doc?.error) throw new Error(String(doc.error.message || doc.error.code || "error"));
-  const list = doc?.features;
-  if (!Array.isArray(list)) throw new Error("not a list of features");
-  return list.flatMap((f: unknown) => {
+  const error = jsonError(json);
+  if (error) throw new Error(error);
+  const read = (f: unknown): FeatureInput | null => {
     const props = (f as { attributes?: unknown } | null)?.attributes;
-    if (!props || typeof props !== "object") return [];
+    if (!props || typeof props !== "object") return null;
     const a = props as Record<string, unknown>;
     const id = a["OBJECTID"] ?? a["objectid"] ?? a["FID"] ?? null;
     const geometry = esriGeometry((f as { geometry?: unknown }).geometry);
-    return [{ id: id === null ? null : String(id), props: a, ...(geometry ? { geometry } : {}) }];
-  });
+    return { id: id === null ? null : String(id), props: a, ...(geometry ? { geometry } : {}) };
+  };
+  return readList((json as { features?: unknown } | null)?.features, read, "features");
 }

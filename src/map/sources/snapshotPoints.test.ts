@@ -32,9 +32,12 @@ describe("pointFeatures", () => {
     expect(fs[0]!.get("name")).toBe("One");
     expect(fs[0]!.getGeometry()!.getCoordinates()[0]).toBeCloseTo(-7825760, -2);
   });
-  it("returns nothing for a missing key or a non-object", () => {
-    expect(pointFeatures({}, src)).toEqual([]);
-    expect(pointFeatures(null, src)).toEqual([]);
+  it("tells an empty list from a file that cannot be read", () => {
+    expect(pointFeatures({ ponds: [] }, src)).toEqual([]);
+    for (const bad of [{}, null, [], { ponds: {} }])
+      expect(() => pointFeatures(bad, src)).toThrow("not a list of ponds");
+    for (const ponds of [[null], [{ id: "A-1", lon: "10", lat: "20" }]])
+      expect(() => pointFeatures({ ponds }, src)).toThrow("none of the ponds can be read");
   });
 });
 

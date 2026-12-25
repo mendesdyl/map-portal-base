@@ -27,6 +27,7 @@ import {
   type UserFeature,
   type UserFeatureCollection,
 } from "../services/userData";
+import { checkGeoJson } from "../services/errorReport";
 import { classifyArcgisUrl, featureQueryUrl } from "../services/userDataArcgis";
 import { csvToFeatures } from "../services/userDataCsv";
 import { exportFileName, toGeoJson, toKml, type ExportLayer } from "../services/userDataExport";
@@ -256,12 +257,11 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
           fetchText(q)
             .then((text) => {
               const doc = JSON.parse(text) as {
-                error?: { message?: string };
                 exceededTransferLimit?: boolean;
                 properties?: { exceededTransferLimit?: boolean };
               };
-              if (doc.error) throw new UserDataError(doc.error.message ?? "the service refused the query");
-              const fs = GJ.readFeatures(text, { featureProjection: projection });
+              checkGeoJson(doc);
+              const fs = GJ.readFeatures(doc, { featureProjection: projection });
               source.addFeatures(fs);
               success?.(fs);
               if (doc.exceededTransferLimit || doc.properties?.exceededTransferLimit)

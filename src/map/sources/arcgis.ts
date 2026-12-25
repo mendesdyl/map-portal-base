@@ -15,6 +15,7 @@ import { failed } from "../../core/answer";
 import { isCorsHost } from "../../core/config";
 import type { ArcGisServiceSource, LayerConfig } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
+import { jsonError, readList } from "../../services/errorReport";
 import { whyNoAnswer } from "../../services/request";
 import { createLayerData } from "../layerData";
 import type { LayerContext, LayerFactory } from "../registry";
@@ -168,8 +169,11 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     fetch(featureQueryUrl(src.url, extent, resolution))
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = (await res.json()) as { error?: { message?: string }; exceededTransferLimit?: boolean };
-        if (json.error) throw new Error(json.error.message ?? "service error");
+        const json = (await res.json()) as { features?: unknown; exceededTransferLimit?: boolean } | null;
+        const error = jsonError(json);
+        if (error) throw new Error(error);
+        // OpenLayers reads anything else as a feature without a place, or as an empty list.
+        readList(json?.features, (f) => (f as { geometry?: object } | null)?.geometry ?? null, "features");
         const features = format.readFeatures(json, {
           featureProjection: projection,
           dataProjection: "EPSG:3857",
@@ -178,7 +182,7 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
         applySymbol(features, src.symbol);
         source.addFeatures(features);
         success?.(features);
-        if (json.exceededTransferLimit) {
+        if (json?.exceededTransferLimit) {
           here.failed(`only the first ${features.length} features here are shown`);
           ctx.status({
             level: "info",

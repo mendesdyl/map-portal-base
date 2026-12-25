@@ -1,0 +1,62 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vitest";
+import { parseGeoJson, parseKml } from "./vectorParse";
+
+const kml = (inside: string, ns = "http://www.opengis.net/kml/2.2") =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="${ns}"><Document>${inside}</Document></kml>\n`;
+const place = (name: string) =>
+  `<Placemark><name>${name}</name><Point><coordinates>10,20</coordinates></Point></Placemark>`;
+
+describe("parseKml", () => {
+  it("reads the placemarks of a KML file, whatever its version or prefix", () => {
+    const names = (text: string) => parseKml(text).map((f) => f.get("name") as string);
+    expect(names(kml(place("A") + place("B")))).toEqual(["A", "B"]);
+    expect(names(kml(place("A"), "http://earth.google.com/kml/2.1"))).toEqual(["A"]);
+    expect(names(`<kml>${place("A")}</kml>`)).toEqual(["A"]);
+    const prefixed = kml(place("A"))
+      .replace(/(<\/?)(\w)/g, "$1k:$2")
+      .replace("xmlns=", "xmlns:k=");
+    expect(names(prefixed)).toEqual(["A"]);
+  });
+  it("a file without placemarks has nothing", () => {
+    expect(parseKml(kml(""))).toEqual([]);
+    expect(parseKml(kml("<name>Closed areas</name><Folder></Folder>"))).toEqual([]);
+  });
+  it("other text is not a KML file; an error report speaks for itself", () => {
+    for (const text of [
+      "",
+      " \n",
+      "Service Unavailable",
+      "<html><body>no</body></html>",
+      "<gpx></gpx>",
+      `{"a":1}`,
+    ])
+      expect(() => parseKml(text), text).toThrow("not a KML file");
+    const json = { error: { code: 400, message: "Failed to execute query.", details: [] } };
+    expect(() => parseKml(JSON.stringify(json))).toThrow(/^Failed to execute query\.$/);
+    const xml = `<?xml version="1.0"?><ServiceExceptionReport><ServiceException>No such layer</ServiceException></ServiceExceptionReport>`;
+    expect(() => parseKml(xml)).toThrow(/^No such layer$/);
+  });
+  it("half a file is a failure, also when its first placemarks can be read", () => {
+    const whole = kml(place("A") + place("B"));
+    for (const end of [whole.indexOf("<name>B"), whole.indexOf("</Document>"), whole.indexOf("<Placemark>")])
+      expect(() => parseKml(whole.slice(0, end))).toThrow("not complete");
+  });
+  it("placemarks that cannot be read are not an empty file", () => {
+    for (const text of [kml(place("A"), "http://www.opengis.net/kml/9.9"), kml("<Placemark></Placemark>")])
+      expect(() => parseKml(text)).toThrow("none of the placemarks can be read");
+  });
+});
+
+describe("parseGeoJson", () => {
+  it("reads a collection, and refuses what is no GeoJSON", () => {
+    const geometry = { type: "Point", coordinates: [10, 20] };
+    const collection = (features: unknown) => JSON.stringify({ type: "FeatureCollection", features });
+    expect(parseGeoJson(collection([{ type: "Feature", properties: { name: "A" }, geometry }]))).toHaveLength(
+      1,
+    );
+    expect(parseGeoJson(collection([]))).toEqual([]);
+    for (const text of ["", "{}", "[]", "null", "<html></html>", collection({}), collection([{}])])
+      expect(() => parseGeoJson(text), text).toThrow();
+  });
+});
