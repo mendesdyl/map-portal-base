@@ -295,7 +295,7 @@ export class MpPointPopup extends MpElement {
    * Ask about the point of `e`: one row per value and one section per provider of features. It opens at once when
    * a value is on its way or something is known already. With only services to go on it opens with the first one
    * that has something to say, or after `queryWaitMs` with those still being checked; when all say before that
-   * that there is nothing, it stays closed.
+   * that there is nothing, it stays closed. It closes again when in the end nobody knows whether there is something.
    */
   async open(e: PointEvent): Promise<void> {
     const { config } = this.ctx;
@@ -364,6 +364,9 @@ export class MpPointPopup extends MpElement {
       }),
     ]);
     clearTimeout(timer);
+    // It opened to say who was being checked, and nobody knows: a box with only a heading says nothing.
+    const empty = !this.rows.length && this.sections.every((s) => s.state === "unknown");
+    if (opened && empty && !abort.signal.aborted) this.close(Boolean(this.shadowRoot?.activeElement));
   }
 
   private emptySection(

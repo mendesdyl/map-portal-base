@@ -281,6 +281,62 @@ describe("a provider that does not know", () => {
     );
     expect(await text()).toBe("Nothing here: A | B: the service is down");
   });
+  it("closes the box again when that is all there is to say", async () => {
+    const { provider, of } = byHand();
+    const { popup, text, ctx } = await popupWith((api) => api.identify(provider), [layer("a"), layer("b")]);
+    const map = ctx.map.map.getTargetElement()!;
+    map.tabIndex = 0;
+    await vi.advanceTimersByTimeAsync(WAIT_MS);
+    expect(await text()).toBe("Checking A, B…");
+    of("a").give({ kind: "unknown" });
+    expect(await text()).toBe("Checking B…");
+    of("b").give({ kind: "unknown" });
+    await text();
+    expect(popup.shadowRoot!.querySelector(".popup")).toBeNull();
+    expect(document.activeElement).toBe(map); // the box had the focus
+  });
+  it("leaves the box open for whatever another one says", async () => {
+    const { provider, of } = byHand();
+    const { text } = await popupWith((api) => api.identify(provider), [layer("a"), layer("b"), layer("c")]);
+    await vi.advanceTimersByTimeAsync(WAIT_MS);
+    of("a").give({ kind: "unknown" });
+    of("b").give({ kind: "none" });
+    of("c").give({ kind: "unknown" });
+    expect(await text()).toBe("Nothing here: B");
+  });
+  it("leaves the focus where the user put it", async () => {
+    const { provider, of } = byHand();
+    const { popup, text } = await popupWith((api) => api.identify(provider), [layer("a")]);
+    await vi.advanceTimersByTimeAsync(WAIT_MS);
+    expect(await text()).toBe("Checking A…");
+    const search = document.body.appendChild(document.createElement("input"));
+    search.focus();
+    of("a").give({ kind: "unknown" });
+    await text();
+    expect(popup.point).toBeNull();
+    expect(document.activeElement).toBe(search);
+  });
+  it("does not make the box as wide as one with features", async () => {
+    const value: ValueProvider = {
+      id: "value",
+      gives: "value",
+      applies: () => true,
+      identify: () => answerOf<PointValue>([{ value: 7 }]),
+    };
+    const widthWith = async (other: FeatureProvider) => {
+      const { popup, text } = await popupWith(
+        (api) => {
+          api.identify(value);
+          api.identify(other);
+        },
+        [layer("a")],
+      );
+      await text();
+      return popup.shadowRoot!.querySelector<HTMLElement>(".popup")!.style.getPropertyValue("--popup-w");
+    };
+    expect(await widthWith(unknown)).toBe("");
+    expect(await widthWith(says("down", failed("the service is down")))).toMatch(/px$/);
+  });
 });
 
 describe("a provider that breaks", () => {

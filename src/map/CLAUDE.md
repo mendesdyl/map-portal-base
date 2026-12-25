@@ -10,8 +10,8 @@
   answered that nothing is here; throw, or return `failed`, for everything else. An HTTP 200 with an error
   in it is a failure too (`arcgisQuery.ts`). `ask()` ends a service that stays silent, and `providersFor()` one that breaks on `applies`.
 - **A factory that draws features from data it loads gives `dataAt`** (`layerData.ts`: `load(area?)`, then `done()` once the features are in the
-  source, or `failed(why)`; `failed` too when only a part came). `drawnFeatures` in `featureHits.ts` asks it wherever nothing is drawn and waits;
-  `none` is only said once the data for the place is there. The user's own service layers do the same (`userData.ts`). A handle without
+  source, or `failed(why)`; `failed` too when only a part came, and `unknown()` when it only links to what was not read).
+  `drawnFeatures` in `featureHits.ts` asks it wherever nothing is drawn and waits; `none` is only said once the data for the place is there. The user's own service layers do the same (`userData.ts`). A handle without
   `dataAt` gives `unknown` there, and the popup leaves the layer out: nobody knows. So do pictures, also one that took over.
 - **A reader of what a service sends** throws when it cannot read it, so that only a true empty answer is empty: `readList()`,
   `checkGeoJson()` and `reportedError()` in `services/errorReport.ts`. A new reader gets a row in `features/badAnswers.test.ts`.
