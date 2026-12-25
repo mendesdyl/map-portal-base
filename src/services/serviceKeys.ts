@@ -19,7 +19,7 @@ export interface ServiceKeys {
   remove(id: string): { persisted: boolean };
   /** False while the newest change for this service is held only in memory. */
   isPersisted(id: string): boolean;
-  /** `text` with every stored key taken out. For anything shown or logged. */
+  /** `text` without any key of this visit, also one that was changed or removed. For anything shown or logged. */
   redact(text: string, services?: ReadonlyMap<string, ServiceConfig>): string;
   /** Called with the service id after its key is added, changed or removed, here or in another tab. */
   subscribe(fn: (id: string) => void): () => void;
@@ -65,19 +65,40 @@ function mayReceive(url: string, hosts: string[]): boolean {
 /** Thrown for a request that cannot be made because the user has not given the key it needs. */
 export class NoKey extends Error {}
 
-/** `text` without `key` (plain or encoded) and without the value of the service's key parameter. */
-export function redactKey(text: string, service?: ServiceConfig | null, key?: string | null): string {
-  let out = text;
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Finds these keys however they are written: each character as it is or percent-encoded, once or more often, for
+ * what one browser encodes another leaves, and an error may quote an address that holds an address.
+ */
+function anyFormOf(keys: string[]): RegExp {
+  const utf8 = new TextEncoder();
+  const encoded = (byte: number) => {
+    const hex = byte.toString(16).padStart(2, "0");
+    return `%(?:25)*${hex.replace(/[a-f]/g, (c) => `[${c}${c.toUpperCase()}]`)}`;
+  };
+  const either = (char: string) =>
+    `(?:${escaped(char)}|${[...utf8.encode(char)].map(encoded).join("")}${char === " " ? "|\\+" : ""})`;
+  // The longest first: a key can be the beginning of another one.
+  const longestFirst = [...keys].sort((a, b) => b.length - a.length);
+  return new RegExp(longestFirst.map((key) => [...key].map(either).join("")).join("|"), "g");
+}
+
+/** `text` without the value of the service's key parameter, whatever it is. */
+function redactParameter(text: string, service: ServiceConfig | null | undefined): string {
   const name = service?.key?.in === "query" ? service.key.name : undefined;
-  if (name) {
-    const escaped = encodeURIComponent(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    out = out.replace(new RegExp(`([?&]${escaped}=)[^&#\\s"']+`, "g"), `$1${REDACTED}`);
-  }
-  if (key) {
-    const forms = [key, encodeURIComponent(key), new URLSearchParams({ k: key }).toString().slice(2)];
-    for (const form of forms) out = out.split(form).join(REDACTED);
-  }
-  return out;
+  if (!name) return text;
+  // An apostrophe ends the address, unless more of the value follows.
+  const value = `(?:[^&#\\s"']|'(?=[^&#\\s"'(){}<>,;:.\\]]))+`;
+  return text.replace(
+    new RegExp(`([?&]${escaped(encodeURIComponent(name))}=)${value}`, "g"),
+    `$1${REDACTED}`,
+  );
+}
+
+/** `text` without `key`, plain or encoded, and without the value of the service's key parameter. */
+export function redactKey(text: string, service?: ServiceConfig | null, key?: string | null): string {
+  return redactParameter(key ? text.replace(anyFormOf([key]), REDACTED) : text, service);
 }
 
 /** What to show for a saved key: the last 4 characters, or nothing of a short one. */
@@ -124,6 +145,14 @@ export function createServiceKeys(
   };
   let stored = read() ?? new Map<string, string>();
 
+  /** Every key of this visit: a request with one that the user removed can still fail, and quote it. In memory only. */
+  const seen = new Map<string, Set<string>>();
+  const remember = () => {
+    for (const [id, key] of [...stored, ...unsaved])
+      if (key) seen.set(id, (seen.get(id) ?? new Set()).add(key));
+  };
+  remember();
+
   const get = (id: string) => (unsaved.has(id) ? (unsaved.get(id) ?? null) : (stored.get(id) ?? null));
 
   /** Run `apply`, then tell subscribers which keys differ (including ones another tab changed). */
@@ -131,6 +160,7 @@ export function createServiceKeys(
     const ids = () => [...stored.keys(), ...unsaved.keys()];
     const before = new Map(ids().map((id) => [id, get(id)]));
     apply();
+    remember();
     for (const id of new Set([...before.keys(), ...ids()]))
       if (get(id) !== (before.get(id) ?? null)) emit(id);
   };
@@ -180,10 +210,12 @@ export function createServiceKeys(
     remove: (id) => ({ persisted: change(id, null) }),
     isPersisted: (id) => !unsaved.has(id),
     redact(text, services) {
-      let out = text;
-      for (const id of new Set([...stored.keys(), ...unsaved.keys()]))
-        out = redactKey(out, services?.get(id), get(id));
-      return out;
+      if (!seen.size) return text;
+      const keys = [...seen.values()].flatMap((of) => [...of]);
+      return [...seen.keys()].reduce(
+        (out, id) => redactParameter(out, services?.get(id)),
+        text.replace(anyFormOf(keys), REDACTED),
+      );
     },
     subscribe(fn) {
       listeners.add(fn);

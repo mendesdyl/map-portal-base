@@ -686,8 +686,8 @@ describe("the user's key in an error of a feature", () => {
     await use(await start("one", { features: [...standard(), frail], signal: abort.signal }));
     await vi.waitFor(() => expect(errors).toHaveBeenCalled());
     const written = errors.mock.calls.map((call) => inspect(call, { depth: null })).join();
-    for (const form of [KEY, encodeURIComponent(KEY), "user's+key", "user's%2Bkey"])
-      expect(written).not.toContain(form);
+    // Not a part of it either: what comes after the apostrophe was left over once.
+    expect(written).not.toMatch(/user(?:'|%27)s|s(?:\+|%2B)key/i);
     // The rest is there for whoever looks into it.
     for (const part of ["https://k.test/a?k=[key]", "startPortal.test.ts", "tried once", "plain [key]"])
       expect(written).toContain(part);

@@ -90,6 +90,27 @@ describe("redactKey", () => {
     expect(out).toBe("failed: [key] and [key] and [key] at https://x.test/?api_key=[key]&z=1");
   });
 
+  it.each(["ab'cd", `a"b<c>`, "50%+tax", "a b/c?d=e&f#g", "(x)*y!~$^", "ключ-é", "[a|b]\\d.{3}"])(
+    "removes the whole of %s, plain and as an address has it",
+    (key) => {
+      const { href } = new URL(`https://x.test/${encodeURIComponent(key)}/a?q=${encodeURIComponent(key)}`);
+      const twice = encodeURIComponent(encodeURIComponent(key));
+      const forms = [key, encodeURIComponent(key), encodeURIComponent(key).toLowerCase(), twice];
+      const form = new URLSearchParams({ q: key }).toString();
+      for (const text of forms) expect(redactKey(`<${text}>`, null, key), text).toBe("<[key]>");
+      expect(redactKey(`asked ${form}.`, null, key)).toBe("asked q=[key].");
+      expect(redactKey(`asked ${href}`, null, key)).toBe("asked https://x.test/[key]/a?q=[key]");
+      expect(redactKey(`(https://x.test/?api_key=${key})`, service(), key)).toMatch(/\?api_key=\[key\]\)?$/);
+    },
+  );
+
+  it("removes a value with an apostrophe that is not the key we know, and keeps what is around it", () => {
+    const text = `fetch('https://x.test/?api_key=ab'cd') failed for 'https://x.test/?api_key=ef', twice`;
+    expect(redactKey(text, service())).toBe(
+      `fetch('https://x.test/?api_key=[key]') failed for 'https://x.test/?api_key=[key]', twice`,
+    );
+  });
+
   it("works without a stored key or a service", () => {
     expect(redactKey("x?api_key=abc", service())).toBe("x?api_key=[key]");
     expect(redactKey(`token ${KEY}`, null, KEY)).toBe("token [key]");
@@ -142,6 +163,23 @@ describe("key store", () => {
       keys.remove("test-svc");
       expect(keys.get("test-svc")).toBeNull();
     }
+  });
+
+  it("keeps taking out a key that was changed or removed, until the visit ends", () => {
+    const events = new EventTarget();
+    const { data, storage } = memory();
+    const keys = createServiceKeys(storage, events as unknown as Window);
+    const written = "first-key, first-key-2, second-key and third-key";
+    for (const key of ["first-key", "first-key-2", "second-key"]) keys.set(service(), key);
+    data.set(SERVICE_KEYS_ENTRY, JSON.stringify({ "test-svc": "third-key" }));
+    events.dispatchEvent(Object.assign(new Event("storage"), { key: SERVICE_KEYS_ENTRY }));
+    expect(keys.redact(written)).toBe("[key], [key], [key] and [key]");
+    keys.remove("test-svc");
+    expect(keys.redact(written)).toBe("[key], [key], [key] and [key]");
+    expect(keys.redact("?api_key=other", new Map([["test-svc", service()]]))).toBe("?api_key=[key]");
+    keys.dispose();
+    expect(keys.redact(written)).toBe("[key], [key], [key] and [key]");
+    expect([...data.values()].join()).not.toMatch(/first|second|third/); // only remembered, not kept
   });
 
   it("ignores a damaged entry", () => {
