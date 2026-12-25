@@ -61,6 +61,21 @@ describe("source chain", () => {
     expect(nextIndex(cfg, 2, dayWindow("2026-01-01"), AT)).toBeNull();
   });
 
+  it("asks a service that has any of the days it would show", () => {
+    const week = { step: "P1D", window: { day: { min: 1, max: 7 } } };
+    const taking = {
+      ...cfg,
+      fallbacks: cfg.fallbacks!.map((f) => ({ ...f, source: { ...f.source, time: week } })),
+    } as LayerConfig;
+    // Its last day is 1 January 2020.
+    expect(covers(taking, 1, dayWindow("2020-01-07", 7), AT)).toBe(true);
+    expect(covers(taking, 1, dayWindow("2020-01-08", 7), AT)).toBe(false);
+    expect(covers(cfg, 1, dayWindow("2020-01-07", 7), AT)).toBe(false); // it shows one day: the 7th
+    // The other's first is 1 June 2002.
+    expect(covers(taking, 2, dayWindow("2002-06-01", 7), AT)).toBe(true);
+    expect(covers(taking, 2, dayWindow("2002-05-31", 7), AT)).toBe(false);
+  });
+
   it("keeps the layer's identity and palette but uses the fallback's source and credit", () => {
     const via = layerVia(cfg, 2);
     expect(via).toMatchObject({ id: "sst", style: cfg.style, service: "gibs", attribution: "NASA" });

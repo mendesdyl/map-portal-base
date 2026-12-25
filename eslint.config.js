@@ -58,6 +58,23 @@ export default tseslint.config(
     },
   },
   {
+    // What a layer shows depends on the clock, so only the map works it out; everything else reads it.
+    files: ["src/ui/**", "src/features/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/time/layerWindow"],
+              message: "Ask ctx.active.shown(cfg, inst, state): the window that the map drew.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/core/**", "src/time/**", "src/url/**"],
     rules: {
       "no-restricted-imports": [

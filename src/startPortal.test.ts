@@ -615,6 +615,33 @@ describe("a feature whose parts break takes nothing else with it", () => {
     },
   );
 
+  it("an availability answer about an earlier window says nothing about this one", async () => {
+    const answers = new Map<string, (reason: string | null) => void>();
+    const { mount, ctx } = await startFrail(
+      (api) =>
+        api.availability({
+          type: "pins",
+          check: (_cfg, { when }) => new Promise((give) => answers.set(when.end, give)),
+        }),
+      "",
+    );
+    const show = (end: string) => ctx.store.update((s) => setWhen(s, dayWindow(end)));
+    show("2026-12-01");
+    await ctx.shell.openPanel("layers");
+    const panel = shellRoot(mount).querySelector("mp-layers-panel")!;
+    await rendered(panel);
+    show("2026-12-02");
+    await rendered(panel);
+    const answer = async (end: string, reason: string | null) => {
+      answers.get(end)!(reason);
+      await new Promise((done) => setTimeout(done));
+      const root = await rendered(panel);
+      return root.querySelector<HTMLButtonElement>('button.pick[data-layer="good"]')!.disabled;
+    };
+    expect(await answer("2026-12-01", "Closed on the 1st")).toBe(false);
+    expect(await answer("2026-12-02", "Closed on the 2nd")).toBe(true);
+  });
+
   it("an address field: the others are still read and written", async () => {
     window.history.replaceState(null, "", "/");
     const { ctx, heard } = await startFrail((api) =>

@@ -207,6 +207,18 @@ describe("a layer with a backup service that has ended", () => {
     expect(jumpDate("2026-12-09")).toBe("2026-09-06");
     expect(jumpDate("2026-12-10")).toBe("2026-09-06"); // its latest day itself
   });
+  it("offers no day that the hours without data are already on", () => {
+    const time = { step: "PT10M", window: { minute: { min: 10, max: 1440 } } };
+    const hourly = { layers: new Map([["lag", { ...layers.get("lag"), source: { ...source, time } }]]) };
+    const jump = (end: string) => {
+      const when = minuteWindow(end, 60);
+      const s = { ...withLayers("lag"), when };
+      const e = entry({ uid: s.layers[0]!.uid, noData: { layerId: "lag", when } });
+      return noDataNotices([e], s, hourly as unknown as Config, latest, coverage, active)[0]!.jump;
+    };
+    expect(jump("2026-12-10T18:00Z")).toBeNull();
+    expect(jump("2026-12-11T18:00Z")).toMatchObject({ end: "2026-12-10" });
+  });
   it("still jumps to the own source's last day from a later date", () => {
     expect(jumpDate("2026-12-12")).toBe("2026-12-10");
   });

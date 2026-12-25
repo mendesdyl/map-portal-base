@@ -116,6 +116,7 @@ describe("days missing within a service's dates", () => {
     expect(over(dayWindow("2020-06-04", 4)).covered).toBe(false);
     expect(over(dayWindow("2020-06-04", 4)).spans[1]?.lacks).toBe(true);
     expect(over(dayWindow("2020-06-04", 5)).covered).toBe(true);
+    expect(over(dayWindow("2020-06-04", 5)).spans[1]?.lacks).toBe(false); // so it is still asked
     // A layer that shows one day has nothing for the last one, however long the window is.
     expect(layerCoverage(l, { down: removed, sources }, dayWindow("2020-06-04", 5)).covered).toBe(false);
   });

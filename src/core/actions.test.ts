@@ -97,7 +97,8 @@ describe("layer actions", () => {
 
 describe("window and view actions", () => {
   describe("never selects the future", () => {
-    const now = new Date("2026-12-14T09:30:00Z");
+    // At noon it is the 14th in every time zone: today is never later than the user's own day.
+    const now = new Date("2026-12-14T12:30:00Z");
     const set = (when: AppState["when"], s = base) => setWhen(s, when, now);
     it("clamps a future day to today", () => {
       expect(set(dayWindow("2026-12-20")).when).toEqual(dayWindow("2026-12-14"));
@@ -108,10 +109,10 @@ describe("window and view actions", () => {
       expect(set(dayWindow("2030-01-01"))).toBe(base);
     });
     it("clamps a time later than now on today, not on past days", () => {
-      expect(set(minuteWindow("2026-12-14T18:00Z")).when.end).toBe("2026-12-14T09:30Z");
+      expect(set(minuteWindow("2026-12-14T18:00Z")).when.end).toBe("2026-12-14T12:30Z");
       expect(set(minuteWindow("2026-12-13T18:00Z")).when.end).toBe("2026-12-13T18:00Z");
       expect(set(minuteWindow("2026-12-20T18:00Z", 1440)).when).toEqual(
-        minuteWindow("2026-12-14T09:30Z", 1440),
+        minuteWindow("2026-12-14T12:30Z", 1440),
       );
     });
     it("keeps the time of day when the day changes, whatever the layers", () => {

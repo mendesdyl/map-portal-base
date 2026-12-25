@@ -218,6 +218,7 @@ describe("the window in a link", () => {
   it("of a pinned layer has no colon, since that separates the fields", () => {
     const pin = (id: string, when: When) => encodeLayer(makeInstance(id, { when }), config, base.when);
     expect(pin("span", minuteWindow("2026-12-10T18:30Z", 90))).toBe("span:d=2026-12-10T1830Z,90m");
+    expect(pin("span", minuteWindow("2026-12-10T18:30Z"))).toBe("span:d=2026-12-10T1830Z");
     expect(pin("span", dayWindow("2026-12-10", 7))).toBe("span:d=2026-12-10,7d");
     expect(pin("temp", dayWindow("2026-12-10"))).toBe("temp:d=2026-12-10");
     const back = decodeLayer("span:d=2026-12-10T18%3A30Z,90m", ctx, base.when);
