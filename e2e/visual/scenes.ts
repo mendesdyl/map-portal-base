@@ -280,7 +280,7 @@ export const VIEWS: Record<string, View> = {
         .click();
       await expect(page.locator("mp-palette-window")).toBeAttached();
     },
-    surfaces: { window: "mp-float-window .window" },
+    surfaces: { window: "mp-float-window .win" },
   },
   tour: {
     layers: DATA,

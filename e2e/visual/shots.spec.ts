@@ -16,15 +16,17 @@ for (const [name, view] of Object.entries(VIEWS))
           el.style.setProperty("--mp-font-family", '"Liberation Sans"');
           el.style.setProperty("--mp-mono", '"Liberation Mono"');
         });
-        // What is solid looks the same over every map.
+        // What is solid looks the same over every map, and one drawer is enough to see the glass of all of them.
         for (const backdrop of surface === "glass" ? backdrops : (["busy"] as const)) {
           await setBackdrop(page, backdrop);
-          for (const [part, selector] of Object.entries(view.surfaces))
+          for (const [part, selector] of Object.entries(view.surfaces)) {
+            if (part === "drawer" && name !== "layers" && backdrop !== "busy") continue;
             await expect
               .soft(page.locator(selector).first())
               .toHaveScreenshot([
                 name,
                 `${part}-${theme}-${surface}${surface === "glass" ? `-${backdrop}` : ""}.png`,
               ]);
+          }
         }
       });

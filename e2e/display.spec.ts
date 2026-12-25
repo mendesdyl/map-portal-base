@@ -71,12 +71,12 @@ test("a choice in Help wins, is kept, and can be given back to the system", asyn
 test("a still portal jumps where another glides", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openApp(page, "?v=-68,23,3");
-  await page.locator(".ol-zoom-in").click();
-  // Read at once: a zoom that glides would still be on its way.
+  // Press and read in one go: a zoom that glides has only just left.
   const { zoom, moving } = await page.evaluate(() => {
     const view = (
       window as unknown as { __mp: { map: { map: import("ol/Map").default } } }
     ).__mp.map.map.getView();
+    document.querySelector<HTMLElement>(".ol-zoom-in")!.click();
     return { zoom: view.getZoom(), moving: view.getAnimating() };
   });
   expect({ zoom, moving }).toEqual({ zoom: 4, moving: false });
