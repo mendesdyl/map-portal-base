@@ -1,6 +1,7 @@
 // Nothing covers a control, and nothing sticks out of the portal, at any width. The layout follows the portal's own
 // box, so each width is tried as a whole page and as a box in the corner of a wide one.
 import { expect, test, type Page } from "@playwright/test";
+import type { AppContext } from "../../src/index";
 import { boxes, controls } from "./page";
 import { noData, openPanel, openScene, REPORT, status } from "./scenes";
 
@@ -93,6 +94,30 @@ for (const [name, [width, height], box] of SIZES)
     await noData(page);
     await expect(page.locator("mp-nodata-notice .notice")).toBeVisible();
     await expectClear(page, "with messages");
+  });
+
+// Turning a layer on shows "Loading …" for a moment: what is under the finger must not move away meanwhile.
+for (const width of [320, 390, 768, 1280])
+  test(`a message does not move the open panel in a page ${width}px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openScene(page, { layers: DATA });
+    for (const panel of ["Layers", "Help"]) {
+      await openPanel(page, panel);
+      const header = page.locator("mp-app .drawer header");
+      const before = await header.boundingBox();
+      await status(page, { level: "busy", text: "Loading Sea level anomaly" });
+      await status(page, FAILED);
+      await noData(page);
+      await expect(page.locator("mp-status .msg")).toHaveCount(2);
+      await expect(page.locator("mp-nodata-notice .notice")).toBeVisible();
+      expect(await header.boundingBox(), panel).toEqual(before);
+      await expectClear(page, `${panel} open, with messages`);
+      await page.evaluate(() => {
+        const { status } = (window as unknown as { __mp: AppContext }).__mp;
+        for (const m of status.list()) status.clear(m.id);
+      });
+      await page.keyboard.press("Escape");
+    }
   });
 
 // 400% and 200% zoom, and a phone on its side: no banner, the least there is.

@@ -980,7 +980,8 @@ export class MpApp extends MpElement implements Shell {
           margin: var(--mp-gap) 0 0;
         }
 
-        /* An open panel takes the place of the map and of what is on it. Messages stay in view. */
+        /* An open panel takes the place of the map and of what is on it. Messages stay in view, under the panel:
+           above it they would push it down and let it jump back under the finger. */
         .drawer-pos,
         :host([drawer="bottom"]) .drawer-pos {
           grid-area: body / rail / tools / end;
@@ -988,6 +989,9 @@ export class MpApp extends MpElement implements Shell {
           inline-size: auto;
           max-block-size: 100%;
           margin: var(--mp-gap) 0 0;
+        }
+        :host([drawer]) mp-status {
+          grid-area: legend / rail / auto / end;
         }
         .caret,
         :host([drawer]) :is(.cluster, .zoom-space, .bottombar, mp-map-tools) {
