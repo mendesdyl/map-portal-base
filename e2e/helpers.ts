@@ -1,81 +1,59 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { COASTLINES, HOURLY, LEVEL, TRACKS } from "./fixtures/layers";
+import { mockNetwork } from "./network";
 
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
-const mocked = new WeakMap<Page, string[]>();
+type Edit = (doc: never) => void;
+const edits = new WeakMap<Page, Map<string, Edit[]>>();
 
 /**
- * Answer every THREDDS WMS tile request with a fixture PNG, so e2e never depends on NOAA being up.
- * Returns the list of requested URLs (live array). Safe to call twice per page.
+ * Change a config file on its way to the app: `edit` gets the parsed JSON of public/config/<file> and changes it in
+ * place. Edits of one file add up, in the order they were asked for.
  */
-export async function mockThredds(page: Page): Promise<string[]> {
-  const known = mocked.get(page);
-  if (known) return known;
-  const urls: string[] = [];
-  mocked.set(page, urls);
-  await page.route("**/coastwatch.noaa.gov/thredds/wms/**", (route) => {
-    urls.push(route.request().url());
-    return route.fulfill({ status: 200, contentType: "image/png", body: tile });
+export async function editConfig<T>(page: Page, file: string, edit: (doc: T) => void): Promise<void> {
+  const files = edits.get(page) ?? new Map<string, Edit[]>();
+  edits.set(page, files);
+  const list = files.get(file);
+  if (list) {
+    list.push(edit as Edit);
+    return;
+  }
+  const mine = [edit as Edit];
+  files.set(file, mine);
+  await page.route(`**/config/${file}`, async (route) => {
+    const doc = (await (await route.fetch()).json()) as never;
+    for (const e of mine) e(doc);
+    await route.fulfill({ json: doc });
   });
+}
+
+/** A layer of the config files, as far as the tests change it. */
+export interface LayerDoc {
+  id: string;
+  [key: string]: unknown;
+}
+export const editLayers = (page: Page, file: string, edit: (layers: LayerDoc[]) => void) =>
+  editConfig<{ layers: LayerDoc[] }>(page, `layers/${file}.json`, (doc) => edit(doc.layers));
+/** Change one layer of a config file. */
+export const editLayer = (page: Page, file: string, id: string, change: (layer: LayerDoc) => void) =>
+  editLayers(page, file, (layers) => change(layers.find((l) => l.id === id)!));
+
+const prepared = new WeakSet<Page>();
+/** The network fixtures and the test layers. `openApp()` does this; call it first to route over it. */
+export async function prepare(page: Page): Promise<string[]> {
+  const urls = await mockNetwork(page);
+  if (prepared.has(page)) return urls;
+  prepared.add(page);
+  await editLayers(page, "gridded", (layers) => layers.unshift({ ...LEVEL }, { ...HOURLY }));
+  await editLayers(page, "reference", (layers) => layers.push({ ...TRACKS }, { ...COASTLINES }));
   return urls;
 }
 
-const imageryMocked = new WeakMap<Page, string[]>();
-
-/**
- * Answer OCView (star) and GOES (oceanwatch) tile requests with a fixture PNG for tiles whose
- * column is even and 404 for the rest, like the real sparse grid. Returns the requested URLs (live
- * array). The star host is CORS-enabled in app.json, so its responses carry the CORS header.
- */
-export async function mockImagery(page: Page): Promise<string[]> {
-  const known = imageryMocked.get(page);
-  if (known) return known;
-  const urls: string[] = [];
-  imageryMocked.set(page, urls);
-  const handler = (route: import("@playwright/test").Route) => {
-    const url = route.request().url();
-    urls.push(url);
-    const m = /\/(?:(\d+)_(\d+)|(\d+)\/(\d+))\.png$/.exec(url);
-    const col = Number(m?.[2] ?? m?.[3] ?? 0);
-    if (col % 2 === 1) return route.fulfill({ status: 404, body: "" });
-    return route.fulfill({
-      status: 200,
-      contentType: "image/png",
-      headers: { "access-control-allow-origin": "*" },
-      body: tile,
-    });
-  };
-  await page.route("**/www.star.nesdis.noaa.gov/socd/mecb/color/ocview/**", handler);
-  await page.route("**/oceanwatch.aoml.noaa.gov/GOES*_TRUECOLOR/**", handler);
-  return urls;
-}
-
-/** The services that stand in for a layer whose own source fails (`fallbacks` in the layer config). */
-const STAND_INS = new RegExp(
-  "^https://(([\\w.-]+\\.)?(" +
-    [
-      "marine\\.copernicus\\.eu",
-      "gibs\\.earthdata\\.nasa\\.gov",
-      "pae-paha\\.pacioos\\.hawaii\\.edu",
-      "gis\\.nnvl\\.noaa\\.gov",
-      "thredds\\.ucar\\.edu",
-      "polarwatch\\.noaa\\.gov",
-      "coastwatch\\.pfeg\\.noaa\\.gov",
-    ].join("|") +
-    ")/|coastwatch\\.noaa\\.gov/erddap/griddap/noaacweddy|cwcgom\\.aoml\\.noaa\\.gov/thredds/wms/(UOHC|GOES19SST))",
-);
-
-/**
- * No stand-in service has the day asked for (Copernicus really answers 400), so a layer that fails on its
- * own source ends up without data and no test reaches these servers. Routed on the context: a test's own
- * `page.route` wins, whichever comes first.
- */
-async function closeStandIns(page: Page): Promise<void> {
-  await page
-    .context()
-    .route(STAND_INS, (route) =>
-      route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, body: "" }),
-    );
+/** Answer the tiles of the services whose address contains `part` with `status` and no picture. */
+export async function failTiles(page: Page, part: string, status = 404): Promise<void> {
+  await page.route(
+    (url) => url.host.startsWith("gibs.") && url.pathname.includes(part),
+    (route) => route.fulfill({ status, headers: { "access-control-allow-origin": "*" }, body: "" }),
+  );
 }
 
 /**
@@ -93,9 +71,7 @@ export async function mockCoverage(
 
 /** Open the app and wait until the shell is mounted and the map has rendered once. */
 export async function openApp(page: Page, query = ""): Promise<void> {
-  await mockThredds(page);
-  await mockImagery(page);
-  await closeStandIns(page);
+  await prepare(page);
   await mockCoverage(page.context());
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

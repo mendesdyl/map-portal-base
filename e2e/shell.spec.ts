@@ -18,15 +18,13 @@ test.describe("app shell", () => {
   });
 
   test("renders basemap tiles onto the map canvas", async ({ page }) => {
-    // A URL that names a view but no layers opens a bare map; the random featured layer is a non-CORS
-    // THREDDS layer and would taint the canvas.
+    // A URL that names a view but no layers opens a bare map: every pixel is the basemap's.
     await openApp(page, "?v=-68,23,3");
     expect(await paintedFraction(page)).toBeGreaterThan(0.9);
   });
 
   test("switches basemap, including a dated GIBS basemap", async ({ page }) => {
-    // A URL that names a view but no layers opens a bare map; the random featured layer is a non-CORS
-    // THREDDS layer and would taint the canvas.
+    // A URL that names a view but no layers opens a bare map: every pixel is the basemap's.
     await page.route("**/gibs.earthdata.nasa.gov/**", (route) =>
       route.fulfill({
         headers: { "access-control-allow-origin": "*" },

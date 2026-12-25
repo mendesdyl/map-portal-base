@@ -4,9 +4,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { openApp } from "./helpers";
+import { makePng } from "./png";
 
 const KEY = "made-up-test-key-4321";
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
+const tile = makePng(256, (x) => [200, x % 256, 40, 255]);
 const config = (file: string) =>
   JSON.parse(readFileSync(new URL(`../public/config/${file}`, import.meta.url), "utf8"));
 

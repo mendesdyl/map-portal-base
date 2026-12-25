@@ -13,7 +13,6 @@ const loaded = (page: Page) =>
 
 const PANELS = [
   { name: "Toolkit", chunk: "cw-toolkit-panel", tag: "cw-toolkit-panel" },
-  { name: "Level-1/2 search", chunk: "cw-l2-panel", tag: "cw-l2-panel" },
   { name: "Download cart", chunk: "cw-cart-panel", tag: "cw-cart-panel" },
   { name: "My data", chunk: "cw-userdata-panel", tag: "cw-userdata-panel" },
   { name: "Help", chunk: "cw-help-panel", tag: "cw-help-panel" },
@@ -21,13 +20,7 @@ const PANELS = [
 
 test.describe("code splitting", () => {
   test("first load fetches no lazy panel, tour, notices or KML code", async ({ page }) => {
-    const snapshots: string[] = [];
-    page.on("request", (r) => {
-      if (r.url().includes("/snapshots/")) snapshots.push(r.url());
-    });
     await openApp(page);
-    // ERDDAP's newest times are read by the point popup and the time-series tool, not at load.
-    expect(snapshots.filter((u) => u.includes("erddap.json"))).toEqual([]);
     const files = await loaded(page);
     for (const f of [
       ...PANELS.map((p) => p.chunk),
@@ -35,7 +28,6 @@ test.describe("code splitting", () => {
       "cw-notices",
       "vectorParse",
       "purify",
-      "cw-toolkit-chart",
       "cw-float-window",
       "cw-palette-window",
     ])

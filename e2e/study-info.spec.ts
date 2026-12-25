@@ -1,11 +1,11 @@
-import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openApp, state } from "./helpers";
+import { editLayer, openApp, prepare, state } from "./helpers";
+import { makePng } from "./png";
 
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
-const ID = "ghrsst-blended-ospo";
-const TITLE = "Blended 5km Night (2016-present)";
+const tile = makePng(120, () => [30, 90, 160, 255]);
+const ID = "sst-mur";
+const TITLE = "Sea surface temperature, daily 1 km";
 
 async function openActive(page: Page) {
   const rail = page.getByRole("button", { name: "Active layers" });
@@ -49,7 +49,7 @@ test.describe("study layers", () => {
   });
 
   test("keyboard and drag reorder change draw order and the URL", async ({ page }) => {
-    await openApp(page, `?l=${ID}&l=sla:d=2026-12-01&d=2026-12-10`);
+    await openApp(page, `?l=${ID}&l=level:d=2026-12-01&d=2026-12-10`);
     const panel = await openActive(page);
     const before = (await state(page)).layers.map((l) => l.id);
     expect(before.length).toBe(2);
@@ -79,7 +79,16 @@ test.describe("study layers", () => {
 
 test.describe("info dialog", () => {
   test("opens with product fields, traps focus, closes with Esc and fits the screen", async ({ page }) => {
-    await page.route("**/cw/sites/default/files/**", (r) =>
+    await prepare(page);
+    await editLayer(page, "gridded", ID, (layer) => {
+      layer.info = {
+        url: "https://docs.example/product",
+        metadataUrl: "https://docs.example/iso.xml",
+        coverageUrl: "https://docs.example/coverage",
+        sampleImage: "https://docs.example/sample.png",
+      };
+    });
+    await page.route("https://docs.example/sample.png", (r) =>
       r.fulfill({ status: 200, contentType: "image/png", body: tile }),
     );
     await openApp(page, `?l=${ID}`);
@@ -90,7 +99,7 @@ test.describe("info dialog", () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Time step")).toBeVisible();
     await expect(dialog.getByRole("link", { name: /Product page/ })).toHaveAttribute("href", /^https:/);
-    await expect(dialog.getByRole("link", { name: /ISO metadata/ })).toBeVisible();
+    await expect(dialog.getByRole("link", { name: /Metadata/ })).toBeVisible();
     await expect(dialog.getByRole("link", { name: /Coverage/ })).toBeVisible();
     await expect(dialog.getByRole("img", { name: /Sample image/ })).toHaveAttribute("src", /^https:/);
     await expect(dialog.getByRole("img")).not.toHaveAttribute("crossorigin", /.*/);

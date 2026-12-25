@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { layerToggle, openApp, openOnTheMap, setLayer } from "./helpers";
+import { layerToggle, openApp, setLayer } from "./helpers";
 
-const NAME = "Blended 5km Night (2016-present)"; // palette Rainbow, 271 to 310 Kelvin, linear
+const NAME = "Sea surface temperature, daily 1 km"; // palette Turbo, 273 to 305 kelvin, linear
 
 async function clearLayers(page: Page) {
   await page.evaluate(() =>
@@ -24,7 +24,7 @@ async function setStyle(page: Page, patch: Record<string, unknown>) {
 async function openList(page: Page) {
   await page.keyboard.press("l");
   const panel = page.locator("cw-layers-panel");
-  await panel.getByRole("searchbox").fill("blended night 2016-present");
+  await panel.getByRole("searchbox").fill("daily 1 km");
   return panel;
 }
 
@@ -39,29 +39,16 @@ test.describe("layer list colour bar", () => {
     await expect(bars).toHaveCount(0);
     await setLayer(panel, NAME, true);
     const img = bars.getByRole("img");
-    await expect(img).toHaveAttribute("aria-label", "Palette: 271 to 310 kelvin");
+    await expect(img).toHaveAttribute("aria-label", "Palette: 273 to 305 kelvin");
     const box = await img.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan((box?.height ?? 0) * 5);
-    await expect(bars.locator(".min")).toHaveText("271");
-    await expect(bars.locator(".max")).toHaveText("310");
+    await expect(bars.locator(".min")).toHaveText("273");
+    await expect(bars.locator(".max")).toHaveText("305");
     await expect(bars.locator(".units")).toHaveText("K");
     // interior ticks sit on round numbers
     await expect(bars.locator(".tick")).toHaveText(["280", "290", "300"]);
     await setLayer(panel, NAME, false);
     await expect(bars).toHaveCount(0);
-  });
-
-  test("the same palette is drawn in the colours of the layer's own server", async ({ page }) => {
-    // NOAA CoastWatch's "alg" starts at black, AOML's at magenta (palettes.json hostStops).
-    await openApp(page, "?l=smap&l=tchp&d=2026-09-08");
-    const section = await openOnTheMap(page);
-    const bar = (title: string) =>
-      section.getByRole("button", { name: `Edit palette: ${title}` }).locator(".bar");
-    await expect(bar("SMAP Salinity (daily)")).toHaveCSS("background-image", /90deg, rgb\(0, 0, 0\)/);
-    await expect(bar("Tropical Cyclone Heat Potential (AOML)")).toHaveCSS(
-      "background-image",
-      /90deg, rgb\(204, 0, 255\)/,
-    );
   });
 
   test("changing the style range or scale updates the labels", async ({ page }) => {
@@ -112,12 +99,12 @@ test.describe("layer list colour bar", () => {
     await expect(row.getByRole("button", { name: `Edit palette: ${NAME}` })).toHaveCount(2);
     await expect(row.locator('.layer-tools [data-tool="palette"]')).toBeVisible();
     await expect(row.getByRole("button", { name: `Download data: ${NAME}` })).toBeVisible();
-    await expect.poll(() => new URL(page.url()).search).toContain("l=ghrsst-blended-ospo");
+    await expect.poll(() => new URL(page.url()).search).toContain("l=sst-mur");
     // keyboard: the toggle is one tab stop and Space toggles it
     await toggle.focus();
     await page.keyboard.press("Space");
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect.poll(() => new URL(page.url()).search).not.toContain("ghrsst-blended-ospo");
+    await expect.poll(() => new URL(page.url()).search).not.toContain("sst-mur");
     await expect(row.locator(".layer-tools")).toHaveCount(0);
   });
 
@@ -190,7 +177,7 @@ test.describe("layer list colour bar", () => {
     test("opens on the active layer, shows its palette, and keeps the (i) button pinned right", async ({
       page,
     }) => {
-      await openApp(page, "?l=ghrsst-blended-ospo");
+      await openApp(page, "?l=sst-mur");
       const panel = page.locator("cw-layers-panel");
       if (!(await panel.isVisible())) await page.keyboard.press("l");
       await expect(panel).toBeVisible();

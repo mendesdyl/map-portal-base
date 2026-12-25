@@ -148,7 +148,13 @@ export class CwLayersPanel extends CwElement {
             </button>`
           : nothing
       }
-      <div class="meta">
+      <div
+        class=${disabled ? "meta" : "meta can-toggle"}
+        @click=${(e: Event) => {
+          // The empty part of this line is still the row; the tags in it have their own use.
+          if (!disabled && e.target === e.currentTarget) toggle();
+        }}
+      >
         ${renderVersionTag(layerVia(cfg, source?.index ?? 0))}
         <cw-date-tag .ctx=${this.ctx} .layer=${cfg}></cw-date-tag>
         ${inst ? renderViaBadge(this.ctx, inst, cfg) : nothing}
@@ -383,6 +389,9 @@ export class CwLayersPanel extends CwElement {
         gap: 0 6px;
         padding-inline-start: 26px;
         margin-block-start: -4px;
+      }
+      .row .meta.can-toggle {
+        cursor: pointer;
       }
       .row .meta > .version,
       .row .meta > .via {

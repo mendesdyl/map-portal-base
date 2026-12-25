@@ -21,8 +21,8 @@ test.describe("active layers count on the rail", () => {
 
     await page.keyboard.press("l");
     const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox").fill("blended night 2016-present");
-    await setLayer(panel, "Blended 5km Night (2016-present)", true);
+    await panel.getByRole("searchbox").fill("daily 1 km");
+    await setLayer(panel, "Sea surface temperature, daily 1 km", true);
     await page.keyboard.press("Escape"); // the drawer covers the rail on phones
     await expect(btn).toHaveAttribute("aria-label", "Active layers (1)");
     await expect(btn.locator(".count-icon")).toHaveAttribute("data-n", "1");
@@ -44,7 +44,7 @@ test.describe("source line placement", () => {
     }) => {
       test.skip(isMobile, "desktop sizes");
       await page.setViewportSize(size);
-      await openApp(page, "?v=-68,23,3&l=sla");
+      await openApp(page, "?v=-68,23,3&l=level");
       const attr = await box(page, "cw-attribution .line");
       expect(attr.x + attr.width).toBeGreaterThan(size.width - 2); // flush right
       // The line may fill all the space cw-app gives it (fonts differ by OS), but never reaches the rail.
@@ -67,7 +67,7 @@ test.describe("source line placement", () => {
     isMobile,
   }) => {
     test.skip(!isMobile, "phone only");
-    await openApp(page, "?v=-68,23,3&l=sla");
+    await openApp(page, "?v=-68,23,3&l=level");
     const line = page.locator("cw-attribution .line");
     const vp = page.viewportSize()!;
     const closed = await box(page, "cw-attribution .line");

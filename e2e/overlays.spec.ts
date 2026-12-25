@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { openApp } from "./helpers";
+import { openApp, prepare } from "./helpers";
 
-const png = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
 const CORS = { "access-control-allow-origin": "*" };
 const KML = (n: number) =>
   `<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${Array.from(
@@ -24,10 +22,10 @@ const features = (page: Page) =>
 
 async function mockOverlays(page: Page) {
   const urls: string[] = [];
-  await page.route("**/www.star.nesdis.noaa.gov/**", (route) => {
+  await page.route("**/sampleserver6.arcgisonline.com/tracks/**", (route) => {
     const url = route.request().url();
     urls.push(url);
-    // 20261210 has one granule, 20261209 has three, anything else is missing
+    // 20261210 has one track, 20261209 has three, anything else is missing
     if (url.includes("20261210")) return route.fulfill({ body: KML(1), headers: CORS });
     if (url.includes("20261209")) return route.fulfill({ body: KML(3), headers: CORS });
     return route.fulfill({ status: 404, body: "", headers: CORS });
@@ -35,16 +33,16 @@ async function mockOverlays(page: Page) {
   return urls;
 }
 
-test.describe("L1/L2 KML overlays", () => {
+test.describe("dated KML overlays", () => {
   test("load for the selected date and reload on date change", async ({ page }) => {
     const urls = await mockOverlays(page);
-    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=swath-l1n20viirs");
+    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=tracks");
     await expect.poll(() => features(page)).toBe(1);
-    expect(urls.at(-1)).toContain("viirs/KML/20261210_N20.kml");
+    expect(urls.at(-1)).toContain("tracks/20261210.kml");
 
     await page.getByRole("button", { name: "Previous date" }).click();
     await expect.poll(() => features(page)).toBe(3);
-    expect(urls.at(-1)).toContain("20261209_N20.kml");
+    expect(urls.at(-1)).toContain("tracks/20261209.kml");
 
     await page.getByRole("button", { name: "Previous date" }).click();
     await expect.poll(() => features(page)).toBe(0);
@@ -53,38 +51,51 @@ test.describe("L1/L2 KML overlays", () => {
 });
 
 test.describe("reference layers", () => {
-  test("a dynamic ArcGIS reference layer requests export images", async ({ page }) => {
-    const urls: string[] = [];
-    await page.route("**/gis.ngdc.noaa.gov/arcgis/rest/services/graticule/MapServer/export*", (route) => {
-      urls.push(route.request().url());
-      return route.fulfill({ body: png, contentType: "image/png", headers: CORS });
-    });
-    await openApp(page, "?v=-68,32,3&d=2026-12-10&l=ref-graticules");
-    await expect.poll(() => urls.length).toBeGreaterThan(0);
-    const q = new URL(urls[0]!).searchParams;
+  test("a dynamic ArcGIS map layer requests export images", async ({ page }) => {
+    const urls = await prepare(page);
+    await openApp(page, "?v=-68,32,3&d=2026-12-10&l=time-zones");
+    const own = () => urls.filter((u) => u.includes("/WorldTimeZones/MapServer/export"));
+    await expect.poll(() => own().length).toBeGreaterThan(0);
+    const q = new URL(own()[0]!).searchParams;
     expect(q.get("f")).toBe("image");
     expect(q.get("TRANSPARENT")).toBe("true");
+    expect(q.get("LAYERS")).toBe("show:1");
     await expect(page.locator("body")).not.toContainText("no renderer");
   });
 
+  test("an ArcGIS image layer requests its tiles from the image service", async ({ page }) => {
+    const urls = await prepare(page);
+    await openApp(page, "?v=-98,40,4&d=2026-12-10&l=land-cover");
+    const own = () => urls.filter((u) => u.includes("/NLCDLandCover2001/ImageServer/exportImage"));
+    await expect.poll(() => own().length).toBeGreaterThan(0);
+    const q = new URL(own()[0]!).searchParams;
+    expect(q.get("f")).toBe("image");
+    expect(q.get("time")).toBeNull(); // it has no dates
+    await expect(page.locator("cw-nodata-notice .notice")).toHaveCount(0);
+  });
+
+  test("an ArcGIS feature layer loads the features in view", async ({ page }) => {
+    const urls = await prepare(page);
+    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=earthquakes");
+    await expect.poll(() => features(page)).toBeGreaterThan(0);
+    const query = urls.find((u) => u.includes("/USGS_Seismic_Data_v1/FeatureServer/0/query"))!;
+    expect(new URL(query).searchParams.get("outSR")).toBe("3857");
+  });
+
   test("a static KMZ reference layer loads once and ignores the date", async ({ page }) => {
-    const urls: string[] = [];
-    await page.route("**/www.star.nesdis.noaa.gov/**", (route) => {
-      urls.push(route.request().url());
-      return route.fulfill({ body: KML(2), headers: CORS });
-    });
-    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=ref-moby");
+    const urls = await prepare(page);
+    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=cities");
     await expect.poll(() => features(page)).toBe(2);
     await page.getByRole("button", { name: "Previous date" }).click();
     await page.waitForTimeout(300);
-    expect(urls.filter((u) => u.includes("moby.kml"))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes("/SampleWorldCities/"))).toHaveLength(1);
   });
 });
 
 test.describe("snapshot-backed layers", () => {
   test("say 'unavailable' in the status bar when a linked layer's snapshot is missing", async ({ page }) => {
     await page.route("**/snapshots/**", (route) => route.fulfill({ status: 404, body: "" }));
-    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=ref-ndbc");
+    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=antennas");
     await expect(page.getByRole("status")).toContainText("unavailable");
     expect(await features(page)).toBe(0);
   });
@@ -95,26 +106,25 @@ test.describe("snapshot-backed layers", () => {
     await page.route("**/snapshots/index.json", (route) =>
       route.fulfill({ json: { generated: "2026-12-10T00:00:00Z", files: {} } }),
     );
-    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=sla");
+    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=level");
     const rail = page.getByRole("button", { name: "Layers", exact: true });
     if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
     const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox").fill("NDBC buoy");
-    const box = panel.getByRole("button", { name: /^Show NDBC buoy.* on map$/ });
+    await panel.getByRole("searchbox").fill("antennas");
+    const box = panel.getByRole("button", { name: /^Show Deep Space Network antennas on map$/ });
     await expect(box).toBeDisabled();
     await expect(panel.getByText("unavailable")).toBeVisible();
   });
 
   test("render when the snapshot exists", async ({ page }) => {
-    await page.route("**/snapshots/ndbc-buoys.geojson", (route) =>
+    await page.route("**/snapshots/antennas.geojson", (route) =>
       route.fulfill({
         body: JSON.stringify({
           type: "FeatureCollection",
-          owners: ["Test owner"],
           features: [
             {
               type: "Feature",
-              properties: { id: "46108", owner: 0 },
+              properties: { name: "Test station" },
               geometry: { type: "Point", coordinates: [-70, 32] },
             },
           ],
@@ -122,7 +132,7 @@ test.describe("snapshot-backed layers", () => {
         contentType: "application/geo+json",
       }),
     );
-    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=ref-ndbc");
+    await openApp(page, "?v=-68,32,4&d=2026-12-10&l=antennas");
     await expect.poll(() => features(page)).toBe(1);
   });
 });

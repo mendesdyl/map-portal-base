@@ -11,7 +11,7 @@ const setState = (page: Page, patch: Record<string, unknown>) =>
       .__cw;
     store.update((s) => ({ ...s, ...p }));
   }, patch);
-const BARE = "?v=-68,23,3&l=sla";
+const BARE = "?v=-68,23,3&l=level";
 
 test.describe("floating icon groups and the pointer on the drawer", () => {
   test("no full-height bar: compact groups, the map shows through at the left edge", async ({
@@ -23,7 +23,7 @@ test.describe("floating icon groups and the pointer on the drawer", () => {
     const vp = page.viewportSize()!;
     const top = await box(page, "cw-app nav[aria-label='Tools']");
     const low = await box(page, "cw-app [aria-label='Help and map view']");
-    // Seven panels since M11 (layers, active, toolkit, basemaps, L1/L2, cart, my data): still well short of full height.
+    // Six buttons (layers, active, toolkit, basemaps, cart, my data): well short of full height.
     expect(top.height).toBeLessThan(vp.height * 0.45);
     expect(top.width).toBeLessThan(60);
     expect(low.height).toBeLessThan(110);
@@ -121,10 +121,7 @@ test.describe("source line", () => {
     await openApp(page, BARE);
     const line = page.locator("cw-attribution .line");
     await expect(line).toBeVisible();
-    await expect(line).toHaveAttribute(
-      "title",
-      /^Source: Imagery © Esri.*; NOAA STAR Laboratory for Satellite Altimetry$/,
-    );
+    await expect(line).toHaveAttribute("title", /^Source: Imagery © Esri.*; Test Data Office$/);
     const bar = await box(page, "cw-datebar");
     const attr = await box(page, "cw-attribution");
     const vp = page.viewportSize()!;
@@ -134,7 +131,7 @@ test.describe("source line", () => {
     if (await legend.isVisible()) expect(hit(attr, await box(page, "cw-legend"))).toBe(false);
 
     await setState(page, { basemap: "gibs-bluemarble" });
-    await expect(line).toHaveAttribute("title", /^Source: NASA Blue Marble.*; NOAA STAR Laboratory/);
+    await expect(line).toHaveAttribute("title", /^Source: NASA Blue Marble.*; Test Data Office$/);
     await setState(page, { layers: [] });
     await expect(line).toHaveAttribute(
       "title",

@@ -1,12 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { openApp } from "./helpers";
+import { editLayer, openApp, prepare } from "./helpers";
 
 // Feature sections of the point popup: a KML placemark with a hostile description, an ArcGIS point layer asked
-// for its features at the click, and a gridded layer in the same box. Every NOAA host is stubbed.
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
-const erddapPage = readFileSync(new URL("./fixtures/erddap-point.htmlTable.html", import.meta.url));
+// for its features at the click, and a layer with values in the same box.
+const QUERY = "**/WorldTimeZones/MapServer/0/query**";
 const VIEW = "?v=-70,38,5&d=2026-12-10";
 
 const kml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -25,7 +23,7 @@ const kml = `<?xml version="1.0" encoding="UTF-8"?>
 </Document></kml>`;
 
 async function stubKml(page: Page) {
-  await page.route("**/VIIRS_regions2.kml", (r) =>
+  await page.route("**/tracks/*.kml", (r) =>
     r.fulfill({
       status: 200,
       contentType: "application/vnd.google-earth.kml+xml",
@@ -50,12 +48,23 @@ const GAUGE = {
   ],
 };
 
+/** The demo's map service layer as a gauge network: asked for its features at a click, with a live reading. */
 async function stubGauges(page: Page, features = GAUGE.features) {
   const cors = { "access-control-allow-origin": "*" };
-  await page.route("**/USGS_Stream_Gauges/MapServer/export**", (r) =>
-    r.fulfill({ status: 200, contentType: "image/png", headers: cors, body: tile }),
-  );
-  await page.route("**/USGS_Stream_Gauges/MapServer/0/query**", (r) =>
+  await prepare(page);
+  await editLayer(page, "reference", "time-zones", (layer) => {
+    layer.popup = {
+      title: ["{site_name}"],
+      fields: [
+        { field: "site_no", label: "Site" },
+        { field: "da_sqkm", label: "Drainage area", units: "km²", format: "number" },
+      ],
+      links: [{ href: "https://gauges.test/{site_no}/", label: "Site page" }],
+      query: { layer: 0 },
+      live: { url: "https://readings.test/iv/?sites={site_no}", parser: "usgs-iv" },
+    };
+  });
+  await page.route(QUERY, (r) =>
     r.fulfill({
       status: 200,
       contentType: "application/json",
@@ -63,7 +72,7 @@ async function stubGauges(page: Page, features = GAUGE.features) {
       body: JSON.stringify({ features }),
     }),
   );
-  await page.route("**/waterservices.usgs.gov/nwis/iv/**", (r) => {
+  await page.route("**/readings.test/iv/**", (r) => {
     const t = new Date(Date.now() - 3_600_000).toISOString();
     const series = (code: string, name: string, unit: string, v: string) => ({
       variable: {
@@ -83,14 +92,6 @@ async function stubGauges(page: Page, features = GAUGE.features) {
       }),
     });
   });
-}
-
-async function stubErddap(page: Page) {
-  await page
-    .context()
-    .route("**/erddap/griddap/*.htmlTable*", (r) =>
-      r.fulfill({ status: 200, contentType: "text/html", body: erddapPage }),
-    );
 }
 
 async function clickMapCentre(page: Page) {
@@ -118,12 +119,12 @@ async function axe(page: Page) {
 test.describe("feature popups", () => {
   test("a KML placemark shows its sanitised description; nothing in it runs", async ({ page }) => {
     await stubKml(page);
-    await openApp(page, `${VIEW}&l=ref-regions`);
+    await openApp(page, `${VIEW}&l=tracks`);
     await clickMapCentre(page);
     const popup = popupOf(page);
     await expect(popup).toBeVisible();
     await expect(popup.locator("li[data-kind=feature]")).toHaveCount(1);
-    await expect(popup).toContainText("VIIRS sector Alpha");
+    await expect(popup).toContainText("Track Alpha");
     const desc = popup.locator(".desc");
     await expect(desc).toContainText("Safe bold");
     await expect(desc.locator("b")).toHaveText("bold");
@@ -151,7 +152,7 @@ test.describe("feature popups", () => {
     const files: string[] = [];
     page.on("request", (r) => files.push(r.url()));
     await stubKml(page);
-    await openApp(page, `${VIEW}&l=ref-regions`);
+    await openApp(page, `${VIEW}&l=tracks`);
     expect(files.some((u) => /purify/i.test(u))).toBe(false);
     await clickMapCentre(page);
     await expect(popupOf(page).locator(".desc")).toBeVisible();
@@ -160,15 +161,15 @@ test.describe("feature popups", () => {
 
   test("a gauge layer is asked for its features: fields, live reading and a site link", async ({ page }) => {
     await stubGauges(page);
-    await openApp(page, `${VIEW}&l=tk-usgs-gauges`);
+    await openApp(page, `${VIEW}&l=time-zones`);
     await clickMapCentre(page);
     const popup = popupOf(page);
     await expect(popup).toContainText("CYR CREEK NEAR MARCOUX CORNERS, MN");
     await expect(popup).toContainText("05078520");
     await expect(popup).toContainText("1,234.5");
     await expect(popup.locator(".live")).toContainText(/Latest: 1,230 ft³\/s · \w{3} \d+, \d\d:\d\d UTC/);
-    const link = popup.getByRole("link", { name: /^USGS site page/ });
-    await expect(link).toHaveAttribute("href", "https://waterdata.usgs.gov/monitoring-location/05078520/");
+    const link = popup.getByRole("link", { name: /^Site page/ });
+    await expect(link).toHaveAttribute("href", "https://gauges.test/05078520/");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(await axe(page)).toEqual([]);
   });
@@ -177,17 +178,17 @@ test.describe("feature popups", () => {
     page,
   }) => {
     await stubGauges(page);
-    await page.unroute("**/waterservices.usgs.gov/nwis/iv/**");
-    await page.route("**/waterservices.usgs.gov/nwis/iv/**", (r) => r.fulfill({ status: 500, body: "" }));
-    await openApp(page, `${VIEW}&l=tk-usgs-gauges`);
+    await page.unroute("**/readings.test/iv/**");
+    await page.route("**/readings.test/iv/**", (r) => r.fulfill({ status: 500, body: "" }));
+    await openApp(page, `${VIEW}&l=time-zones`);
     await clickMapCentre(page);
     const popup = popupOf(page);
     await expect(popup).toContainText("CYR CREEK");
     await expect(popup.locator(".live")).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    await page.unroute("**/USGS_Stream_Gauges/MapServer/0/query**");
-    await page.route("**/USGS_Stream_Gauges/MapServer/0/query**", (r) =>
+    await page.unroute(QUERY);
+    await page.route(QUERY, (r) =>
       r.fulfill({
         status: 200,
         contentType: "application/json",
@@ -200,9 +201,8 @@ test.describe("feature popups", () => {
     await expect(popup).toHaveCount(0);
   });
 
-  test("a gridded layer alone is a single page with no stepper", async ({ page }) => {
-    await stubErddap(page);
-    await openApp(page, `${VIEW}&l=ghrsst-blended-ospo`);
+  test("a layer with values alone is a single page with no stepper", async ({ page }) => {
+    await openApp(page, `${VIEW}&l=sst-mur`);
     await clickMapCentre(page);
     const popup = popupOf(page);
     await expect(popup.locator("li")).toHaveCount(1);
@@ -210,8 +210,7 @@ test.describe("feature popups", () => {
   });
 
   test("overlapping items are stepped through one page at a time", async ({ page }) => {
-    await stubErddap(page);
-    await page.route("**/VIIRS_regions2.kml", (r) =>
+    await page.route("**/tracks/*.kml", (r) =>
       r.fulfill({
         status: 200,
         contentType: "application/vnd.google-earth.kml+xml",
@@ -219,7 +218,7 @@ test.describe("feature popups", () => {
         body: twoPlacemarks,
       }),
     );
-    await openApp(page, `${VIEW}&l=ghrsst-blended-ospo&l=ref-regions`);
+    await openApp(page, `${VIEW}&l=sst-mur&l=tracks`);
     await clickMapCentre(page);
     const popup = popupOf(page);
     const count = popup.getByText(/^\d+ of \d+$/);
@@ -227,21 +226,20 @@ test.describe("feature popups", () => {
     const prev = popup.getByRole("button", { name: "Previous item" });
     await expect(count).toHaveText("1 of 3");
     await expect(count).toHaveAttribute("aria-live", "polite");
-    await expect(popup).toContainText("VIIRS sector Beta"); // the later (top) feature first
+    await expect(popup).toContainText("Track Beta"); // the later (top) feature first
     await expect(prev).toHaveAttribute("aria-disabled", "true");
-    await expect(popup.locator("iframe")).toHaveCount(0);
     // The page's feature is outlined on the map.
     expect(await highlights(page)).toBe(1);
 
     await next.click();
     await expect(count).toHaveText("2 of 3");
-    await expect(popup).toContainText("VIIRS sector Alpha");
+    await expect(popup).toContainText("Track Alpha");
     await expect(next).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(count).toHaveText("3 of 3");
-    // The Values page: the ERDDAP frame, and no outline on the map.
-    await expect(popup.locator("iframe")).toHaveCount(1);
-    await expect(popup).toContainText("GHRSST");
+    // The Values page: the layer's value, and no outline on the map.
+    await expect(popup.locator(".value")).toContainText(/\d/);
+    await expect(popup).toContainText("SST 1 km");
     await expect(next).toHaveAttribute("aria-disabled", "true");
     await expect(next).toBeFocused();
     expect(await highlights(page)).toBe(0);
@@ -260,7 +258,7 @@ test.describe("feature popups", () => {
 
   test("the stepper fits the header on a 320px screen", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    await page.route("**/VIIRS_regions2.kml", (r) =>
+    await page.route("**/tracks/*.kml", (r) =>
       r.fulfill({
         status: 200,
         contentType: "application/vnd.google-earth.kml+xml",
@@ -268,7 +266,7 @@ test.describe("feature popups", () => {
         body: twoPlacemarks,
       }),
     );
-    await openApp(page, `${VIEW}&l=ref-regions`);
+    await openApp(page, `${VIEW}&l=tracks`);
     await clickMapCentre(page);
     const popup = popupOf(page);
     await expect(popup.getByText("1 of 2")).toBeVisible();
@@ -283,7 +281,7 @@ test.describe("feature popups", () => {
   test("a late query result adds a page without moving the current one", async ({ page }) => {
     await stubKml(page);
     await stubGauges(page);
-    await page.route("**/USGS_Stream_Gauges/MapServer/0/query**", async (r) => {
+    await page.route(QUERY, async (r) => {
       await new Promise((res) => setTimeout(res, 1200));
       await r.fulfill({
         status: 200,
@@ -292,15 +290,15 @@ test.describe("feature popups", () => {
         body: JSON.stringify(GAUGE),
       });
     });
-    await openApp(page, `${VIEW}&l=ref-regions&l=tk-usgs-gauges`);
+    await openApp(page, `${VIEW}&l=tracks&l=time-zones`);
     await clickMapCentre(page);
     const popup = popupOf(page);
-    await expect(popup).toContainText("VIIRS sector Alpha");
+    await expect(popup).toContainText("Track Alpha");
     await expect(popup.getByText(/Checking /)).toBeVisible();
     await expect(popup.getByRole("button", { name: "Next item" })).toHaveCount(0);
     await expect(popup.getByText(/^\d+ of \d+$/)).toHaveText("2 of 2", { timeout: 6000 });
     // The gauge layer is on top, so its page sits before the one on show; the user stays on Alpha.
-    await expect(popup).toContainText("VIIRS sector Alpha");
+    await expect(popup).toContainText("Track Alpha");
     await expect(popup.getByText(/Checking /)).toHaveCount(0);
     await popup.getByRole("button", { name: "Previous item" }).click();
     await expect(popup).toContainText("CYR CREEK");

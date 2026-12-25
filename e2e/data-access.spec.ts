@@ -1,33 +1,32 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-import { openApp } from "./helpers";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { editLayer, openApp, prepare } from "./helpers";
 
-const SST = "Blended 5km Night (2016-present)";
-const QUERY = "?v=-68,38,5&d=2026-12-10&l=ghrsst-blended-ospo";
+const SST = "Sea surface temperature, daily 1 km";
+const QUERY = "?v=-68,38,5&d=2026-12-10&l=sst-mur";
 
-/** Record window.open and anchor clicks (downloads) instead of navigating away to NOAA. */
+/** Record anchor clicks (downloads) instead of leaving the page. */
 async function spyNavigation(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as {
-      __opened: string[];
-      __clicks: { href: string; download: string; t: number }[];
-    };
-    w.__opened = [];
+    const w = window as unknown as { __clicks: { href: string; download: string; t: number }[] };
     w.__clicks = [];
-    window.open = ((u: string) => {
-      w.__opened.push(String(u));
-      return null;
-    }) as typeof window.open;
     HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
       w.__clicks.push({ href: this.href, download: this.download, t: performance.now() });
     };
   });
 }
-const opened = (page: Page) => page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
 const clicks = (page: Page) =>
   page.evaluate(
     () => (window as unknown as { __clicks: { href: string; download: string; t: number }[] }).__clicks,
   );
+
+/** The extent in the subset's address: south, west, north, east. */
+async function bbox(menu: Locator): Promise<[number, number, number, number]> {
+  const url = (await menu.getByLabel("Subset (GeoTIFF) URL").textContent()) ?? "";
+  const m = /&BBOX=([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)&/.exec(url);
+  expect(m, url).not.toBeNull();
+  return m!.slice(1).map(Number) as [number, number, number, number];
+}
 
 async function openActive(page: Page) {
   const btn = page.getByRole("button", { name: "Active layers" });
@@ -40,81 +39,77 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("data access: layer buttons", () => {
-  test("show for a product with the needed fields, not for one without", async ({ page }) => {
-    await openApp(page, `${QUERY}&l=gibs-blue-marble`);
+  test("show for a layer with downloads in its config, not for one without", async ({ page }) => {
+    await openApp(page, `${QUERY}&l=level`);
     const active = await openActive(page);
-    for (const name of ["Open in ERDDAP", "Download data", "Add to download cart"]) {
+    for (const name of ["Download data", "Add to download cart"]) {
       await expect(active.getByRole("button", { name: `${name}: ${SST}` })).toBeVisible();
     }
-    // The second layer (no data fields in its config) gets none of them.
-    await expect(
-      active.getByRole("button", { name: /^(Open in ERDDAP|Download data|Add to download cart):/ }),
-    ).toHaveCount(3);
+    // The second layer (no downloads in its config) gets none of them.
+    await expect(active.getByRole("button", { name: /^(Download data|Add to download cart):/ })).toHaveCount(
+      2,
+    );
   });
+});
 
-  test("ERDDAP link opens the graph page for the selected date and the extent setting", async ({ page }) => {
+test.describe("data access: download menu", () => {
+  test("lists the layer's downloads; Escape closes it and returns focus to the button", async ({ page }) => {
     await openApp(page, QUERY);
     const active = await openActive(page);
-    await active.getByRole("button", { name: `Open in ERDDAP: ${SST}` }).click();
-    let url = (await opened(page)).at(-1) ?? "";
-    expect(url).toMatch(/\/erddap\/griddap\/noaacwBLENDEDsstDaily\.graph\?analysed_sst/);
-    expect(url).toContain("(2026-12-10T00:00:00Z)");
-    expect(url).toContain("(89.9749)"); // global is the default extent
+    const button = active.getByRole("button", { name: `Download data: ${SST}` });
+    await button.click();
+    const menu = page.getByRole("dialog", { name: `Download ${SST}` });
+    await expect(menu.getByText("World picture", { exact: true })).toBeVisible();
+    await expect(menu.getByText("Subset (GeoTIFF)", { exact: true })).toBeVisible();
+    await expect(menu.getByLabel("World picture URL")).toContainText(/&FORMAT=image\/png&TIME=2026-12-10$/);
+    // Global is the default extent.
+    await expect(menu.getByLabel("Subset (GeoTIFF) URL")).toContainText("&BBOX=-90,-180,90,180&");
 
-    // Current view: the same link now carries the visible area.
+    await menu.getByRole("button", { name: "Download World picture" }).click();
+    const c = await clicks(page);
+    expect(c.at(-1)?.href).toContain("/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap");
+    expect(c.at(-1)?.download).toBe("sst-mur_2026-12-10.png");
+
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+
+  test("the current map view as the extent goes into the subset's URL", async ({ page }) => {
+    await openApp(page, QUERY);
+    const active = await openActive(page);
     await active.getByRole("button", { name: `Download data: ${SST}` }).click();
     const menu = page.getByRole("dialog", { name: `Download ${SST}` });
     await menu.getByLabel("Current map view").check();
-    await page.keyboard.press("Escape");
-    await expect(menu).toHaveCount(0);
-    await active.getByRole("button", { name: `Open in ERDDAP: ${SST}` }).click();
-    url = (await opened(page)).at(-1) ?? "";
-    expect(url).not.toContain("(89.9749)");
-    const q = decodeURIComponent(url);
-    const m = /\[\(([-\d.]+)\):1:\(([-\d.]+)\)\]\[\(([-\d.]+)\):1:\(([-\d.]+)\)\]/.exec(
-      q.replace(/%5B|%5D/gi, (s) => (s.toLowerCase() === "%5b" ? "[" : "]")),
-    );
-    expect(m, q).not.toBeNull();
-    const [south, north, west, east] = [m![1], m![2], m![3], m![4]].map(Number) as [
-      number,
-      number,
-      number,
-      number,
-    ];
+    const [south, west, north, east] = await bbox(menu);
     expect(south).toBeLessThan(north);
     expect(west).toBeLessThan(east);
     // Centred on the view (-68, 38) and well inside the world.
     expect((west + east) / 2).toBeCloseTo(-68, 0);
     expect(north - south).toBeLessThan(60);
   });
-});
 
-test.describe("data access: download menu", () => {
-  test("lists the three methods; Escape closes it and returns focus to the button", async ({ page }) => {
-    await openApp(page, QUERY);
+  test("a download with a To date in its address covers the date bar's range", async ({ page }) => {
+    await prepare(page);
+    await editLayer(page, "gridded", "sst-mur", (layer) => {
+      layer.downloads = [
+        {
+          id: "range",
+          label: "Date range",
+          url: "https://files.test/sst.nc?from={start}&to={end}",
+          filename: "sst_{start}_{end}.nc",
+        },
+      ];
+    });
+    await openApp(page, `${QUERY}&d2=2026-12-12`);
     const active = await openActive(page);
-    const button = active.getByRole("button", { name: `Download data: ${SST}` });
-    await button.click();
+    await active.getByRole("button", { name: `Download data: ${SST}` }).click();
     const menu = page.getByRole("dialog", { name: `Download ${SST}` });
-    await expect(menu.getByText("Full file (THREDDS)")).toBeVisible();
-    await expect(menu.getByText("Subset (THREDDS NCSS)")).toBeVisible();
-    await expect(menu.getByText("Subset (ERDDAP)")).toBeVisible();
-    const file = menu.getByLabel("Full file (THREDDS) URL");
-    await expect(file).toContainText(
-      "/thredds/fileServer/Blended/SST5km/Night/GHRSSTOSPO/2026/20261210000000-OSPO-L4_GHRSST-SSTfnd-Geo_Polar_Blended_Night-GLOB-v02.0-fv01.0.nc",
+    await expect(menu.getByLabel("Date range URL")).toHaveText(
+      "https://files.test/sst.nc?from=2026-12-10&to=2026-12-12",
     );
-    await expect(menu.getByLabel("Subset (THREDDS NCSS) URL")).toContainText("north=89.9749&west=-179.975");
-
-    await menu.getByRole("button", { name: "Download Full file (THREDDS)" }).click();
-    const c = await clicks(page);
-    expect(c.at(-1)?.href).toContain(
-      "/thredds/fileServer/Blended/SST5km/Night/GHRSSTOSPO/2026/20261210000000",
-    );
-    expect(c.at(-1)?.download).toMatch(/\.nc$/);
-
-    await page.keyboard.press("Escape");
-    await expect(menu).toHaveCount(0);
-    await expect(button).toBeFocused();
+    await menu.getByRole("button", { name: "Download Date range" }).click();
+    expect((await clicks(page)).at(-1)?.download).toBe("sst_2026-12-10_2026-12-12.nc");
   });
 
   test("a date change updates the URLs", async ({ page }) => {
@@ -122,13 +117,13 @@ test.describe("data access: download menu", () => {
     const active = await openActive(page);
     await active.getByRole("button", { name: `Download data: ${SST}` }).click();
     const menu = page.getByRole("dialog", { name: `Download ${SST}` });
-    await expect(menu.getByLabel("Full file (THREDDS) URL")).toContainText("20261210");
+    await expect(menu.getByLabel("World picture URL")).toContainText("TIME=2026-12-10");
     await page.evaluate(() =>
       (
         window as unknown as { __cw: { store: { update(f: (s: { date: string }) => object): void } } }
       ).__cw.store.update((s) => ({ ...s, date: "2026-12-09" })),
     );
-    await expect(menu.getByLabel("Full file (THREDDS) URL")).toContainText("20261209");
+    await expect(menu.getByLabel("World picture URL")).toContainText("TIME=2026-12-09");
   });
 
   test("typed rectangle sets the subset URLs and shows a box on the map; Clear removes it", async ({
@@ -144,12 +139,7 @@ test.describe("data access: download menu", () => {
     await menu.getByLabel("East").fill("-64.5");
     await menu.getByLabel("North").fill("41.5");
     await menu.getByLabel("North").blur();
-    await expect(menu.getByLabel("Subset (THREDDS NCSS) URL")).toContainText(
-      "north=41.5&west=-72.25&east=-64.5&south=35",
-    );
-    await expect(menu.getByLabel("Subset (ERDDAP) URL")).toContainText(
-      "(35)%3a1%3a(41.5)%5D%5B(-72.25)%3a1%3a(-64.5)",
-    );
+    await expect(menu.getByLabel("Subset (GeoTIFF) URL")).toContainText("&BBOX=35,-72.25,41.5,-64.5&");
     const boxes = () =>
       page.evaluate(() =>
         (
@@ -174,7 +164,7 @@ test.describe("data access: download menu", () => {
     await menu.getByRole("button", { name: "Clear" }).click();
     expect(await boxes()).toEqual([0]);
     await expect(menu.getByLabel("Global")).toBeChecked();
-    await expect(menu.getByLabel("Subset (THREDDS NCSS) URL")).toContainText("north=89.9749");
+    await expect(menu.getByLabel("Subset (GeoTIFF) URL")).toContainText("&BBOX=-90,-180,90,180&");
   });
 
   test("an invalid edge is reported and does not change the box", async ({ page }) => {
@@ -208,14 +198,13 @@ test.describe("data access: download menu", () => {
     await page.mouse.move(x0 + 120, y0 + 60, { steps: 6 });
     await page.mouse.up();
     await expect(menu.getByRole("button", { name: "Draw on map" })).toBeVisible();
-    const ncss = (await menu.getByLabel("Subset (THREDDS NCSS) URL").textContent()) ?? "";
-    const g = /north=([-\d.]+)&west=([-\d.]+)&east=([-\d.]+)&south=([-\d.]+)/.exec(ncss);
-    expect(g, ncss).not.toBeNull();
-    const [n, w, e, s] = g!.slice(1).map(Number) as [number, number, number, number];
-    expect(n).toBeGreaterThan(s);
-    expect(e).toBeGreaterThan(w);
-    expect(n - s).toBeLessThan(40);
-    expect(n).not.toBe(89.9749);
+    const [south, west, north, east] = await bbox(menu);
+    expect(north).toBeGreaterThan(south);
+    expect(east).toBeGreaterThan(west);
+    expect(north - south).toBeLessThan(40);
+    // Drawing is not also a question about the point under the pointer.
+    await page.waitForTimeout(700); // past the single-click delay
+    await expect(page.getByRole("dialog", { name: /Details at/ })).toHaveCount(0);
   });
 });
 
@@ -240,7 +229,7 @@ test.describe("data access: cart", () => {
     await active.getByRole("button", { name: `Download data: ${SST}` }).click();
     const menu = page.getByRole("dialog", { name: `Download ${SST}` });
     await expect(menu.locator(".what")).toContainText(SST); // the title, not the short code
-    await menu.getByRole("button", { name: "Add to cart: Subset (ERDDAP)" }).click();
+    await menu.getByRole("button", { name: "Add to cart: Subset (GeoTIFF)" }).click();
     await expect(menu.getByRole("status")).toContainText("Added to cart");
     await page.keyboard.press("Escape");
 
@@ -252,18 +241,18 @@ test.describe("data access: cart", () => {
     const panel = page.locator("cw-cart-panel");
     await expect(panel.getByRole("heading", { name: "2 items in the cart" })).toBeVisible();
     await expect(panel.getByRole("listitem")).toHaveCount(2);
-    await expect(panel.getByRole("listitem").first()).toContainText(`${SST}, 2026-12-10, full file`);
+    await expect(panel.getByRole("listitem").first()).toContainText(`${SST}, 2026-12-10, World picture`);
 
     await panel.getByRole("button", { name: "Copy URL list" }).click();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     const urls = text.trim().split("\n");
     expect(urls).toHaveLength(2);
-    expect(urls[0]).toContain("/thredds/fileServer/Blended/SST5km/Night/GHRSSTOSPO/2026/20261210");
-    expect(urls[1]).toContain("/erddap/griddap/noaacwBLENDEDsstDaily.nc?analysed_sst");
+    expect(urls[0]).toMatch(/BBOX=-90,-180,90,180&WIDTH=2048\S+TIME=2026-12-10$/);
+    expect(urls[1]).toMatch(/FORMAT=image\/tiff&TIME=2026-12-10$/);
 
     const download = page.waitForEvent("download").catch(() => null);
     await panel.getByRole("button", { name: "Save wget script" }).click();
-    await expect(panel.getByRole("status")).toContainText("Saved CoastWatch_wget_list.sh");
+    await expect(panel.getByRole("status")).toContainText("Saved Map_Portal_wget_list.sh");
     void download;
 
     // Survives a reload within the session.
@@ -301,8 +290,12 @@ test.describe("data access: cart", () => {
     const panel = page.locator("cw-cart-panel");
     await panel.getByRole("button", { name: "Download all" }).click();
     await expect(panel.getByRole("status")).toContainText("Started 3 download", { timeout: 5000 });
-    const c = (await clicks(page)).filter((x) => x.href.includes("fileServer"));
-    expect(c.map((x) => /(\d{8})000000/.exec(x.href)?.[1])).toEqual(["20261208", "20261209", "20261210"]);
+    const c = (await clicks(page)).filter((x) => x.href.includes("wms.cgi"));
+    expect(c.map((x) => /TIME=([\d-]+)/.exec(x.href)?.[1])).toEqual([
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+    ]);
     expect(c[1]!.t - c[0]!.t).toBeGreaterThanOrEqual(250);
     expect(c[2]!.t - c[1]!.t).toBeGreaterThanOrEqual(250);
   });
@@ -342,7 +335,7 @@ test.describe("data access: phone", () => {
     expect(b.y + b.height).toBeGreaterThanOrEqual(vp.height - 2);
     expect(b.y).toBeGreaterThanOrEqual(0);
     // Every action is reachable by scrolling the sheet and has a tap-sized target.
-    const btn = menu.getByRole("button", { name: "Add to cart: Full file (THREDDS)" });
+    const btn = menu.getByRole("button", { name: "Add to cart: World picture" });
     await btn.scrollIntoViewIfNeeded();
     expect((await btn.boundingBox())!.height).toBeGreaterThanOrEqual(36);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

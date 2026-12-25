@@ -31,11 +31,11 @@
       },
       "style": {
         "palette": "turbo",
-        "min": 273.15,
-        "max": 305.15,
+        "min": 273,
+        "max": 305,
         "scale": "linear",
-        "sliderMin": 271.15,
-        "sliderMax": 308.15,
+        "sliderMin": 271,
+        "sliderMax": 308,
         "units": "K"
       },
       "fallbacks": [
@@ -111,11 +111,11 @@
       },
       "style": {
         "palette": "turbo",
-        "min": 273.15,
-        "max": 305.15,
+        "min": 273,
+        "max": 305,
         "scale": "linear",
-        "sliderMin": 271.15,
-        "sliderMax": 308.15,
+        "sliderMin": 271,
+        "sliderMax": 308,
         "units": "K"
       },
       "downloads": [

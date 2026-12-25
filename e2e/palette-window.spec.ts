@@ -1,15 +1,25 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { onTheMap, openApp, openOnTheMap } from "./helpers";
+import { editLayer, onTheMap, openApp, openOnTheMap, prepare } from "./helpers";
 
-const TITLE = "Blended 5km Night (2016-present)"; // palette Rainbow, 271 to 310 Kelvin, linear
-const URL_Q = "?v=-68,23,3&d=2026-12-10&l=ghrsst-blended-ospo";
+const TITLE = "Sea surface temperature, daily 1 km"; // palette Turbo, 273 to 305 kelvin, linear
+const URL_Q = "?v=-68,23,3&d=2026-12-10&l=sst-mur";
 
 const layerField = async (page: Page, key: string) =>
   page.evaluate((k) => {
     const raw = new URL(location.href).searchParams.getAll("l").join(";");
     return new RegExp(`:${k}=([^:;]*)`).exec(raw)?.[1] ?? null;
   }, key);
+
+/** RGB at the middle of the map. */
+const centre = (page: Page) =>
+  page.evaluate(() => {
+    for (const c of document.querySelectorAll<HTMLCanvasElement>("#map canvas")) {
+      const p = c.getContext("2d")?.getImageData(c.width / 2, c.height / 2, 1, 1).data;
+      if (p && p[3]) return [p[0], p[1], p[2]];
+    }
+    return null;
+  });
 
 async function openWindow(page: Page, query = URL_Q, title = TITLE) {
   await openApp(page, query);
@@ -36,15 +46,15 @@ test.describe("palette window", () => {
     const max = win.getByRole("slider", { name: "Maximum" });
     const min = win.getByRole("slider", { name: "Minimum" });
     await expect(min).toBeFocused();
-    await expect(max).toHaveAttribute("aria-valuenow", "310");
-    await expect(max).toHaveAttribute("aria-valuetext", "310 K");
-    await expect(min).toHaveAttribute("aria-valuetext", "271 K");
+    await expect(max).toHaveAttribute("aria-valuenow", "305");
+    await expect(max).toHaveAttribute("aria-valuetext", "305 K");
+    await expect(min).toHaveAttribute("aria-valuetext", "273 K");
 
     await max.focus();
     await page.keyboard.press("Shift+ArrowLeft");
     await expect(max).toHaveAttribute("aria-valuenow", /^30[0-9.]+$/);
-    await expect(win.locator('[data-field="max"]')).not.toHaveValue("310");
-    await expect.poll(() => layerField(page, "r"), { timeout: 3000 }).toMatch(/^271,30\d/);
+    await expect(win.locator('[data-field="max"]')).not.toHaveValue("305");
+    await expect.poll(() => layerField(page, "r"), { timeout: 3000 }).toMatch(/^273,30\d/);
 
     await page.keyboard.press("Home"); // cannot cross the minimum
     const lo = Number(await min.getAttribute("aria-valuenow"));
@@ -52,9 +62,9 @@ test.describe("palette window", () => {
 
     await win.getByRole("button", { name: "Greyscale" }).click();
     await expect.poll(() => layerField(page, "p")).toBe("greyscale");
-    await win.locator('[data-field="max"]').fill("305");
+    await win.locator('[data-field="max"]').fill("300");
     await win.locator('[data-field="max"]').press("Enter");
-    await expect(max).toHaveAttribute("aria-valuenow", "305");
+    await expect(max).toHaveAttribute("aria-valuenow", "300");
     await win.locator('[data-field="min"]').fill("280");
     await win.locator('[data-field="min"]').press("Enter");
     await expect(min).toHaveAttribute("aria-valuenow", "280");
@@ -62,7 +72,7 @@ test.describe("palette window", () => {
     await win.getByRole("button", { name: "Reset" }).click();
     await expect.poll(() => layerField(page, "p")).toBeNull();
     await expect.poll(() => layerField(page, "r")).toBeNull();
-    await expect(max).toHaveAttribute("aria-valuenow", "310");
+    await expect(max).toHaveAttribute("aria-valuenow", "305");
 
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);
@@ -78,7 +88,7 @@ test.describe("palette window", () => {
     await page.mouse.down();
     await page.mouse.move(box.x - 60, box.y + box.height / 2, { steps: 5 });
     await page.mouse.up();
-    expect(Number(await max.getAttribute("aria-valuenow"))).toBeLessThan(310);
+    expect(Number(await max.getAttribute("aria-valuenow"))).toBeLessThan(305);
     await expect.poll(() => layerField(page, "r")).not.toBeNull();
   });
 
@@ -90,18 +100,18 @@ test.describe("palette window", () => {
     expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
   });
 
-  test("outside-the-range controls set the URL and the tile request, and Reset clears them", async ({
+  test("outside-the-range controls set the URL and repaint the map, and Reset clears them", async ({
     page,
   }) => {
-    const { win } = await openWindow(page);
-    const urls: string[] = [];
-    page.on("request", (r) => urls.push(r.url()));
+    // The value in the middle of the map (288.7 K) is above this range: black by default.
+    const { win } = await openWindow(page, `${URL_Q}:r=273,280`);
+    await expect.poll(() => centre(page)).toEqual([0, 0, 0]);
     await win
       .getByRole("group", { name: "Above maximum" })
       .getByRole("radio", { name: "Transparent" })
       .check();
     await expect.poll(() => layerField(page, "x")).toBe("dt");
-    await expect.poll(() => urls.some((u) => u.includes("ABOVEMAXCOLOR=transparent"))).toBe(true);
+    await expect.poll(() => centre(page)).not.toEqual([0, 0, 0]); // the basemap shows through
     await win.getByRole("button", { name: "Reset" }).click();
     await expect.poll(() => layerField(page, "x")).toBeNull();
     await expect(
@@ -109,11 +119,23 @@ test.describe("palette window", () => {
     ).toBeChecked();
   });
 
-  test("hosts without outside-range support get no such controls", async ({ page }) => {
+  test("a layer whose service paints its colours gets no such controls", async ({ page }) => {
+    await prepare(page);
+    await editLayer(page, "reference", "land-cover", (layer) => {
+      layer.style = {
+        palette: "turbo",
+        min: 0,
+        max: 100,
+        scale: "linear",
+        sliderMin: 0,
+        sliderMax: 100,
+        units: "K",
+      };
+    });
     const { win } = await openWindow(
       page,
-      "?v=-68,23,3&d=2026-12-10&l=gfstemp",
-      "GFS Forecast Surface Temperature",
+      "?v=-98,40,4&d=2026-12-10&l=land-cover",
+      "Land cover, United States (2001)",
     );
     await expect(win.getByRole("slider", { name: "Maximum" })).toBeVisible();
     await expect(win.getByRole("group", { name: "Above maximum" })).toHaveCount(0);
@@ -203,7 +225,7 @@ test.describe("palette window handle tooltips", () => {
     const b = await box(max);
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await expect(tip).toBeVisible();
-    await expect(tip).toHaveText("310 K");
+    await expect(tip).toHaveText("305 K");
     await expect(max).toHaveAttribute("aria-describedby", /./);
     await page.screenshot({ path: "test-results/palette-tooltip.png" });
     // beside the handle (above, or below when there is no room under the title bar), never over it or the title
@@ -217,7 +239,7 @@ test.describe("palette window handle tooltips", () => {
     await max.focus();
     await page.keyboard.press("ArrowLeft");
     await expect(tip).toBeVisible();
-    await expect(tip).not.toHaveText("310 K");
+    await expect(tip).not.toHaveText("305 K");
     await expect(tip).toHaveText(/^\s*\d+(\.\d+)? K\s*$/);
     await page.keyboard.press("Escape");
     await expect(tip).toBeHidden();

@@ -1,17 +1,15 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { openApp, waitForRender } from "./helpers";
+import { editConfig, openApp, prepare, waitForRender } from "./helpers";
+import { makePng } from "./png";
 
-// A slow THREDDS host: tiles in view must not wait behind requests for tiles no longer in view.
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
+// A slow host with few connections: tiles in view must not wait behind requests for tiles no longer in view.
+const tile = makePng(256, (x) => [200, x % 256, 40, 255]);
 const DELAY = 3000;
 
-/** Tile zoom of a WMS GetMap request, from the width of its BBOX. */
-const zoomOf = (url: string) => {
-  const [x0, , x1] = new URL(url).searchParams.get("BBOX")!.split(",").map(Number);
-  return Math.round(Math.log2(40075016.68557849 / (x1! - x0!)));
-};
-const isTile = (r: Request) => r.url().includes("/thredds/wms/") && r.url().includes("GetMap");
+const LAYER = "/Test_Sea_Level/";
+/** Zoom of a tile address: .../{z}/{y}/{x}.png */
+const zoomOf = (url: string) => Number(/\/(\d+)\/\d+\/\d+\.png$/.exec(url)![1]);
+const isTile = (r: Request) => r.url().includes(LAYER);
 
 const view = (page: Page, zoom: number, duration = 0) =>
   page.evaluate(
@@ -39,22 +37,28 @@ const drawn = (page: Page) =>
   });
 
 test("zooming drops the old zoom's requests so the new view loads first", async ({ page }) => {
-  await openApp(page, "?v=-68,23,3&l=sla&d=2026-12-09");
+  await prepare(page);
+  await editConfig<{ hosts: Record<string, { maxConnections?: number }> }>(page, "app.json", (app) => {
+    app.hosts["gibs.earthdata.nasa.gov"]!.maxConnections = 6;
+  });
+  await openApp(page, "?v=-68,23,3&l=level&d=2026-12-09");
   const sent: { url: string; at: number }[] = [];
   const aborted: string[] = [];
   page.on("request", (r) => void (isTile(r) && sent.push({ url: r.url(), at: Date.now() })));
   page.on("requestfailed", (r) => void (isTile(r) && aborted.push(r.url())));
-  await page.route("**/coastwatch.noaa.gov/thredds/wms/**", async (route) => {
+  await page.route(`**${LAYER}**`, async (route) => {
     await new Promise((r) => setTimeout(r, DELAY));
     // The page may have given up on this request by now.
-    await route.fulfill({ status: 200, contentType: "image/png", body: tile }).catch(() => {});
+    await route
+      .fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/png", body: tile })
+      .catch(() => {});
   });
   const at = (z: number) => sent.filter((s) => zoomOf(s.url) === z);
 
   await view(page, 5);
   await expect.poll(() => at(5).length).toBeGreaterThan(0);
   await page.waitForTimeout(200);
-  // app.json caps this host at 6 requests at once.
+  // The config above caps this host at 6 requests at once.
   expect(at(5)).toHaveLength(6);
 
   const zoomed = Date.now();

@@ -1,17 +1,38 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { openApp, openOnTheMap, mockThredds, waitForRender } from "./helpers";
+import { colourer } from "../src/map/repaint";
+import { editLayer, openApp, openOnTheMap, prepare, waitForRender } from "./helpers";
 import { makePng } from "./png";
 
-const TITLE = "Blended 5km Night (2016-present)"; // Rainbow, 271 to 310 K, linear, coastwatch.noaa.gov (outsideRange)
-const URL_Q = "?v=-68,23,3&d=2026-12-10&l=ghrsst-blended-ospo";
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
+const TITLE = "Sea surface temperature, daily 1 km"; // Turbo, 273 to 305 K, linear
+const URL_Q = "?v=-68,23,3&d=2026-12-10&l=sst-mur";
+const TILES = "**/GHRSST_L4_MUR_Sea_Surface_Temperature/default/**";
 
-const COLOUR: [number, number, number] = [200, 30, 30];
-const colourPng = makePng(256, () => [...COLOUR, 255]);
-// Mask: left half opaque (blue, a colour that must never show), right half transparent.
-const maskPng = makePng(256, (x) => (x < 128 ? [0, 0, 255, 255] : [0, 0, 0, 0]));
+// Two classes of the colour map: 293.2 K, inside the crop the tests use (290 to 300), and 278.2 K, outside it.
+const INSIDE = { rgb: [10, 200, 30] as const, value: 20.075 + 273.15 };
+const OUTSIDE = { rgb: [200, 10, 30] as const, value: 5.075 + 273.15 };
+const colormap = `<ColorMaps><ColorMap><Entries>
+<ColorMapEntry rgb="${OUTSIDE.rgb.join(",")}" transparent="false" value="[5.00,5.15)"/>
+<ColorMapEntry rgb="${INSIDE.rgb.join(",")}" transparent="false" value="[20.00,20.15)"/>
+</Entries></ColorMap></ColorMaps>`;
+// Left half of every tile inside the crop, right half outside.
+const tile = makePng(256, (x) => [...(x < 128 ? INSIDE : OUTSIDE).rgb, 255]);
+const palettes = JSON.parse(readFileSync("public/config/palettes.json", "utf8")) as {
+  palettes: Array<{ id: string; stops: string[] }>;
+};
+/** The layer's own colour of a value, on its full range. */
+const painted = (value: number): [number, number, number] => {
+  const c = colourer({
+    stops: palettes.palettes.find((p) => p.id === "turbo")!.stops,
+    range: [273, 305],
+    scale: "linear",
+    outside: { below: "default", above: "default" },
+  })(value);
+  return [c & 255, (c >> 8) & 255, (c >> 16) & 255];
+};
+const COLOUR = painted(INSIDE.value);
+const HIDDEN = painted(OUTSIDE.value);
 
 const layerField = async (page: Page, key: string) =>
   page.evaluate((k) => {
@@ -19,17 +40,16 @@ const layerField = async (page: Page, key: string) =>
     return new RegExp(`:${k}=([^:;]*)`).exec(raw)?.[1] ?? null;
   }, key);
 
-/** Answer GetMap with fixtures (colour request = solid A, crop mask = left half opaque) and record the URLs. */
-async function routeWms(page: Page): Promise<string[]> {
-  await mockThredds(page); // so openApp does not register its own route after ours
+/** Answer the layer's tiles and colour map with the fixtures above, and record the tile addresses. */
+async function routeTiles(page: Page): Promise<string[]> {
   const urls: string[] = [];
-  await page.route("**/coastwatch.noaa.gov/thredds/wms/**", (route) => {
-    const url = route.request().url();
-    urls.push(url);
-    const range = new URL(url).searchParams.get("COLORSCALERANGE");
-    const isMask = new URL(url).searchParams.get("BELOWMINCOLOR") === "transparent";
-    void range;
-    return route.fulfill({ status: 200, contentType: "image/png", body: isMask ? maskPng : colourPng });
+  const headers = { "access-control-allow-origin": "*" };
+  await page.route("**/colormaps/v1.3/GHRSST_Sea_Surface_Temperature.xml", (r) =>
+    r.fulfill({ headers, contentType: "text/xml", body: colormap }),
+  );
+  await page.route(TILES, (route) => {
+    urls.push(route.request().url());
+    return route.fulfill({ headers, contentType: "image/png", body: tile });
   });
   return urls;
 }
@@ -50,8 +70,10 @@ test.describe("palette crop", () => {
   test("Crop keeps the colour range and the URL gets c=; Stretch returns the window as the range", async ({
     page,
   }) => {
-    const urls = await routeWms(page);
+    const urls = await routeTiles(page);
     const win = await openEditor(page, URL_Q);
+    const fetched = urls.length;
+    expect(fetched).toBeGreaterThan(0);
     await expect(win.getByRole("radio", { name: "Stretch colours" })).toBeChecked();
     await win.getByRole("radio", { name: "Crop (keep colours)" }).check();
     await expect(win.getByText("Values outside the crop are not drawn.")).toBeVisible();
@@ -62,7 +84,7 @@ test.describe("palette crop", () => {
     await win.locator('[data-field="max"]').fill("300");
     await win.locator('[data-field="max"]').press("Enter");
     await expect.poll(() => layerField(page, "c")).toBe("290,300");
-    expect(await layerField(page, "r")).toBeNull(); // the colours stay on the default 271..310
+    expect(await layerField(page, "r")).toBeNull(); // the colours stay on the default 273..305
     await expect(win.getByRole("slider", { name: "Minimum" })).toHaveAttribute("aria-valuenow", "290");
     await expect(win.getByRole("slider", { name: "Maximum" })).toHaveAttribute("aria-valuenow", "300");
 
@@ -74,23 +96,6 @@ test.describe("palette crop", () => {
     await win.locator('[data-field="max"]').fill("300");
     await win.locator('[data-field="max"]').press("Enter");
     await expect.poll(() => layerField(page, "c")).toBe("290,300");
-
-    // two sets of GetMap requests: colours on the full range, and the mask on the window
-    await expect
-      .poll(() => {
-        const q = urls.map((u) => new URL(u).searchParams);
-        const colour = q.some(
-          (p) => p.get("COLORSCALERANGE") === "271,310" && p.get("BELOWMINCOLOR") === null,
-        );
-        const mask = q.some(
-          (p) =>
-            p.get("COLORSCALERANGE") === "290,300" &&
-            p.get("BELOWMINCOLOR") === "transparent" &&
-            p.get("ABOVEMAXCOLOR") === "transparent",
-        );
-        return colour && mask;
-      })
-      .toBe(true);
 
     await win.getByRole("radio", { name: "Stretch colours" }).check();
     await expect.poll(() => layerField(page, "c")).toBeNull();
@@ -107,10 +112,11 @@ test.describe("palette crop", () => {
     await win.getByRole("button", { name: "Reset" }).click();
     await expect.poll(() => layerField(page, "c")).toBeNull();
     await expect(win.getByRole("radio", { name: "Stretch colours" })).toBeChecked();
+    expect(urls.length, "the tiles are painted again, not fetched again").toBe(fetched);
   });
 
   test("a c= link opens in Crop mode and the layer's colour bar shows the cropped part", async ({ page }) => {
-    await routeWms(page);
+    await routeTiles(page);
     const win = await openEditor(page, `${URL_Q}:c=290,300`);
     await expect(win.getByRole("radio", { name: "Crop (keep colours)" })).toBeChecked();
     await expect(win.getByRole("slider", { name: "Minimum" })).toHaveAttribute("aria-valuetext", "290 K");
@@ -119,17 +125,31 @@ test.describe("palette crop", () => {
     await expect(bar).toHaveAttribute("aria-label", /cropped\): 290 to 300/);
   });
 
-  test("the option is not offered on a host without transparency outside the range", async ({ page }) => {
-    await page.route("**/www.ncei.noaa.gov/**", (route) =>
-      route.fulfill({ status: 200, contentType: "image/png", body: tile }),
+  test("the option is not offered for a layer whose service paints its colours", async ({ page }) => {
+    await prepare(page);
+    await editLayer(page, "reference", "land-cover", (layer) => {
+      layer.style = {
+        palette: "turbo",
+        min: 0,
+        max: 100,
+        scale: "linear",
+        sliderMin: 0,
+        sliderMax: 100,
+        units: "K",
+      };
+    });
+    const win = await openEditor(
+      page,
+      "?v=-98,40,4&d=2026-12-10&l=land-cover",
+      "Land cover, United States (2001)",
     );
-    const win = await openEditor(page, "?v=-68,23,3&d=2026-12-10&l=ncomeast", "NCOM Forecast SST (96hr)");
+    await expect(win.getByRole("slider", { name: "Maximum" })).toBeVisible();
     await expect(win.getByText("When narrowing the range")).toHaveCount(0);
     await expect(win.getByRole("radio", { name: "Stretch colours" })).toHaveCount(0);
   });
 
   test("the window passes axe in crop mode", async ({ page }) => {
-    await routeWms(page);
+    await routeTiles(page);
     const win = await openEditor(page, `${URL_Q}:c=290,300`);
     await expect(win.getByRole("radio", { name: "Crop (keep colours)" })).toBeChecked();
     const res = await new AxeBuilder({ page })
@@ -171,11 +191,12 @@ const near = (p: number[], i: number, c: number[], tol = 6) =>
   [0, 1, 2].every((k) => Math.abs((p[i + k] as number) - (c[k] as number)) <= tol);
 
 test.describe("palette crop compositing (pixels)", () => {
-  test("original colours only where the mask has pixels; opacity applied once", async ({ page }) => {
-    await routeWms(page);
+  test("original colours only inside the crop, nothing outside it; opacity applied once", async ({
+    page,
+  }) => {
+    await routeTiles(page);
     const clip = { x: 60, y: 200, width: 256, height: 96 };
-    const place = (extra: string) =>
-      `?v=-68,23,3&d=2026-12-10&l=ghrsst-blended-ospo${extra}&bm=esri-dark-gray`;
+    const place = (extra: string) => `?v=-68,23,3&d=2026-12-10&l=sst-mur${extra}&bm=esri-dark-gray`;
 
     // layer hidden: just the basemap
     await openMapOnly(page, place(":h=1:c=290,300"));
@@ -184,15 +205,15 @@ test.describe("palette crop compositing (pixels)", () => {
     await openMapOnly(page, place(":c=290,300"));
     const full = await pixels(page, clip);
     let colourPx = 0;
-    let bluePx = 0;
+    let hiddenPx = 0;
     let basePx = 0;
     for (let i = 0; i < full.data.length; i += 4) {
       if (near(full.data, i, COLOUR, 3)) colourPx++;
       else if (near(full.data, i, base.data.slice(i, i + 3), 3)) basePx++;
-      if ((full.data[i + 2] as number) > 200 && (full.data[i] as number) < 60) bluePx++;
+      if (near(full.data, i, HIDDEN, 3)) hiddenPx++;
     }
     const total = full.w * full.h;
-    expect(bluePx, "the mask's own colour must never show").toBe(0);
+    expect(hiddenPx, "a value outside the crop must never show").toBe(0);
     expect(colourPx / total).toBeGreaterThan(0.4);
     expect(colourPx / total).toBeLessThan(0.6);
     expect(basePx / total).toBeGreaterThan(0.4); // the rest is the basemap showing through
@@ -217,9 +238,9 @@ test.describe("palette crop compositing (pixels)", () => {
   });
 
   test("turning crop off restores the plain colour layer", async ({ page }) => {
-    await routeWms(page);
+    await routeTiles(page);
     const clip = { x: 60, y: 200, width: 256, height: 96 };
-    await openMapOnly(page, "?v=-68,23,3&d=2026-12-10&l=ghrsst-blended-ospo:c=290,300");
+    await openMapOnly(page, "?v=-68,23,3&d=2026-12-10&l=sst-mur:c=290,300");
     await page.evaluate(() => {
       const { store } = (
         window as unknown as {
@@ -230,8 +251,12 @@ test.describe("palette crop compositing (pixels)", () => {
     });
     await waitForRender(page);
     const px = await pixels(page, clip);
-    let colourPx = 0;
-    for (let i = 0; i < px.data.length; i += 4) if (near(px.data, i, COLOUR, 3)) colourPx++;
-    expect(colourPx / (px.w * px.h)).toBeGreaterThan(0.95);
+    const share = (c: number[]) => {
+      let n = 0;
+      for (let i = 0; i < px.data.length; i += 4) if (near(px.data, i, c, 3)) n++;
+      return n / (px.w * px.h);
+    };
+    expect(share(COLOUR)).toBeGreaterThan(0.4);
+    expect(share(COLOUR) + share(HIDDEN)).toBeGreaterThan(0.95);
   });
 });

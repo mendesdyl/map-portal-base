@@ -1,12 +1,10 @@
-import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expandLegend, layerToggle, onTheMap, openApp, openOnTheMap } from "./helpers";
+import { editLayer, expandLegend, layerToggle, onTheMap, openApp, openOnTheMap, prepare } from "./helpers";
+import { makePng } from "./png";
 
-const SLA = "Sea Level Anomaly (NRT)"; // units "meters", shown "m"
+const SLA = "Sea level anomaly"; // units "meters", shown "m"
 const TIP = "#cw-unit-tip";
-const RELAY = "https://relay.test/";
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
 
 async function setLayers(page: Page, ids: string[]) {
   await page.evaluate((list) => {
@@ -64,7 +62,7 @@ test.describe("unit tooltips", () => {
   test("a Kelvin layer says kelvin; the tooltip hides when the pointer leaves", async ({ page }, info) => {
     test.skip(info.project.name === "phone", "mouse behaviour");
     await openApp(page);
-    await setLayers(page, ["ghrsst-blended-ospo"]);
+    await setLayers(page, ["sst-mur"]);
     const section = await openOnTheMap(page);
     const unit = unitIn(section.locator("cw-palette-bar"));
     await expect(unit).toHaveText("K");
@@ -77,7 +75,7 @@ test.describe("unit tooltips", () => {
     page,
   }, info) => {
     await openApp(page);
-    await setLayers(page, ["sla", "ghrsst-blended-ospo"]);
+    await setLayers(page, ["level", "sst-mur"]);
     const section = await openOnTheMap(page);
     const bars = section.locator("cw-palette-bar");
     // draw order, top of the map first: the Kelvin layer was added last
@@ -95,19 +93,39 @@ test.describe("unit tooltips", () => {
   test("the legend: units caption has the tooltip and the image alt uses the full name", async ({
     page,
   }, info) => {
+    // A picture layer with a legend image of its service and a unit.
+    await prepare(page);
+    await editLayer(page, "reference", "land-cover", (layer) => {
+      layer.legend = { url: "https://legend.test/scale.png" };
+      layer.style = {
+        palette: "turbo",
+        min: 0,
+        max: 100,
+        scale: "linear",
+        sliderMin: 0,
+        sliderMax: 100,
+        units: "m",
+      };
+    });
+    await page.route("https://legend.test/scale.png", (r) =>
+      r.fulfill({ contentType: "image/png", body: makePng(120, () => [200, 200, 200, 255]) }),
+    );
     await openApp(page);
-    await setLayers(page, ["sla"]);
+    await setLayers(page, ["land-cover"]);
     await page.keyboard.press("Escape");
     const legend = await expandLegend(page);
     const chip = legend.locator("button.name").first();
     if ((await chip.getAttribute("aria-expanded")) !== "true") await chip.click();
-    await expect(legend.locator("img")).toHaveAttribute("alt", `Colour scale for ${SLA} in meters`);
+    await expect(legend.locator("img")).toHaveAttribute(
+      "alt",
+      "Colour scale for Land cover, United States (2001) in meters",
+    );
     await hoverTip(page, unitIn(legend.locator("figcaption")), "meters", info.project.name);
   });
 
   test("the palette editor: axis units and the Data range label", async ({ page }, info) => {
     await openApp(page);
-    await setLayers(page, ["ghrsst-blended-ospo"]);
+    await setLayers(page, ["sst-mur"]);
     const section = await openOnTheMap(page);
     await section.locator('button[data-tool="palette"]').click();
     const win = page.locator("cw-palette-window");
@@ -121,17 +139,14 @@ test.describe("unit tooltips", () => {
   test("the layer description panel: the Units value has the underline, tooltip and a full name for screen readers", async ({
     page,
   }, info) => {
-    await page.route("**/cw/sites/default/files/**", (r) =>
-      r.fulfill({ status: 200, contentType: "image/png", body: tile }),
-    );
-    await openApp(page, "?l=ghrsst-blended-ospo");
+    await openApp(page, "?l=sst-mur");
     const rail = page.getByRole("button", { name: "Active layers" });
     if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
     await page
       .locator("cw-active-section")
       .getByRole("button", { name: /^Layer description:/ })
       .click();
-    const dialog = page.getByRole("dialog", { name: /Blended 5km Night/ });
+    const dialog = page.getByRole("dialog", { name: "Sea surface temperature, daily 1 km" });
     await expect(dialog).toBeVisible();
     const unit = unitIn(dialog.locator("dd", { has: page.locator(".unit") }));
     await expect(unit).toContainText("K");
@@ -143,24 +158,11 @@ test.describe("unit tooltips", () => {
   test("the point value popup: units in the row have the tooltip and a full name for screen readers", async ({
     page,
   }, info) => {
-    await page.route("**/config/app.json", async (route) => {
-      const app = (await (await route.fetch()).json()) as { relay: { url: string | null } };
-      app.relay.url = RELAY;
-      await route.fulfill({ json: app });
-    });
-    await page.route(`${RELAY}**`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/xml",
-        headers: { "access-control-allow-origin": "*" },
-        body: `<?xml version="1.0"?><FeatureInfoResponse><FeatureInfo><time>2026-12-10T12:00:00.000Z</time><value>294.71</value></FeatureInfo></FeatureInfoResponse>`,
-      }),
-    );
-    await openApp(page, "?v=-68,38,5&d=2026-12-10&l=ghrsst-blended-ospo");
+    await openApp(page, "?v=-68,38,5&d=2026-12-10&l=sst-mur");
     const box = (await page.locator("#map").boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     const popup = page.getByRole("dialog", { name: /Details at/ });
-    await expect(popup.locator(".value")).toHaveText("294.7");
+    await expect(popup.locator(".value")).toHaveText("about 299.5");
     const unit = unitIn(popup);
     await expect(unit).toContainText("K");
     await expect(unit.locator(".visually-hidden")).toHaveText(" (kelvin)");
@@ -177,7 +179,7 @@ test.describe("unit tooltips", () => {
     );
     await page.reload();
     await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
-    await setLayers(page, ["sla"]);
+    await setLayers(page, ["level"]);
     const section = await openOnTheMap(page);
     await expect(section.locator("cw-palette-bar .units")).toHaveText("m");
     await expect(section.locator("cw-palette-bar .unit")).toHaveCount(0);
@@ -185,7 +187,7 @@ test.describe("unit tooltips", () => {
 
   test("axe finds nothing serious with the tooltip open", async ({ page }, info) => {
     await openApp(page);
-    await setLayers(page, ["sla"]);
+    await setLayers(page, ["level"]);
     const section = await openOnTheMap(page);
     await hoverTip(page, unitIn(section.locator("cw-palette-bar")), "meters", info.project.name);
     await expect(onTheMap(page)).toBeVisible();

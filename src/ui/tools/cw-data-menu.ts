@@ -30,6 +30,7 @@ export class CwDataMenu extends CwElement {
   }
 
   private offSettings: (() => void) | null = null;
+  private resized = new ResizeObserver(() => this.place());
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -46,6 +47,7 @@ export class CwDataMenu extends CwElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.resized.disconnect();
     this.offSettings?.();
     document.removeEventListener("keydown", this.onKey, true);
     document.removeEventListener("pointerdown", this.onPointer, true);
@@ -76,6 +78,12 @@ export class CwDataMenu extends CwElement {
     if (path.includes(this) || path.includes(this.trigger)) return;
     this.remove(); // a click elsewhere: no focus steal
   };
+
+  protected override firstUpdated(): void {
+    // The extent setting inside renders after this menu does, which makes the menu taller.
+    const box = this.renderRoot.querySelector(".menu");
+    if (box) this.resized.observe(box);
+  }
 
   protected override updated(): void {
     this.place();

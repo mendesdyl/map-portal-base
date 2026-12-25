@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { layerToggle, openApp, openOnTheMap, openTo, setLayer, state } from "./helpers";
+import { editLayer, layerToggle, openApp, openOnTheMap, openTo, prepare, setLayer, state } from "./helpers";
 
-const NAME = "Blended 5km Night (2016-present)";
+const NAME = "Sea surface temperature, daily 1 km";
 
 async function clearLayers(page: Page) {
   await page.evaluate(() =>
@@ -16,7 +16,7 @@ async function clearLayers(page: Page) {
 async function addFromList(page: Page) {
   await page.keyboard.press("l");
   const panel = page.locator("cw-layers-panel");
-  await panel.getByRole("searchbox").fill("blended night 2016-present");
+  await panel.getByRole("searchbox").fill("daily 1 km");
   await setLayer(panel, NAME, true);
   await panel.getByRole("searchbox").fill("");
   await expect(panel.locator(".count").first()).toHaveText("1");
@@ -64,7 +64,7 @@ test.describe("layer list stays in step with the legend", () => {
     const legend = page.locator("cw-legend");
     const header = legend.getByRole("button", { name: /^Legend/ });
     if ((await header.first().getAttribute("aria-expanded")) === "false") await header.first().click();
-    await legend.getByRole("button", { name: /^Remove Blended 5km Night/ }).click();
+    await legend.getByRole("button", { name: /^Remove Sea surface temperature/ }).click();
     await expect(layerToggle(panel, NAME, true)).toHaveAttribute("aria-pressed", "false");
     await expect(panel.locator(".count")).toHaveCount(0);
   });
@@ -76,7 +76,7 @@ test.describe("layer list stays in step with the legend", () => {
     await clearLayers(page);
     await addFromList(page);
     await page.locator('cw-app [data-panel="active"]').click();
-    await expect(page.locator("cw-active-section")).toContainText("Night");
+    await expect(page.locator("cw-active-section")).toContainText(NAME);
     await page.locator('cw-app [data-panel="layers"]').click();
     await removeViaLegend(page);
     await expect(page.locator('cw-app [data-panel="active"]')).toHaveAttribute(
@@ -84,7 +84,7 @@ test.describe("layer list stays in step with the legend", () => {
       "Active layers (0)",
     );
     await page.locator('cw-app [data-panel="active"]').click();
-    await expect(page.locator("cw-active-section")).not.toContainText("Night");
+    await expect(page.locator("cw-active-section")).not.toContainText(NAME);
   });
 });
 
@@ -96,13 +96,13 @@ test.describe("(i) button in the layer list", () => {
     await clearLayers(page);
     await page.keyboard.press("l");
     const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox").fill("blended night 2016-present");
+    await panel.getByRole("searchbox").fill("daily 1 km");
     const btn = panel.getByRole("button", { name: `Layer description: ${NAME}`, exact: true });
     await expect(btn).toHaveAttribute("title", "Layer description");
     await btn.click();
     const dialog = page.locator("cw-info-dialog dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("heading", { level: 2 })).toContainText("Blended 5km Night");
+    await expect(dialog.getByRole("heading", { level: 2 })).toContainText(NAME);
     expect((await state(page)).layers).toHaveLength(0);
     await expect(layerToggle(panel, NAME, true)).toHaveAttribute("aria-pressed", "false");
     await page.keyboard.press("Escape");
@@ -116,7 +116,7 @@ test.describe("(i) button in the layer list", () => {
     await openApp(page);
     await page.keyboard.press("l");
     const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox").fill("blended night 2016-present");
+    await panel.getByRole("searchbox").fill("daily 1 km");
     await layerToggle(panel, NAME).focus();
     await page.keyboard.press("Tab");
     const btn = panel.getByRole("button", { name: `Layer description: ${NAME}`, exact: true });
@@ -136,7 +136,7 @@ test.describe("(i) button in the layer list", () => {
     await openApp(page);
     await page.locator('cw-app [data-panel="layers"]').click();
     const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox").fill("blended night 2016-present");
+    await panel.getByRole("searchbox").fill("daily 1 km");
     const box = (await panel
       .getByRole("button", { name: `Layer description: ${NAME}`, exact: true })
       .boundingBox())!;
@@ -147,14 +147,22 @@ test.describe("(i) button in the layer list", () => {
 
 test.describe("shared To date", () => {
   test("d2= in a link fills the date bar's To date and stays in the URL", async ({ page }) => {
-    await openApp(page, "?d=2026-12-10&d2=2026-12-12&l=ghrsst-blended-ospo");
+    await openApp(page, "?d=2026-12-10&d2=2026-12-12&l=sst-mur");
     await expect(page.getByLabel("To", { exact: true })).toBeVisible();
     await expect(page.getByLabel("To", { exact: true })).toHaveValue("2026-12-12");
     await expect.poll(() => page.url()).toContain("d2=2026-12-12");
   });
 
-  test("the ERDDAP subset uses the date bar's To date (no separate field in the menu)", async ({ page }) => {
-    await openApp(page, "?v=-68,38,5&d=2026-12-10&l=ghrsst-blended-ospo");
+  test("a download with an end date uses the date bar's To date (no separate field in the menu)", async ({
+    page,
+  }) => {
+    await prepare(page);
+    await editLayer(page, "gridded", "sst-mur", (layer) => {
+      layer.downloads = [
+        { id: "series", label: "Series", url: "https://data.example/series?from={start}&to={end}" },
+      ];
+    });
+    await openApp(page, "?v=-68,38,5&d=2026-12-10&l=sst-mur");
     const to = await openTo(page);
     await to.fill("2026-12-12");
     await to.dispatchEvent("change");
@@ -162,15 +170,15 @@ test.describe("shared To date", () => {
     await section.getByRole("button", { name: `Download data: ${NAME}` }).click();
     const menu = page.getByRole("dialog", { name: `Download ${NAME}` });
     await expect(menu.getByLabel("To (optional)")).toHaveCount(0);
-    await expect(menu.getByLabel("Subset (ERDDAP) URL")).toContainText(
-      "(2026-12-10T00:00:00Z)%3a1%3a(2026-12-12T00%3a00%3a00Z)",
+    await expect(menu.getByLabel("Series URL")).toHaveText(
+      "https://data.example/series?from=2026-12-10&to=2026-12-12",
     );
   });
 });
 
-const ENDED = "SCATSAT-1 OSCAT-2 windspeed (descending, Daily, Ended 20210301)"; // no backup service
+const ENDED = "Sea surface temperature, daily 25 km (ended)"; // no backup service
 
-/** Serves the real latest.json with some layers' entries replaced (null removes one), so these tests don't depend on what the last snapshot run found. */
+/** Serves latest.json with some layers' entries replaced (null removes one), so these tests don't depend on its contents. */
 async function patchLatest(page: Page, entries: Record<string, { start?: string; latest: string } | null>) {
   await page.route("**/snapshots/latest.json", async (route) => {
     const res = await route.fetch();
@@ -185,7 +193,7 @@ async function patchLatest(page: Page, entries: Record<string, { start?: string;
 async function searchEnded(page: Page) {
   await page.keyboard.press("l");
   const panel = page.locator("cw-layers-panel");
-  await panel.getByRole("searchbox").fill("SCATSAT-1 windspeed descending");
+  await panel.getByRole("searchbox").fill("daily 25 km");
   const row = panel.locator("li.row").filter({ has: layerToggle(page, ENDED) });
   await expect(row).toHaveCount(1);
   return { panel, row };
@@ -193,12 +201,12 @@ async function searchEnded(page: Page) {
 
 test.describe("ended layers in the layer list", () => {
   test("show their date range under the name, muted, with no red badge", async ({ page }) => {
-    await patchLatest(page, { scatsatwindds: { start: "2020-07-09", latest: "2021-02-28" } });
+    await patchLatest(page, { "sst-oi": { start: "2012-07-09", latest: "2019-02-28" } });
     await openApp(page);
     const { panel, row } = await searchEnded(page);
     const range = row.locator("cw-date-tag button.date-tag");
-    await expect(range).toHaveText("2020-07-09 to 2021-02-28");
-    await expect(range).toHaveAccessibleName("Product ended. Dates with data: 2020-07-09 to 2021-02-28");
+    await expect(range).toHaveText("2012-07-09 to 2019-02-28");
+    await expect(range).toHaveAccessibleName("Product ended. Dates with data: 2012-07-09 to 2019-02-28");
     await expect(panel.locator(".badge.ended")).toHaveCount(0);
     await expect(row.locator(".badge")).toHaveCount(0);
     const name = (await row.locator(".name").boundingBox())!;
@@ -220,28 +228,27 @@ test.describe("ended layers in the layer list", () => {
   });
 
   test('without a first date it reads "until …"', async ({ page }) => {
-    await patchLatest(page, { scatsatwindds: { latest: "2021-02-28" } });
+    await patchLatest(page, { "sst-oi": { latest: "2019-02-28" } });
     await openApp(page);
     const { row } = await searchEnded(page);
-    await expect(row.locator("cw-date-tag button")).toHaveText("until 2021-02-28");
+    await expect(row.locator("cw-date-tag button")).toHaveText("until 2019-02-28");
   });
 
   test("the range comes from the status note or title when no snapshot knows the layer", async ({ page }) => {
-    await patchLatest(page, { "x-xviirsdnb": null });
+    await patchLatest(page, { "sst-oi": null });
     await openApp(page);
-    await page.keyboard.press("l");
-    const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox").fill("S-NPP VIIRS Night-time Radiance");
-    await expect(panel.locator("cw-date-tag button")).toHaveText("until 2026-11-02");
+    const { row } = await searchEnded(page);
+    await expect(row.locator("cw-date-tag button")).toHaveText("until 2020-04-04"); // its status note
   });
 });
 
 test.describe("layer list scroll area", () => {
   test("the (i) button is pinned to the card's right edge and clear of the scrollbar", async ({ page }) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 440 }); // short: the list scrolls
     await openApp(page);
     await page.keyboard.press("l");
     const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox").fill("sst");
+    await panel.getByRole("searchbox").fill("sea");
     const rows = panel.locator("li.row").filter({ has: page.locator(".info") });
     await expect(rows.first()).toBeVisible();
     const scroller = page.locator("cw-app .drawer-body");
@@ -275,7 +282,7 @@ test.describe("drawer width cap", () => {
       await page.keyboard.press("l");
       const box = (await page.locator("cw-app .drawer-pos").boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual((vp.width * 2) / 3 + 1);
-      for (const id of ["active", "toolkit", "userdata", "l2", "cart", "basemaps"]) {
+      for (const id of ["active", "toolkit", "userdata", "cart", "basemaps"]) {
         const btn = page.locator(`cw-app [data-panel="${id}"]`);
         if (!(await btn.count())) continue;
         await btn.click();
@@ -292,7 +299,7 @@ test.describe("drawer width cap", () => {
   test("the download menu opened from a panel stays within two thirds too", async ({ page, isMobile }) => {
     test.skip(isMobile, "the menu is a bottom sheet on phones");
     await page.setViewportSize({ width: 900, height: 700 });
-    await openApp(page, "?v=-68,38,5&d=2026-12-10&l=ghrsst-blended-ospo");
+    await openApp(page, "?v=-68,38,5&d=2026-12-10&l=sst-mur");
     const section = await openOnTheMap(page);
     await section.getByRole("button", { name: `Download data: ${NAME}` }).click();
     const menu = page.getByRole("dialog", { name: `Download ${NAME}` });

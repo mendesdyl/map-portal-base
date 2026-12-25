@@ -2,9 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { onTheMap, openApp, openOnTheMap, state } from "./helpers";
 
-const ID = "ghrsst-blended-ospo";
-const TITLE = "Blended 5km Night (2016-present)";
-const TWO = `?l=${ID}&l=sla:d=2026-12-01&d=2026-12-10`;
+const ID = "sst-mur";
+const TITLE = "Sea surface temperature, daily 1 km";
+const TWO = `?l=${ID}&l=level:d=2026-12-01&d=2026-12-10`;
 
 const rail = (page: Page) => page.locator('cw-app [data-panel="active"]');
 
@@ -160,7 +160,7 @@ test.describe("On the map section", () => {
     await expect(bar.getByRole("button", { name: `Edit palette: ${TITLE}` })).toBeVisible();
     // Edit palette and the registered tools sit in each card's tool row.
     await expect(sec.getByRole("button", { name: `Edit palette: ${TITLE}` })).toHaveCount(4);
-    await expect(sec.getByRole("button", { name: `Time series at a point: ${TITLE}` })).toHaveCount(2);
+    await expect(sec.getByRole("button", { name: `Download data: ${TITLE}` })).toHaveCount(2);
     await sec
       .getByRole("button", { name: `Layer description: ${TITLE}` })
       .first()

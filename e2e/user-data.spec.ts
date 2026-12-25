@@ -2,9 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { openApp } from "./helpers";
+import { makePng } from "./png";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
-const tile = readFileSync(new URL("./fixtures/sst-tile.png", import.meta.url));
+const tile = makePng(256, (x) => [200, x % 256, 40, 255]);
 // View centred on (-68, 38): the first feature of every fixture sits in the middle of the map.
 const QUERY = "?v=-68,38,5&d=2026-12-10";
 
@@ -316,7 +317,7 @@ test.describe("My data", () => {
     const dl1 = page.waitForEvent("download");
     await panel.getByRole("button", { name: "Export GeoJSON" }).click();
     const gj = await dl1;
-    expect(gj.suggestedFilename()).toMatch(/^coastwatch-my-data-\d{8}\.geojson$/);
+    expect(gj.suggestedFilename()).toMatch(/^map-portal-my-data-\d{8}\.geojson$/);
     const doc = JSON.parse(readFileSync((await gj.path()) as string, "utf8"));
     expect(doc.features.map((f: { geometry: { type: string } }) => f.geometry.type).sort()).toEqual([
       "LineString",

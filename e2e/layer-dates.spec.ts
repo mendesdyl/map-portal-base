@@ -2,11 +2,13 @@
 // service has, its explanation, and the version tag. Facts come from a mocked coverage.json.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { mockCoverage, mockThredds, openApp, state } from "./helpers";
+import { editLayer, mockCoverage, openApp, prepare, state } from "./helpers";
 
-const SOUND = "cdom300-olcilis"; // has a backup that stopped on 2025-02-28
-const RADAR = "nrcs-sar"; // has no backup
-const LIGHT = "nlw410-viirs-d"; // has no backup either
+const BACKED = "sst-mur"; // gets a backup that stopped on 2025-02-28
+const ALONE = "level"; // has no backup
+const OTHER = "hourly"; // has no backup either
+const TILES = "**/Test_Sea_Level/default/**";
+const CORS = { "access-control-allow-origin": "*" };
 const GONE = { state: "removed", detail: "HTTP 404", since: "2026-12-14" };
 
 async function patchLatest(page: Page, entries: Record<string, unknown>) {
@@ -48,13 +50,33 @@ const serious = async (page: Page) =>
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-14T12:00:00Z") });
+  await prepare(page);
+  await editLayer(page, "gridded", BACKED, (layer) => {
+    layer.fallbacks = [
+      {
+        service: "esri",
+        product: "Temperature archive",
+        start: "2017-01-01",
+        end: "2025-02-28",
+        source: {
+          type: "xyz-time",
+          url: "https://archive.test/{YYYY}{MM}{DD}/{z}/{x}/{y}.png",
+          projection: "EPSG:3857",
+          tileSize: 256,
+          minZoom: 0,
+          maxZoom: 7,
+          time: { step: "P1D" },
+        },
+      },
+    ];
+  });
 });
 
 test.describe("date tag", () => {
   test("appears for a day without data and goes away on a day with data", async ({ page }) => {
-    await patchLatest(page, { [LIGHT]: { start: "2017-01-01", latest: "2026-12-10" } });
+    await patchLatest(page, { [ALONE]: { start: "2017-01-01", latest: "2026-12-10" } });
     await openApp(page, "?d=2026-12-12");
-    const { row, tag } = await findRow(page, LIGHT);
+    const { row, tag } = await findRow(page, ALONE);
     await expect(tag).toHaveText("2017-01-01 to 2026-12-10");
     await expect(row.locator("button.pick")).toBeEnabled();
     await setDate(page, "2026-12-10");
@@ -63,19 +85,19 @@ test.describe("date tag", () => {
     await expect(tag).toHaveText("2017-01-01 to 2026-12-10");
   });
 
-  test("shows the backup's dates when NOAA's files are gone, and explains it on hover", async ({ page }) => {
-    await patchLatest(page, { [SOUND]: { start: "2024-01-15", latest: "2026-12-13" } });
-    await mockCoverage(page, { down: { [SOUND]: GONE } });
+  test("shows the backup's dates when the layer's own files are gone, and explains it on hover", async ({
+    page,
+  }) => {
+    await patchLatest(page, { [BACKED]: { start: "2024-01-15", latest: "2026-12-13" } });
+    await mockCoverage(page, { down: { [BACKED]: GONE } });
     await openApp(page, "?d=2026-12-10");
-    const { title, tag, tip } = await findRow(page, SOUND);
+    const { title, tag, tip } = await findRow(page, BACKED);
     await expect(tag).toHaveText("2017-01-01 to 2025-02-28");
     await tag.hover();
     await expect(tip).toBeVisible();
-    await expect(tip).toContainText("NOAA CoastWatch THREDDS is unavailable for this layer at the moment.");
-    await expect(tip).toContainText(
-      "Only the backup NOAA PolarWatch ERDDAP has data. No data for 10 Dec 2026.",
-    );
-    await expect(tip).toContainText("NOAA PolarWatch ERDDAP: 2017-01-01 to 2025-02-28");
+    await expect(tip).toContainText("NASA GIBS is unavailable for this layer at the moment.");
+    await expect(tip).toContainText("Only the backup Esri has data. No data for 10 Dec 2026.");
+    await expect(tip).toContainText("Esri: 2017-01-01 to 2025-02-28");
     const box = (await tip.boundingBox())!;
     const view = page.viewportSize()!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -83,17 +105,14 @@ test.describe("date tag", () => {
     expect(box.y + box.height).toBeLessThanOrEqual(view.height);
 
     // The pointer can move into the panel without closing it.
-    const mail = tip.getByRole("link", { name: "Email NOAA CoastWatch" });
+    const mail = tip.getByRole("link", { name: "Email the data desk" });
     await mail.hover();
     await page.clock.runFor(1000);
     await expect(tip).toBeVisible();
     const href = decodeURIComponent((await mail.getAttribute("href"))!);
-    expect(href).toMatch(/^mailto:coastwatch\.info@noaa\.gov\?subject=/);
-    expect(href).toContain(`Layer: ${title} (${SOUND})`);
+    expect(href).toMatch(/^mailto:data@example\.org\?subject=/);
+    expect(href).toContain(`Layer: ${title} (${BACKED})`);
     expect(href).toContain("Date selected: 10 Dec 2026");
-    expect(href).toMatch(
-      /File URL: https:\/\/coastwatch\.noaa\.gov\/thredds\/wms\/ChlCDOMOLCIs3abRegionDailyLIS\/.*\.nc/,
-    );
     expect(href).toContain("Page: http://localhost");
     expect(await serious(page)).toEqual([]);
 
@@ -103,9 +122,9 @@ test.describe("date tag", () => {
   });
 
   test("works from the keyboard: Tab reaches the links, Esc closes only the panel", async ({ page }) => {
-    await patchLatest(page, { [LIGHT]: { start: "2017-01-01", latest: "2026-12-10" } });
+    await patchLatest(page, { [ALONE]: { start: "2017-01-01", latest: "2026-12-10" } });
     await openApp(page, "?d=2026-12-12");
-    const { row, tag, tip } = await findRow(page, LIGHT);
+    const { row, tag, tip } = await findRow(page, ALONE);
     await row.locator("button.info").focus();
     await page.keyboard.press("Tab");
     await expect(tag).toBeFocused();
@@ -122,9 +141,9 @@ test.describe("date tag", () => {
   });
 
   test("leads to the services and dates in the layer description", async ({ page }) => {
-    await patchLatest(page, { [SOUND]: { start: "2024-01-15", latest: "2026-12-13" } });
+    await patchLatest(page, { [BACKED]: { start: "2024-01-15", latest: "2026-12-13" } });
     await openApp(page, "?d=2020-01-01");
-    const { tag, tip } = await findRow(page, SOUND);
+    const { tag, tip } = await findRow(page, BACKED);
     await expect(tag).toHaveCount(0); // the backup has this day
     await setDate(page, "2026-12-14");
     await tag.click();
@@ -133,25 +152,25 @@ test.describe("date tag", () => {
     const dates = dialog(page).locator("[data-role=dates]");
     await expect(dates).toBeFocused();
     await expect(dates.locator("li")).toContainText([
-      /NOAA CoastWatch THREDDS\s+2024-01-15 to 2026-12-13\. No data for 14 Dec 2026/,
-      /NOAA PolarWatch ERDDAP: Sentinel-3 OLCI Long Island Sound 300 m, provisional: aCDOM\(300\)\s+2017-01-01 to 2025-02-28/,
+      /NASA GIBS\s+2024-01-15 to 2026-12-13\. No data for 14 Dec 2026/,
+      /Esri: Temperature archive\s+2017-01-01 to 2025-02-28/,
     ]);
-    await expect(dates.getByRole("link", { name: "Email NOAA CoastWatch" })).toBeVisible();
+    await expect(dates.getByRole("link", { name: "Email the data desk" })).toBeVisible();
   });
 });
 
 test.describe("a layer that no service has", () => {
   test.beforeEach(async ({ page }) => {
-    await mockCoverage(page, { down: { [RADAR]: GONE } });
-    await mockThredds(page); // first, so that the failing route below wins
-    await page.route("**/coastwatch.noaa.gov/thredds/wms/SARnrcs**/**", (r) =>
-      r.fulfill({ status: 404, body: "" }),
-    );
+    await mockCoverage(page, { down: { [ALONE]: GONE } });
+    await editLayer(page, "gridded", ALONE, (layer) => {
+      layer.statusNote = "The provider removed this product (test).";
+    });
+    await page.route(TILES, (r) => r.fulfill({ status: 404, headers: CORS, body: "" }));
   });
 
   test("has a red (i) and a tag that say so, and stays selectable", async ({ page }) => {
     await openApp(page, "?d=2026-12-10");
-    const { title, row, tag } = await findRow(page, RADAR);
+    const { title, row, tag } = await findRow(page, ALONE);
     const info = row.locator("button.info");
     await expect(info).toHaveAccessibleName(`Layer description: ${title} (no data available)`);
     const [red, plain] = await info.evaluate((el) => {
@@ -166,14 +185,14 @@ test.describe("a layer that no service has", () => {
     await expect(tag).toHaveText("No data available");
     expect(await serious(page)).toEqual([]);
 
-    const other = await findRow(page, LIGHT);
+    const other = await findRow(page, OTHER);
     await expect(other.row.locator("button.info")).toHaveAccessibleName(`Layer description: ${other.title}`);
     await expect(other.row.locator("button.info")).not.toHaveClass(/no-data/);
   });
 
   test("opens its description at the explanation when it is added", async ({ page }) => {
     await openApp(page, "?d=2026-12-10&l=");
-    const { title, row } = await findRow(page, RADAR);
+    const { title, row } = await findRow(page, ALONE);
     await row.locator("button.pick").click();
     const why = dialog(page).locator("[data-role=no-data]");
     await expect(why).toBeFocused();
@@ -182,10 +201,10 @@ test.describe("a layer that no service has", () => {
       'it answers "not found" (HTTP 404). The site first saw this on 14 Dec 2026.',
     );
     await expect(why).toContainText("That is why its information icon is red");
-    await expect(why).toContainText("Notes: NOAA removed this product from THREDDS");
-    await expect(why.getByRole("link", { name: "Email NOAA CoastWatch" })).toBeVisible();
+    await expect(why).toContainText("Notes: The provider removed this product");
+    await expect(why.getByRole("link", { name: "Email the data desk" })).toBeVisible();
     expect(await serious(page)).toEqual([]);
-    expect((await state(page)).layers.map((l) => l.id)).toContain(RADAR);
+    expect((await state(page)).layers.map((l) => l.id)).toContain(ALONE);
 
     await dialog(page).getByRole("button", { name: "Close layer description" }).click();
     const notice = page.locator("cw-nodata-notice .notice");
@@ -196,15 +215,15 @@ test.describe("a layer that no service has", () => {
   });
 
   test("a shared link does not open the description by itself", async ({ page }) => {
-    await openApp(page, `?d=2026-12-10&l=${RADAR}`);
+    await openApp(page, `?d=2026-12-10&l=${ALONE}`);
     await expect(page.locator("cw-nodata-notice .notice")).toContainText("no service can show it");
     await expect(page.locator("cw-info-dialog")).toHaveCount(0);
   });
 
   test("turns normal again as soon as the server draws it", async ({ page }) => {
-    await page.unroute("**/coastwatch.noaa.gov/thredds/wms/SARnrcs**/**");
-    await openApp(page, `?d=2026-12-10&l=${RADAR}`);
-    const { row } = await findRow(page, RADAR);
+    await page.unroute(TILES);
+    await openApp(page, `?d=2026-12-10&l=${ALONE}`);
+    const { row } = await findRow(page, ALONE);
     await expect(row.locator("button.info")).not.toHaveClass(/no-data/);
     await expect(page.locator("cw-nodata-notice .notice")).toHaveCount(0);
   });
@@ -212,12 +231,12 @@ test.describe("a layer that no service has", () => {
 
 test("the version tag names the product's version and data type", async ({ page }) => {
   await openApp(page, "?d=2026-12-10");
-  const { title, row } = await findRow(page, "acsponppviirsl3-u");
-  expect(title).not.toMatch(/v2\.8/);
-  await expect(row.locator(".version [aria-hidden=true]")).toHaveText("v2.8 NRT");
-  await expect(row.locator(".version")).toHaveAttribute("title", "Version 2.8, near real-time data");
-  await page.locator("cw-layers-panel").getByRole("searchbox").fill("v3.1");
-  await expect(
-    page.locator("cw-layers-panel li.row .name").filter({ hasText: "Coral Reef Watch" }),
-  ).toHaveCount(4);
+  const { title, row } = await findRow(page, ALONE);
+  expect(title).not.toMatch(/2\.0/);
+  await expect(row.locator(".version [aria-hidden=true]")).toHaveText("v2.0 NRT");
+  await expect(row.locator(".version")).toHaveAttribute("title", "Version 2.0, near real-time data");
+  await page.locator("cw-layers-panel").getByRole("searchbox").fill("v4.1");
+  await expect(page.locator("cw-layers-panel li.row .name")).toHaveText([
+    "Sea surface temperature, daily 1 km",
+  ]);
 });

@@ -25,7 +25,7 @@ test.describe("phone rail: every button is reachable at 320 to 390 px", () => {
         await openApp(page);
         const more = page.locator('[data-rail-more="end"]');
         const n = await railButtons(page).count();
-        expect(n).toBeGreaterThanOrEqual(9);
+        expect(n).toBeGreaterThanOrEqual(8);
         for (let i = 0; i < n; i++) {
           const b = railButtons(page).nth(i);
           // Tap the end chevron (the visible cue) until the button is in the open part of the rail.

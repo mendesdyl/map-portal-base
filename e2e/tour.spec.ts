@@ -91,7 +91,7 @@ test.describe("guided tour", () => {
   test("the On the map step opens the Layers panel with the section expanded and highlights it", async ({
     page,
   }) => {
-    await openApp(page, "?l=ghrsst-blended-ospo");
+    await openApp(page, "?l=sst-mur");
     await startFromHelp(page);
     const heading = dialog(page).getByRole("heading");
     for (let i = 0; i < 4 && (await heading.innerText()) !== "On the map"; i++) {

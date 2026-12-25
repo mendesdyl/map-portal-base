@@ -12,7 +12,7 @@ test.describe("target sizes", () => {
     await openApp(page, "?v=-68,23,3");
     await openLayers(page);
     const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox", { name: "Search layers" }).fill("Blended");
+    await panel.getByRole("searchbox", { name: "Search layers" }).fill("daily 1 km");
     const row = panel.locator("li.row").first();
     await expect(row).toBeVisible();
     const box = (await row.boundingBox())!;
@@ -30,7 +30,7 @@ test.describe("target sizes", () => {
     await openApp(page, "?v=-68,23,3");
     await openLayers(page);
     const panel = page.locator("cw-layers-panel");
-    await panel.getByRole("searchbox", { name: "Search layers" }).fill("Blended");
+    await panel.getByRole("searchbox", { name: "Search layers" }).fill("daily 1 km");
     const row = panel.locator("li.row").first();
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await row.click();
@@ -49,7 +49,7 @@ test.describe("target sizes", () => {
     isMobile,
   }) => {
     test.skip(isMobile, "desktop sizing");
-    await openApp(page, "?v=-68,23,3&l=ghrsst-blended-ospo");
+    await openApp(page, "?v=-68,23,3&l=sst-mur");
     await page.getByRole("button", { name: "Active layers" }).click();
     const slider = page.locator("cw-active-section input[type=range]").first();
     await expect(slider).toBeVisible();
