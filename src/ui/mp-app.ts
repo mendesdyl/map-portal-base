@@ -455,6 +455,14 @@ export class MpApp extends MpElement implements Shell {
     const panels = this.panels();
     const current = panels.find((p) => p.id === this.open);
     return html`
+      <div class="head">
+        <slot></slot>
+        <div class="cluster" ?hidden=${this.fullMap}>
+          <span class="scale-space"></span>
+          <mp-readout .ctx=${this.ctx}></mp-readout>
+        </div>
+        <mp-map-tools .ctx=${this.ctx} ?hidden=${this.fullMap}></mp-map-tools>
+      </div>
       <div class="rail glass" ?hidden=${this.fullMap}>
         <div
           class="groups"
@@ -525,14 +533,6 @@ export class MpApp extends MpElement implements Shell {
             </button>`
           : nothing
       }
-      <div class="head">
-        <slot></slot>
-        <div class="cluster" ?hidden=${this.fullMap}>
-          <span class="scale-space"></span>
-          <mp-readout .ctx=${this.ctx}></mp-readout>
-        </div>
-        <mp-map-tools .ctx=${this.ctx} ?hidden=${this.fullMap}></mp-map-tools>
-      </div>
       <span class="zoom-space"></span>
       <mp-status .ctx=${this.ctx}></mp-status>
       <mp-nodata-notice .ctx=${this.ctx}></mp-nodata-notice>
@@ -848,8 +848,8 @@ export class MpApp extends MpElement implements Shell {
         :host {
           grid-template:
             [head] auto [cluster] auto [banner] auto [status] auto [body] minmax(0, 1fr)
-            [note] auto [tools] auto
-            [legend] auto [foot] auto [bottom] / [rail] minmax(0, 1fr) [split] minmax(0, auto) [zoom]
+            [tools] auto [legend] auto
+            [note] auto [foot] auto [bottom] / [rail] minmax(0, 1fr) [split] minmax(0, auto) [zoom]
             var(--zoom-w) [end];
         }
         /* One row of icons at the top left. When the buttons do not all fit, the row scrolls; a chevron at the end
@@ -983,7 +983,7 @@ export class MpApp extends MpElement implements Shell {
         /* An open panel takes the place of the map and of what is on it. Messages stay in view. */
         .drawer-pos,
         :host([drawer="bottom"]) .drawer-pos {
-          grid-area: body / rail / note / end;
+          grid-area: body / rail / tools / end;
           align-self: start;
           inline-size: auto;
           max-block-size: 100%;
@@ -997,6 +997,14 @@ export class MpApp extends MpElement implements Shell {
           grid-column-end: end;
           max-inline-size: 100%;
           margin: 0;
+        }
+      }
+      /* Small both ways, as at 400% zoom: the open date bar takes the row of the map tools and the legend. */
+      @container (max-width: 720px) and (max-height: 320px) {
+        .cluster,
+        .head:has(~ .bottombar mp-datebar:not([collapsed])) mp-map-tools,
+        mp-datebar:not([collapsed]) ~ mp-legend {
+          display: none;
         }
       }
       @media (forced-colors: active) {

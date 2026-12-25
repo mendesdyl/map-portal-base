@@ -36,8 +36,10 @@ export default defineConfig({
     sourcemap: true,
     chunkSizeWarningLimit: 600,
     rollupOptions: {
-      // The browser tests need a page with two portals. A published build never has it.
-      input: process.env.E2E_PAGES ? ["index.html", "e2e/pages/two-portals.html"] : ["index.html"],
+      // Pages for the browser tests only. A published build never has them.
+      input: process.env.E2E_PAGES
+        ? ["index.html", "e2e/pages/two-portals.html", "e2e/pages/look.html"]
+        : ["index.html"],
       output: {
         // OpenLayers and Lit change far less often than the app, so each gets its own file and
         // stays in the browser cache across releases.

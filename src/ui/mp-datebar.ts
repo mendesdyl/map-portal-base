@@ -574,6 +574,12 @@ export class MpDatebar extends MpElement {
         background: var(--mp-accent);
         color: var(--mp-on-accent);
       }
+      /* Small both ways, as at 400% zoom: the date and its arrows do without the row of days. */
+      @container (max-width: 720px) and (max-height: 320px) {
+        .strip {
+          display: none;
+        }
+      }
       @container (max-width: 720px) {
         .pill {
           min-block-size: 44px;

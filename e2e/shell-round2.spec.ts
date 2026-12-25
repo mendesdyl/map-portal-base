@@ -162,7 +162,7 @@ test.describe("phones", () => {
 
     await page.getByRole("button", { name: "Basemaps", exact: true }).click();
     const drawer = await box(page, "mp-app #drawer");
-    expect(drawer.width).toBeGreaterThanOrEqual(vp.width - 2);
+    expect(drawer.width).toBeGreaterThanOrEqual(vp.width - 2 * 12 - 1); // all but the margin round it
     await expect(page.locator("mp-app .caret")).toBeHidden();
     // The icon row stays reachable while the drawer is open.
     await page.getByRole("button", { name: "Layers", exact: true }).click();

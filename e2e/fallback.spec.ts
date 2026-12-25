@@ -54,7 +54,7 @@ test.describe("fallback services", () => {
     await page.clock.install({ time: new Date("2026-12-14T12:00:00Z") });
   });
 
-  test("switches to the next service, says so and credits it", async ({ page }) => {
+  test("switches to the next service, says so and credits it", async ({ page, isMobile }) => {
     await open(page, 200);
     await expect.poll(() => active(page)).toEqual({ index: 1, status: "ok" });
     await expect(page.locator("mp-status")).toContainText("NASA GIBS could not draw this date; showing");
@@ -68,6 +68,8 @@ test.describe("fallback services", () => {
     const link = page.locator("mp-attribution a");
     await expect(link).toHaveAttribute("href", "https://doi.org/10.0000/example");
     await expect(page.locator("mp-attribution")).toContainText("Generated using Example Service Information");
+    // On a phone the open panel takes the place of the date bar and the legend.
+    if (isMobile) await page.getByRole("button", { name: "Close panel" }).click();
     // The whole credit stays visible, so the controls above it make room.
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
     const credit = await box("mp-attribution .line");

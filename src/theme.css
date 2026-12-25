@@ -7,7 +7,8 @@
 .mp-portal {
   position: relative;
   block-size: 100%;
-  overflow: hidden;
+  /* Not "hidden": that can still be scrolled, by a focus that lands outside, and then everything is out of place. */
+  overflow: clip;
   background: var(--mp-bg);
   color: var(--mp-fg);
   font: var(--mp-font);

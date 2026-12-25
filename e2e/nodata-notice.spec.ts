@@ -84,7 +84,9 @@ test.describe("no-data notice", () => {
     expect((await state(page)).date).toBe("2026-12-10");
   });
 
-  test("it bounces on appearance (not on re-render) and only fades with reduced motion", async ({ page }) => {
+  test("it bounces on appearance (not on re-render) and stays still with reduced motion", async ({
+    page,
+  }) => {
     await mockLatest(page);
     await openApp(page, `?d=2026-12-09&l=${OWN}`);
     await failTiles(page);
@@ -96,7 +98,7 @@ test.describe("no-data notice", () => {
     await settled(page);
     expect(await el.evaluate((e) => e.getAnimations().length)).toBe(0);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await el.evaluate((e) => getComputedStyle(e).animationName)).toBe("fade");
+    expect(await el.evaluate((e) => getComputedStyle(e).animationDuration)).toBe("0s");
   });
 
   test("turning on a layer whose newest data is older shows the same notice, once", async ({ page }) => {

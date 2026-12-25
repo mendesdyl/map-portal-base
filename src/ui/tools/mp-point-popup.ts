@@ -658,7 +658,7 @@ export class MpPointPopup extends MpElement {
       }
       .popup > header {
         flex: none;
-        padding: 8px 9px 4px 17px;
+        padding: 6px 9px 3px 17px;
       }
       .scroll {
         min-block-size: 0;

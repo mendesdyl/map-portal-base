@@ -2,6 +2,7 @@
 import { css, html, nothing } from "lit";
 import { describeBuild, getBuildInfo, releaseUrl } from "../../core/buildInfo";
 import { MpElement } from "../base";
+import "./mp-display-settings";
 import "./mp-help-extras";
 
 export class MpHelpPanel extends MpElement {
@@ -14,6 +15,10 @@ export class MpHelpPanel extends MpElement {
     const build = getBuildInfo();
     return html`
       <mp-help-extras .ctx=${this.ctx}></mp-help-extras>
+      <section>
+        <h3>Display</h3>
+        <mp-display-settings .ctx=${this.ctx}></mp-display-settings>
+      </section>
       <section>
         <h3>Keyboard</h3>
         <dl>

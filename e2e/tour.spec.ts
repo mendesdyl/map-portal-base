@@ -227,7 +227,7 @@ test.describe("guided tour", () => {
     await openApp(page);
     await startFromHelp(page);
     const t = await page.locator("mp-tour .pop").evaluate((el) => getComputedStyle(el).transitionDuration);
-    expect(t).toBe("0s");
+    expect(new Set(t.split(", "))).toEqual(new Set(["0s"]));
   });
 });
 

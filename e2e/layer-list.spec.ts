@@ -251,7 +251,7 @@ test.describe("layer list scroll area", () => {
     await panel.getByRole("searchbox").fill("sea");
     const rows = panel.locator("li.row").filter({ has: page.locator(".info") });
     await expect(rows.first()).toBeVisible();
-    const scroller = page.locator("mp-app .drawer-body");
+    const scroller = page.locator("mp-layers-panel .scroll");
     const overflows = await scroller.evaluate((el) => el.scrollHeight > el.clientHeight);
     expect(overflows).toBe(true); // the case where a scrollbar could cover the button
     const clientRight = await scroller.evaluate((el) => el.getBoundingClientRect().left + el.clientWidth);
@@ -270,7 +270,7 @@ test.describe("drawer width cap", () => {
   for (const vp of [
     { width: 1280, height: 800 },
     { width: 900, height: 700 },
-    { width: 680, height: 700 },
+    { width: 740, height: 700 },
   ]) {
     test(`the drawer stays within two thirds of a ${vp.width}x${vp.height} window`, async ({
       page,

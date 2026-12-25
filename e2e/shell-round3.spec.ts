@@ -38,7 +38,7 @@ test.describe("source line placement", () => {
     { width: 1280, height: 800 },
     { width: 800, height: 600 },
   ]) {
-    test(`right-aligned, narrower than the window, no overlaps at ${size.width}x${size.height}`, async ({
+    test(`along the bottom edge, translucent, no overlaps at ${size.width}x${size.height}`, async ({
       page,
       isMobile,
     }) => {
@@ -46,18 +46,18 @@ test.describe("source line placement", () => {
       await page.setViewportSize(size);
       await openApp(page, "?v=-68,23,3&l=level");
       const attr = await box(page, "mp-attribution .line");
-      expect(attr.x + attr.width).toBeGreaterThan(size.width - 2); // flush right
-      // The line may fill all the space mp-app gives it (fonts differ by OS), but never reaches the rail.
+      expect(attr.x).toBeLessThan(1);
+      expect(attr.width).toBeGreaterThan(size.width - 2);
+      expect(Math.abs(attr.y + attr.height - size.height)).toBeLessThan(1);
       for (const b of await page.locator("mp-app .rail-btn").all())
         if (await b.isVisible()) expect(hit(attr, (await b.boundingBox())!), "rail").toBe(false);
-      expect(attr.width).toBeLessThan(size.width * 0.95);
       for (const sel of ["mp-datebar", "mp-legend", ".mp-scale-metric", ".mp-scale-imperial"]) {
         if (await page.locator(sel).first().isVisible())
           expect(hit(attr, await box(page, sel)), sel).toBe(false);
       }
       const bg = await page
         .locator("mp-attribution .line")
-        .evaluate((el) => getComputedStyle(el).backgroundColor);
+        .evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
       expect(bg).toMatch(/rgba\(.*0\.\d+\)|color\(.*\/ 0\.\d+\)/); // translucent
     });
   }

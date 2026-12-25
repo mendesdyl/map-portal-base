@@ -4,6 +4,7 @@ import "./theme.css";
 import { runAll } from "./core/cleanup";
 import { fetchJson, loadConfig } from "./core/config";
 import { defaultState } from "./core/initialState";
+import { lookTokens } from "./core/look";
 import { createStore } from "./core/store";
 import type { ServiceConfig } from "./core/types";
 import { panelMaxCss, panelMaxHeightCss, resolveUi } from "./core/ui";
@@ -179,6 +180,8 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     const ui = resolveUi(config.app);
     root.style.setProperty("--mp-panel-max", panelMaxCss(ui.maxPanelFraction));
     root.style.setProperty("--mp-panel-max-h", panelMaxHeightCss(ui.maxPanelHeightFraction));
+    for (const [name, value] of Object.entries(lookTokens(config.app.ui?.look)))
+      root.style.setProperty(name, value);
 
     const scope = createScope(root, abort.signal);
     const storage = openStorages(id);

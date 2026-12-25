@@ -330,9 +330,12 @@ test.describe("data access: phone", () => {
     await expect(menu).toBeVisible();
     const b = (await menu.boundingBox())!;
     const vp = page.viewportSize()!;
-    expect(b.x).toBeLessThanOrEqual(1);
-    expect(b.width).toBeGreaterThanOrEqual(vp.width - 2);
-    expect(b.y + b.height).toBeGreaterThanOrEqual(vp.height - 2);
+    const margin = 12 + 1; // it floats a little above the edge
+    expect(b.x).toBeLessThanOrEqual(margin);
+    expect(b.width).toBeGreaterThanOrEqual(vp.width - 2 * margin);
+    const credits = (await page.locator("mp-attribution .line").boundingBox())!.y; // these stay in view
+    expect(b.y + b.height).toBeLessThanOrEqual(credits);
+    expect(b.y + b.height).toBeGreaterThanOrEqual(credits - margin);
     expect(b.y).toBeGreaterThanOrEqual(0);
     // Every action is reachable by scrolling the sheet and has a tap-sized target.
     const btn = menu.getByRole("button", { name: "Add to cart: World picture" });

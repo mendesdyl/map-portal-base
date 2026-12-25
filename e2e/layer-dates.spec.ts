@@ -176,7 +176,7 @@ test.describe("a layer that no service has", () => {
     const [red, plain] = await info.evaluate((el) => {
       const probe = document.createElement("span");
       probe.style.color = "var(--mp-error)";
-      document.body.append(probe);
+      document.querySelector(".mp-portal")!.append(probe);
       const wanted = getComputedStyle(probe).color;
       probe.remove();
       return [getComputedStyle(el).color === wanted, el.classList.contains("no-data")];
