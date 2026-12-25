@@ -45,13 +45,10 @@ export function createScope(root: HTMLElement, signal: AbortSignal): Scope {
     () => {
       used();
       // A press on plain content or the start of a drag can leave the focus, and so the keys, in another portal.
-      const focused = page.activeElement;
-      if (
-        focused instanceof HTMLElement &&
-        focused.closest(`[${PORTAL_ATTRIBUTE}]`) &&
-        !root.contains(focused)
-      )
-        focused.blur();
+      let focused = page.activeElement;
+      if (!focused?.closest(`[${PORTAL_ATTRIBUTE}]`) || root.contains(focused)) return;
+      while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+      (focused as HTMLElement | null)?.blur();
     },
     { capture: true, signal },
   );

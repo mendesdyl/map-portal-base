@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createScope, PORTAL_ATTRIBUTE, type Scope } from "./scope";
 
 function portal(id: string): Scope {
@@ -69,6 +69,14 @@ describe("hears", () => {
     two.focus();
     two.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(document.activeElement).toBe(two);
+    // Also when the focus is in a component: the element itself is what has to let go of it.
+    const host = scopes[0]!.root.appendChild(document.createElement("div"));
+    const inner = host.attachShadow({ mode: "open" }).appendChild(document.createElement("button"));
+    inner.focus();
+    const blurred = vi.spyOn(inner, "blur");
+    two.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(blurred).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(document.body);
   });
   it("gives an event outside every portal to the first one when none was used", () => {
     const scopes = [portal(""), portal("second")];
