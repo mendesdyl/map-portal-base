@@ -55,9 +55,11 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
       const features =
         src.format === "geojson" ? parseGeoJson(new TextDecoder().decode(bytes)) : parseKml(kmlText(bytes));
       if (ctl.signal.aborted) return;
-      applySymbol(features, src.symbol);
-      source.addFeatures(features);
-      all.done();
+      if (features) {
+        applySymbol(features, src.symbol);
+        source.addFeatures(features);
+        all.done();
+      } else all.unknown();
       ctx.clearStatus?.(inst.uid);
     } catch {
       if (ctl.signal.aborted) return;

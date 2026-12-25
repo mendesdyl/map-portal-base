@@ -12,11 +12,11 @@ import { fromLonLat } from "ol/proj";
 import VectorSource from "ol/source/Vector";
 import type { StyleFunction } from "ol/style/Style";
 import { getUid } from "ol/util";
-import { answerOf, failed, type Failed } from "../core/answer";
+import { answerOf, failed } from "../core/answer";
 import { whyNoAnswer } from "../services/request";
 import { effectivePopup, type FeatureInput } from "../services/featurePopup";
 import type { FeatureAnswer, FeatureProvider } from "./identify";
-import { dataAtOf, NOT_ON_THE_MAP } from "./layerData";
+import { dataAtOf, NOT_ON_THE_MAP, type NoData } from "./layerData";
 
 /** A hit: the plain data the popup text uses, plus the OL geometry so the map can highlight it. */
 export interface HitFeature extends FeatureInput {
@@ -66,7 +66,7 @@ function loadedAt(
   const layer = layerOf(map, uid);
   if (!layer) return failed(NOT_ON_THE_MAP);
   const dataAt = dataAtOf(layer);
-  const conclude = (why: Failed | undefined): ReturnType<typeof loadedAt> => {
+  const conclude = (why: NoData | undefined): ReturnType<typeof loadedAt> => {
     // Meanwhile another service may draw the layer: then that one has the answer.
     if (layerOf(map, uid) !== layer) return loadedAt(map, uid, place, resolution);
     const found = answerOf(featuresNear(layer, place, resolution));
@@ -75,7 +75,7 @@ function loadedAt(
   };
   const data = dataAt?.(place);
   if (!(data instanceof Promise)) return conclude(data);
-  return (data as Promise<Failed | undefined>).catch((e: unknown) => failed(whyNoAnswer(e))).then(conclude);
+  return (data as Promise<NoData | undefined>).catch((e: unknown) => failed(whyNoAnswer(e))).then(conclude);
 }
 
 /** Pixels around the click that still count as a hit (fingers, thin outlines). */

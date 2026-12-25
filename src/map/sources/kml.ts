@@ -76,9 +76,11 @@ export const kmlLayer: LayerFactory = (cfg, inst, state, ctx) => {
           const { kmlText, parseKml } = await import("./vectorParse");
           const features = parseKml(kmlText(bytes));
           if (ctl.signal.aborted) return;
-          applySymbol(features, src.symbol);
-          source.addFeatures(features);
-          all.done();
+          if (features) {
+            applySymbol(features, src.symbol);
+            source.addFeatures(features);
+            all.done();
+          } else all.unknown();
           ctx.clearStatus?.(inst.uid);
           return;
         } catch (e) {

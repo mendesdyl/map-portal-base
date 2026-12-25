@@ -22,7 +22,7 @@ describe("vectorShared", () => {
     expect(() => kmlText(zipSync({ "a.txt": strToU8("x") }))).toThrow(/no \.kml/);
   });
   it("parses KML into Web Mercator features", () => {
-    const f = parseKml(KML);
+    const f = parseKml(KML)!;
     expect(f).toHaveLength(2);
     const [x, y] = (f[0]!.getGeometry() as import("ol/geom/Point").default).getCoordinates();
     expect(x).toBeCloseTo(-7792364, -2);
@@ -42,7 +42,7 @@ describe("vectorShared", () => {
   it("builds a style from config and strips file styles only when a symbol is given", () => {
     expect(symbolStyle(undefined)).toBeUndefined();
     expect(symbolStyle({ stroke: "#f00", strokeWidth: 3 })?.getStroke()?.getWidth()).toBe(3);
-    const f = parseKml(KML);
+    const f = parseKml(KML)!;
     f[0]!.setStyle(symbolStyle({ stroke: "#00f" })!);
     applySymbol(f, undefined);
     expect(f[0]!.getStyle()).not.toBeNull();

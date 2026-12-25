@@ -55,8 +55,11 @@ function parseXml(text: string): Document {
   return doc.getElementsByTagName("parsererror").length ? parse(declarePrefixes(text)) : doc;
 }
 
-/** The features of a KML file; none when it has no placemarks. Throws for any other text and for half a file. */
-export function parseKml(text: string): Feature[] {
+/**
+ * The features of a KML file; none when it has no placemarks. Null when it only links to other files: those are not
+ * read, so nobody knows what there is. Throws for any other text and for half a file.
+ */
+export function parseKml(text: string): Feature[] | null {
   const doc = parseXml(text);
   const tags = [...doc.getElementsByTagName("*")].map((el) => el.localName);
   const [first = ""] = tags;
@@ -65,10 +68,11 @@ export function parseKml(text: string): Feature[] {
   if (first !== "kml" && !isPart) throw new Error(reportedError(text) ?? "not a KML file");
   if (tags.includes("parsererror")) throw new Error("the KML file is damaged or not complete");
   const features = new KML({ extractStyles: true, showPointNames: false }).readFeatures(doc, PROJ);
+  if (features.some((f) => f.getGeometry())) return features;
   // A placemark may have only a name. One with a place that cannot be read is something else.
-  const unread = tags.includes("Placemark") && (!features.length || tags.some((tag) => GEOMETRY.test(tag)));
-  if (unread && !features.some((f) => f.getGeometry())) throw new Error("none of the placemarks can be read");
-  return features;
+  if (tags.includes("Placemark") && (!features.length || tags.some((tag) => GEOMETRY.test(tag))))
+    throw new Error("none of the placemarks can be read");
+  return tags.includes("NetworkLink") ? null : features;
 }
 
 export function parseGeoJson(text: string): Feature[] {

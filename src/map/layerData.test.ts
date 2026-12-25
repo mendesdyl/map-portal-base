@@ -15,6 +15,17 @@ describe("createLayerData", () => {
     expect(data.dataAt([15, 15])).toBeInstanceOf(Promise);
   });
 
+  it("a load can end without anybody knowing what there is", async () => {
+    const data = createLayerData();
+    const all = data.load();
+    const answer = data.dataAt([5, 5]);
+    all.unknown();
+    expect(await answer).toEqual({ kind: "unknown" });
+    expect(data.dataAt([5, 5])).toEqual({ kind: "unknown" });
+    data.load().done();
+    expect(data.dataAt([5, 5])).toBeUndefined();
+  });
+
   it("what is there stays there while a larger area loads or fails", () => {
     const data = createLayerData();
     data.load(small).done();

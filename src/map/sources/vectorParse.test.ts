@@ -9,7 +9,7 @@ const place = (name: string) =>
 
 describe("parseKml", () => {
   it("reads the placemarks of a KML file, whatever its version or prefix", () => {
-    const names = (text: string) => parseKml(text).map((f) => f.get("name") as string);
+    const names = (text: string) => parseKml(text)?.map((f) => f.get("name") as string);
     expect(names(kml(place("A") + place("B")))).toEqual(["A", "B"]);
     expect(names(kml(place("A"), "http://earth.google.com/kml/2.1"))).toEqual(["A"]);
     expect(names(`<kml>${place("A")}</kml>`)).toEqual(["A"]);
@@ -19,7 +19,7 @@ describe("parseKml", () => {
     expect(names(prefixed)).toEqual(["A"]);
   });
   it("reads a file that starts with a document, a folder or a placemark", () => {
-    const names = (text: string) => parseKml(text).map((f) => f.get("name") as string);
+    const names = (text: string) => parseKml(text)?.map((f) => f.get("name") as string);
     const ns = `xmlns="http://www.opengis.net/kml/2.2"`;
     expect(names(`<Document ${ns}>${place("A")}<Folder>${place("B")}</Folder></Document>`)).toEqual([
       "A",
@@ -36,6 +36,14 @@ describe("parseKml", () => {
   it("a file without placemarks has nothing", () => {
     expect(parseKml(kml(""))).toEqual([]);
     expect(parseKml(kml("<name>Closed areas</name><Folder></Folder>"))).toEqual([]);
+  });
+  it("a file that only links to other files says nothing about places", () => {
+    const link = "<NetworkLink><name>A</name><Link><href>more.kml</href></Link></NetworkLink>";
+    const nameOnly = "<Placemark><name>A</name></Placemark>";
+    for (const inside of [link, `<Folder>${link}${link}</Folder>`, nameOnly + link])
+      expect(parseKml(kml(inside)), inside).toBeNull();
+    expect(parseKml(kml(link + place("A")))).toHaveLength(1);
+    expect(() => parseKml(kml(link).slice(0, -20))).toThrow("not complete");
   });
   it("other text is not a KML file; an error report speaks for itself", () => {
     for (const text of [
@@ -69,7 +77,7 @@ describe("parseKml", () => {
       expect(() => parseKml(text), text).toThrow("none of the placemarks can be read");
   });
   it("placemarks may have no place, and then there is nothing to draw", () => {
-    const placed = (text: string) => parseKml(text).filter((f) => f.getGeometry());
+    const placed = (text: string) => parseKml(text)?.filter((f) => f.getGeometry());
     for (const text of [
       kml("<Placemark><name>No active storms</name></Placemark>"),
       kml("<Placemark></Placemark>"),
