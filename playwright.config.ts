@@ -24,6 +24,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm build && pnpm preview --port ${port} --strictPort`,
+    env: { E2E_PAGES: "1" },
     port,
     reuseExistingServer: false,
     timeout: 120_000,
