@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "../../../public/config/app.json";
 import reference from "../../../public/config/layers/reference.json";
-import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
+import type { AppConfig, LayerConfig, LayerInstance } from "../../core/types";
+import { dayWindow } from "../../time/window";
 import type { LayerContext } from "../registry";
 import { featureQueryUrl, featureServerLayer, mapServerLayer } from "./arcgis";
 
@@ -11,7 +12,7 @@ const layers = reference.layers as unknown as LayerConfig[];
 const find = (id: string) => layers.find((l) => l.id === id)!;
 const ctx = (): LayerContext =>
   ({ app: appCfg, status: vi.fn(), clearStatus: vi.fn(), snapshots: {} }) as never;
-const st = {} as AppState;
+const st = dayWindow("2026-12-10");
 const mk = (id: string): LayerInstance => ({ uid: `u-${id}`, id, opacity: 1, visible: true });
 afterEach(() => vi.unstubAllGlobals());
 

@@ -1,9 +1,20 @@
 // Latest available date per layer, from public/snapshots/latest.json (no DOM). Everything here
 // degrades to "no information" when the snapshot is missing or a layer has no entry.
-import { setDate } from "../core/actions";
-import { isSubDaily, latestSlot, parseStep, snapDateTime, snapToStep, subDailyLayers } from "../core/steps";
+import { setWhen } from "../core/actions";
+import { dayOf, instantAt, latestDate, todayUtc, toInstant } from "../core/dates";
+import {
+  isSubDaily,
+  latestSlot,
+  parseStep,
+  slotAt,
+  slotLayers,
+  subDailyLayers,
+  timeTemplate,
+  windowAt,
+} from "../core/steps";
 import type { Store } from "../core/store";
-import type { AppState, Config, IsoDate, IsoTime } from "../core/types";
+import type { AppState, Config, IsoDate, IsoInstant, IsoTime, LayerInstance, When } from "../core/types";
+import { endDay, moveEnd, sameWhen, whenText } from "../time/window";
 import type { ActiveSources } from "./activeSources";
 import type { CoverageIndex } from "./coverage";
 import type { StatusBus } from "./status";
@@ -74,19 +85,6 @@ export function formatDay(d: IsoDate): string {
   return `${Number(day)} ${MONTHS[Number(m) - 1] ?? m} ${y}`;
 }
 
-/** "12 Dec 2026", or "12 Dec 2026 23:50 UTC" when a time is given. */
-export function noDataWhen(date: IsoDate, time?: string | null): string {
-  return time ? `${formatDay(date)} ${time} UTC` : formatDay(date);
-}
-
-/** True when the layer's time step is shorter than a day. */
-export function layerIsSubDaily(config: Config, id: string): boolean {
-  const src = config.layers.get(id)?.source;
-  const t = src && "time" in src ? src.time : undefined;
-  const step = t ? parseStep(t.step) : null;
-  return Boolean(step && isSubDaily(step));
-}
-
 /** "11 Dec 2026", plus "23:50 UTC" for sub-daily layers. */
 export function formatLatest(e: LatestEntry): string {
   return e.latestTime ? `${formatDay(e.latest)} ${e.latestTime} UTC` : formatDay(e.latest);
@@ -102,37 +100,72 @@ export function latestSlotFor(
   latest: LatestDates,
   id: string,
   now: Date = new Date(),
-): { date: IsoDate; time: IsoTime } | null {
-  const src = config.layers.get(id)?.source;
-  const t = src && "time" in src ? src.time : undefined;
-  const step = t ? parseStep(t.step) : null;
-  if (!t || !step || !isSubDaily(step)) return null;
+): IsoInstant | null {
+  const time = timeTemplate(config.layers.get(id)?.source);
+  const step = time ? parseStep(time.step) : null;
+  if (!time || !step || !isSubDaily(step)) return null;
   const e = latest.latestFor(id);
-  const fallback = latestSlot(step, t.lagMinutes ?? 0, now);
-  if (!e?.latestTime) return fallback;
-  const c = snapDateTime(e.latest, snapToStep(e.latestTime, step), step, now);
-  return { date: c.date, time: c.time ?? "00:00" };
-}
-
-/** The time of day to show on `date` for the sub-daily layers in `state`: newest slot on today, else null. */
-export function defaultTimeOn(
-  state: AppState,
-  config: Config,
-  latest: LatestDates,
-  date: IsoDate,
-  now: Date = new Date(),
-): IsoTime | null {
-  const first = subDailyLayers(state, config)[0];
-  if (!first) return null;
-  const slot = latestSlotFor(config, latest, first.inst.id, now);
-  if (!slot || slot.date !== date) return null;
-  // The state's grid may be finer than the layer's own (a 10-minute layer beside an hourly one).
-  return slot.time;
+  return e?.latestTime
+    ? slotAt(instantAt(e.latest, e.latestTime), step, now)
+    : latestSlot(step, time.lagMinutes ?? 0, now);
 }
 
 /**
- * First load: with no date in the URL, start at the first active layer's newest data. For a sub-daily
- * layer that is its latest slot (date and time, from the snapshot or now minus lag); for a daily one,
+ * The newest moment for the layers that follow the portal's window with hours and minutes: the newest slot of the
+ * first one that shows slots, and `now` when they all take a window. Null when there are none.
+ */
+export function newestMoment(
+  state: AppState,
+  config: Config,
+  latest: LatestDates,
+  now: Date = new Date(),
+): IsoInstant | null {
+  const slots = slotLayers(state, config)[0];
+  if (slots) return latestSlotFor(config, latest, slots.inst.id, now);
+  return subDailyLayers(state, config).length ? toInstant(now) : null;
+}
+
+/** Whether a layer that follows the portal's window has nothing to show for a day as a whole. */
+const needsMinutes = (state: AppState, config: Config): boolean =>
+  subDailyLayers(state, config).some((l) => !l.window?.day);
+
+/**
+ * The window to show in place of a single day, when a layer cannot show days: up to the newest moment, if that is on
+ * this day. Null when the window should stay, as one of several days or on an older day does.
+ */
+function newestOn(state: AppState, config: Config, latest: LatestDates, now = new Date()): When | null {
+  const { when } = state;
+  if (when.unit !== "day" || when.days > 1) return null;
+  if (!needsMinutes(state, config)) return null;
+  const at = newestMoment(state, config, latest, now);
+  // West of Greenwich the latest day on offer can be the one before the current UTC day.
+  const sameDay =
+    at && (dayOf(at) === when.end || (dayOf(at) === todayUtc(now) && when.end === latestDate(now)));
+  return sameDay ? windowAt(state, config, at, now) : null;
+}
+
+/**
+ * What "Today" gives: the window moved to the newest end that its layers have. One day stays a day while every layer
+ * can show it as such, and several days stay days unless a layer shows a slot: then the newest time is what is asked.
+ */
+export function newestWindow(
+  state: AppState,
+  config: Config,
+  latest: LatestDates,
+  now: Date = new Date(),
+): When {
+  const { when } = state;
+  const timed =
+    when.unit === "minute" ||
+    slotLayers(state, config).length > 0 ||
+    (when.days === 1 && needsMinutes(state, config));
+  const at = timed ? newestMoment(state, config, latest, now) : null;
+  return windowAt(state, config, at ?? latestDate(now), now);
+}
+
+/**
+ * First load: with no date in the URL, start at the first active layer's newest data. For a layer that shows hours
+ * and minutes that is its latest slot (from the snapshot or now minus lag); for a daily one,
  * its latest date when older than the default date. A date in the URL wins, but a URL date of today
  * without a time still starts at the newest slot when a sub-daily layer is active.
  */
@@ -140,88 +173,91 @@ export function applyLatestDate(
   state: AppState,
   latest: LatestDates,
   urlHasDate: boolean,
-  config?: Config,
+  config: Config,
   now: Date = new Date(),
 ): AppState {
   let s = state;
   const first = s.layers[0];
-  if (!urlHasDate && first && !first.date) {
-    const slot = config ? latestSlotFor(config, latest, first.id, now) : null;
+  if (!urlHasDate && first && !first.when) {
+    const only = { ...s, layers: [first] };
+    const at = needsMinutes(only, config) ? newestMoment(only, config, latest, now) : null;
     const e = latest.latestFor(first.id);
-    if (slot) s = setDate(s, slot.date, slot.time, now);
-    else if (e && e.latest < s.date) s = setDate(s, e.latest, e.latestTime ?? null, now);
+    if (at) s = setWhen(s, windowAt(only, config, at, now), now);
+    else if (e && e.latest < endDay(s.when)) s = setWhen(s, moveEnd(s.when, e.latest, now), now);
   }
-  if (config && s.time === null) {
-    const time = defaultTimeOn(s, config, latest, s.date, now);
-    if (time) s = setDate(s, s.date, time, now);
-  }
-  return s;
+  const newest = newestOn(s, config, latest, now);
+  return newest ? setWhen(s, newest, now) : s;
 }
 
 /**
- * When a sub-daily layer is turned on and no time is set yet, start at its newest slot if the selected
- * date has one (today), so a geostationary layer opens on current imagery instead of 00:00. Never overrides a time.
+ * When a layer that shows hours and minutes is turned on and the window is a single day, start at its newest slot if
+ * that is on the day (today), so a geostationary layer opens on current imagery instead of 00:00. Never overrides a
+ * time, nor a window of several days.
  */
 export function watchSubDailyTime(store: Store<AppState>, config: Config, latest: LatestDates): () => void {
   return store.subscribe((next, prev) => {
-    if (next.time !== null || next.layers === prev.layers) return;
-    const time = defaultTimeOn(next, config, latest, next.date);
-    if (time) store.update((s) => (s.time === null ? setDate(s, s.date, time) : s));
+    if (next.layers === prev.layers) return;
+    const when = newestOn(next, config, latest);
+    if (when) store.update((s) => (sameWhen(s.when, next.when) ? setWhen(s, when) : s));
   });
 }
 
 const noticeKey = (uid: string) => `latest:${uid}`;
 
 /**
- * When the user turns on a layer that no service covers on the selected date, raise the "no data for this
- * date" notice (the UI offers the jump to a day with data). Never moves the date by itself. The message
- * follows the selected date while it stays uncovered, and clears when the layer is removed, the date is
- * covered, or a service draws it after all (a snapshot can be a few hours behind).
+ * When the user turns on a layer that no service covers in the selected window, raise the "no data for this
+ * date" notice (the UI offers the jump to a day with data). Never moves the window by itself. The message
+ * follows the window while it stays uncovered, and clears when the layer is removed, the window is
+ * covered, or a service draws it after all (a snapshot can be a few hours behind). Start it after the map, which
+ * works out first what each layer shows.
  */
 export function watchCoverageNotices(
   store: Store<AppState>,
   config: Config,
   coverage: CoverageIndex,
   status: Pick<StatusBus, "push" | "clearFor">,
-  active?: Pick<ActiveSources, "get" | "subscribe">,
+  active: Pick<ActiveSources, "get" | "clock" | "subscribe">,
 ): () => void {
-  const open = new Set<string>(); // layer uids with a notice up
-  const covered = (id: string, date: IsoDate) => {
+  /** By layer uid: the notices that are up, and what they are about. */
+  const open = new Map<string, When>();
+  /** What the layer would show, when nothing has data for it; else null. */
+  const missing = ({ id, uid }: LayerInstance, when: When): When | null => {
     const cfg = config.layers.get(id);
-    return !cfg || coverage.of(cfg, date).covered;
+    const c = cfg && coverage.of(cfg, when, active.clock(uid));
+    return c && !c.covered ? c.when : null;
   };
   const close = (uid: string) => {
     if (open.delete(uid)) status.clearFor(noticeKey(uid));
   };
-  const announce = (inst: AppState["layers"][number], date: IsoDate, selectedTime: IsoTime | null) => {
-    const time = layerIsSubDaily(config, inst.id) ? selectedTime : null;
-    open.add(inst.uid);
+  const announce = ({ uid, id }: LayerInstance, when: When) => {
+    open.set(uid, when);
     status.push({
       level: "info",
-      uid: noticeKey(inst.uid),
-      text: `${config.layers.get(inst.id)?.title ?? inst.id} has no data for ${noDataWhen(date, time)}.`,
-      noData: { layerId: inst.id, layerUid: inst.uid, date, time },
+      uid: noticeKey(uid),
+      text: `${config.layers.get(id)?.title ?? id} has no data for ${whenText(when, formatDay)}.`,
+      noData: { layerId: id, layerUid: uid, when },
     });
   };
-  const offActive = active?.subscribe((uid) => {
+  const offActive = active.subscribe((uid) => {
     if (active.get(uid).status === "ok") close(uid);
   });
   const offStore = store.subscribe((next, prev) => {
-    if (next.layers === prev.layers && next.date === prev.date) return;
-    for (const uid of [...open]) {
+    if (next.layers === prev.layers && sameWhen(next.when, prev.when)) return;
+    for (const [uid, about] of [...open]) {
       const inst = next.layers.find((l) => l.uid === uid);
-      if (!inst || covered(inst.id, next.date)) close(uid);
-      else if (next.date !== prev.date || next.time !== prev.time) announce(inst, next.date, next.time);
+      const when = inst ? missing(inst, next.when) : null;
+      if (!inst || !when) close(uid);
+      else if (!sameWhen(when, about)) announce(inst, when);
     }
     if (next.layers === prev.layers) return;
     const before = new Set(prev.layers.map((l) => l.uid));
     for (const inst of next.layers) {
-      if (before.has(inst.uid) || inst.date || covered(inst.id, next.date)) continue;
-      announce(inst, next.date, next.time);
+      const when = before.has(inst.uid) || inst.when ? null : missing(inst, next.when);
+      if (when) announce(inst, when);
     }
   });
   return () => {
     offStore();
-    offActive?.();
+    offActive();
   };
 }

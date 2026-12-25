@@ -16,6 +16,8 @@ import { activeCrop, effectiveStyle } from "../core/layerStyle";
 import { paletteFor } from "../core/palettes";
 import { serviceOf } from "../core/sourceChain";
 import { isRepainted } from "./registry";
+import { shownText } from "../services/windowNotices";
+import { sameWhen } from "../time/window";
 import { initialAccordion, syncAccordion, toggleAccordion, type Accordion } from "./legendAccordion";
 
 const TIP_DELAY_MS = 500;
@@ -54,7 +56,7 @@ export class MpLegend extends MpElement {
   }
 
   protected override watches(n: AppState, p: AppState): boolean {
-    return n.layers !== p.layers || n.selected !== p.selected || n.date !== p.date || n.time !== p.time;
+    return n.layers !== p.layers || n.selected !== p.selected || !sameWhen(n.when, p.when);
   }
 
   protected override watchesSources(): boolean {
@@ -215,12 +217,14 @@ export class MpLegend extends MpElement {
                 const crop = open ? activeCrop(drawn, inst, repainted) : null;
                 const own = crop !== null || (open && Boolean(cfg.style) && repainted);
                 const { app } = this.ctx.config;
+                const when = this.ctx.active.shown(cfg, inst, s);
+                const badge = shownText(cfg, inst, s, this.ctx.active);
                 const {
                   image: url,
                   caption,
                   classes,
                 }: Legend = open && !own
-                  ? legendOf(this.ctx.registry.legend(drawn.source.type), { cfg: drawn, inst, state: s, app })
+                  ? legendOf(this.ctx.registry.legend(drawn.source.type), { cfg: drawn, inst, when, app })
                   : {};
                 // A stand-in that draws its own colours has no scale we can show.
                 const noScale = open && !own && !url && !caption && !classes && drawn !== cfg;
@@ -243,7 +247,7 @@ export class MpLegend extends MpElement {
                     >
                       <span class="dot" aria-hidden="true" ?data-hidden=${!inst.visible}></span>
                       <span class="label">${cfg.shortTitle ?? cfg.title}</span>
-                      ${inst.date ? html`<span class="badge">${inst.date}</span>` : nothing}
+                      ${badge ? html`<span class="badge">${badge}</span>` : nothing}
                     </button>
                     ${this.removeButton(inst.uid, cfg.title)}
                   </div>

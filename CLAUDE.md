@@ -17,7 +17,7 @@ A static, provider-neutral map portal (Vite, TypeScript, OpenLayers, Lit) that o
 ```
 src/
   core/     store, config loading, shared types (no DOM, no OL)
-  time/     pure: UTC calendar, date tokens in URLs
+  time/     pure: windows of time (UTC), their tokens in URLs
   url/      pure URL-state codec (state ⇄ query string)
   map/      OpenLayers: map setup, one factory per source.type, layer sync
   ui/       Lit web components (shell, drawer, date bar, legend, panels)

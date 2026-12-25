@@ -8,6 +8,16 @@ import type { NoticesConfig } from "./notices";
 export type IsoDate = string;
 /** UTC time of day: "HH:mm". */
 export type IsoTime = string;
+/** A moment in UTC, to the minute: "YYYY-MM-DDTHH:mmZ". */
+export type IsoInstant = string;
+
+/**
+ * The window of time the portal looks at, always seen from its end: whole days (1 to 31), or the minutes (10 to
+ * 1440) up to a moment. Make and change one with src/time/window.ts, which keeps it in range and out of the future.
+ */
+export type When =
+  | { readonly unit: "day"; readonly end: IsoDate; readonly days: number }
+  | { readonly unit: "minute"; readonly end: IsoInstant; readonly minutes: number };
 export type LonLat = [lon: number, lat: number];
 export type Extent4326 = [west: number, south: number, east: number, north: number];
 
@@ -16,7 +26,7 @@ export type Extent4326 = [west: number, south: number, east: number, north: numb
 export interface BasemapConfig {
   id: string;
   title: string;
-  /** Tile URL with {z}/{x}/{y}; may contain {date} (YYYY-MM-DD), filled from the app date. */
+  /** Tile URL with {z}/{x}/{y}; may contain {date} (YYYY-MM-DD), the last day of the portal's window. */
   url: string;
   attribution: string;
   maxZoom: number;
@@ -204,6 +214,17 @@ export interface TimeTemplate {
   step: string;
   /** Minutes until a sub-daily slot can be asked for, since data arrives late. */
   lagMinutes?: number;
+  /**
+   * The layer shows a whole window, of the lengths given here: of days, of minutes, or both. Without it the layer
+   * shows the one day or slot at the window's end. Minutes need a step shorter than a day.
+   */
+  window?: { day?: LengthRange; minute?: LengthRange };
+}
+
+/** The shortest and the longest window a layer takes, in days (1 to 31) or in minutes (10 to 1440). */
+export interface LengthRange {
+  min: number;
+  max: number;
 }
 
 /** One row of a feature popup's field list. */
@@ -297,6 +318,8 @@ export interface KmlSource {
   snapshot?: string;
   /** Overrides the KML's own styles (reference layers that should look uniform). */
   symbol?: VectorSymbol;
+  /** Missing: one day, when the URL has a date. */
+  time?: TimeTemplate;
 }
 
 /** Plain vector styling from config, so no colours live in `src/`. CSS colours. */
@@ -601,8 +624,8 @@ export interface LayerInstance {
    * only values inside the window are drawn (needs a host that supports transparency outside the range).
    */
   crop?: [number, number];
-  /** Pins this instance to a date instead of following the app date (study layers). */
-  date?: IsoDate;
+  /** Pins this instance to a window of its own instead of following the portal's (study layers). */
+  when?: When;
   /**
    * Parameters the base doesn't model, by URL key. A feature's URL field keeps its value here; keys nobody
    * registered stay as they are so URLs round-trip.
@@ -617,11 +640,8 @@ export interface ViewState {
 
 export interface AppState {
   view: ViewState;
-  date: IsoDate;
-  /** Optional time of day for sub-daily layers (e.g. 10-minute steps). */
-  time: IsoTime | null;
-  /** End of a date range (downloads). null = single date. */
-  dateEnd: IsoDate | null;
+  /** What every layer without a pin follows. A layer that shows one day or slot shows the one at its end. */
+  when: When;
   basemap: string;
   /** Bottom → top draw order. */
   layers: LayerInstance[];

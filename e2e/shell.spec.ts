@@ -66,20 +66,20 @@ test.describe("app shell", () => {
   test("steps the date with buttons and [ ] keys", async ({ page }) => {
     await openApp(page);
     // Opens two days back (data arrives late).
-    const opened = (await state(page)).date;
+    const opened = (await state(page)).when.end;
     await page.getByRole("button", { name: "Today" }).click();
-    const today = (await state(page)).date;
+    const today = (await state(page)).when.end;
     expect(opened < today).toBe(true);
     await expect(page.getByRole("button", { name: "Next date" })).toBeDisabled();
     await page.getByRole("button", { name: "Previous date" }).click();
-    const prev = (await state(page)).date;
+    const prev = (await state(page)).when.end;
     expect(prev < today).toBe(true);
     await page.locator("#map").click();
     await page.keyboard.press("]");
-    expect((await state(page)).date).toBe(today);
+    expect((await state(page)).when.end).toBe(today);
     await page.getByLabel("Date (UTC)").fill("2026-01-15");
     await page.getByLabel("Date (UTC)").dispatchEvent("change");
-    expect((await state(page)).date).toBe("2026-01-15");
+    expect((await state(page)).when.end).toBe("2026-01-15");
   });
 
   test("shows cursor coordinates over the map", async ({ page, isMobile }) => {

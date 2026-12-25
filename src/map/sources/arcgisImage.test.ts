@@ -3,8 +3,8 @@ import type TileArcGISRest from "ol/source/TileArcGISRest";
 import { get as getProjection } from "ol/proj";
 import { describe, expect, it, vi } from "vitest";
 import app from "../../../public/config/app.json";
-import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
-import { millis } from "../../time/calendar";
+import type { AppConfig, LayerConfig, LayerInstance, When } from "../../core/types";
+import { dayWindow, minuteWindow } from "../../time/window";
 import type { LayerContext } from "../registry";
 import { arcgisImageLayer, serviceRoot } from "./arcgisImage";
 
@@ -23,7 +23,6 @@ const image = {
 } as LayerConfig;
 const ctx = (): LayerContext =>
   ({ app: app as unknown as AppConfig, status: vi.fn(), clearStatus: vi.fn(), snapshots: {} }) as never;
-const st = (date: string) => ({ date, time: null }) as unknown as AppState;
 const mk = (id: string): LayerInstance => ({ uid: `u-${id}`, id, opacity: 1, visible: true });
 
 describe("arcgis-image factory", () => {
@@ -34,16 +33,30 @@ describe("arcgis-image factory", () => {
 
   it("requests the selected date as epoch milliseconds and follows date changes", () => {
     const c = ctx();
-    const h = arcgisImageLayer(image, mk(image.id), st("2026-12-10"), c);
+    const h = arcgisImageLayer(image, mk(image.id), dayWindow("2026-12-10"), c);
     const source = (h.layer as TileLayer<TileArcGISRest>).getSource()!;
-    expect(source.getParams()["time"]).toBe(millis("2026-12-10"));
+    expect(source.getParams()["time"]).toBe(Date.UTC(2026, 11, 10));
     expect(source.getParams()["f"]).toBe("image");
-    h.update(mk(image.id), st("2026-12-09"));
-    expect(source.getParams()["time"]).toBe(millis("2026-12-09"));
+    h.update(mk(image.id), dayWindow("2026-12-09"));
+    expect(source.getParams()["time"]).toBe(Date.UTC(2026, 11, 9));
+  });
+
+  it("asks for the moment of a slot, and for both ends of a window that the layer takes", () => {
+    const timed = (time: object) => ({ ...image, source: { ...image.source, time } }) as LayerConfig;
+    const timeIn = (cfg: LayerConfig, when: When) => {
+      const h = arcgisImageLayer(cfg, mk(cfg.id), when, ctx());
+      return (h.layer as TileLayer<TileArcGISRest>).getSource()!.getParams()["time"];
+    };
+    expect(timeIn(timed({ step: "PT1H" }), minuteWindow("2026-12-10T18:00Z"))).toBe(
+      Date.UTC(2026, 11, 10, 18),
+    );
+    expect(
+      timeIn(timed({ step: "P1D", window: { day: { min: 1, max: 31 } } }), dayWindow("2026-12-10", 7)),
+    ).toBe(`${Date.UTC(2026, 11, 4)},${Date.UTC(2026, 11, 11) - 1}`);
   });
 
   it("continues across the date line", () => {
-    const h = arcgisImageLayer(image, mk(image.id), st("2026-12-10"), ctx());
+    const h = arcgisImageLayer(image, mk(image.id), dayWindow("2026-12-10"), ctx());
     const source = (h.layer as TileLayer<TileArcGISRest>).getSource()!;
     expect(source.getWrapX()).toBe(true);
     // The column left of the map's edge is the last one of the world.

@@ -10,13 +10,14 @@ import XYZ from "ol/source/XYZ";
 import TileGrid from "ol/tilegrid/TileGrid";
 import type Tile from "ol/Tile";
 import { isCorsHost } from "../../core/config";
-import type { XyzTimeSource } from "../../core/types";
+import type { When, XyzTimeSource } from "../../core/types";
 import { gridResolutions } from "../../time/template";
+import { sameWhen, whenText } from "../../time/window";
 import type { LayerFactory } from "../registry";
 import { focusTiles, wasCancelled } from "../tileFocus";
-import { slotFor, tileUrl, type Slot } from "./xyzTimeParams";
+import { tileUrl } from "./xyzTimeParams";
 
-export const xyzTimeLayer: LayerFactory = (cfg, inst, state, ctx) => {
+export const xyzTimeLayer: LayerFactory = (cfg, inst, when, ctx) => {
   const src = cfg.source as XyzTimeSource;
   const title = cfg.shortTitle ?? cfg.title;
   const grid = src.grid;
@@ -29,17 +30,17 @@ export const xyzTimeLayer: LayerFactory = (cfg, inst, state, ctx) => {
       })
     : undefined;
 
-  let slot: Slot = slotFor(src, inst, state);
+  let shown = when;
   const keyed = (u: string) => (ctx.withKey ? ctx.withKey(cfg, u, inst.uid) : u);
-  const urlFn = (s: Slot) => (tc: number[] | null) =>
-    tc ? keyed(tileUrl(src, s, [tc[0] as number, tc[1] as number, tc[2] as number])) : undefined;
+  const urlFn = (w: When) => (tc: number[] | null) =>
+    tc ? keyed(tileUrl(src, w, [tc[0] as number, tc[1] as number, tc[2] as number])) : undefined;
 
   const source = new XYZ({
     projection: getProjection(src.projection) ?? src.projection,
     ...(tileGrid ? { tileGrid } : { tileSize: src.tileSize }),
     minZoom: src.minZoom,
     maxZoom: src.maxZoom,
-    tileUrlFunction: urlFn(slot),
+    tileUrlFunction: urlFn(shown),
     crossOrigin: isCorsHost(ctx.app, src.url) ? "anonymous" : undefined,
     attributions: cfg.attribution,
     transition: 0,
@@ -73,12 +74,11 @@ export const xyzTimeLayer: LayerFactory = (cfg, inst, state, ctx) => {
 
   return {
     layer,
-    update(next, st) {
-      const s = slotFor(src, next, st);
-      if (s.date === slot.date && s.time === slot.time) return;
-      slot = s;
+    update(_inst, next) {
+      if (sameWhen(next, shown)) return;
+      shown = next;
       pending.clear();
-      source.setTileUrlFunction(urlFn(s), `${s.date}T${s.time ?? ""}`);
+      source.setTileUrlFunction(urlFn(next), whenText(next));
     },
     dispose() {
       source.un("tileloadstart", onStart);

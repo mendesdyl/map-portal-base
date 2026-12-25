@@ -6,10 +6,11 @@
 import { LitElement, css, html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { fallbackAt } from "../../core/sourceChain";
-import type { IsoDate, LayerConfig, LayerFallback, LayerInstance } from "../../core/types";
+import type { LayerConfig, LayerFallback, LayerInstance } from "../../core/types";
 import type { LayerCoverage } from "../../core/coverage";
 import { serviceLines, whyNoData } from "../../services/coverageText";
 import { formatDay, formatLatest } from "../../services/latestDates";
+import { whenText } from "../../time/window";
 import { loadDescription, type ParsedDescription } from "../../services/serviceDescription";
 import { contactLink } from "../contactLink";
 import type { AppContext } from "../context";
@@ -144,9 +145,10 @@ export class MpInfoDialog extends LitElement {
     const index = this.index();
     const fallback = fallbackAt(this.cfg, index);
     const inst = this.instance();
-    const date = inst?.date ?? this.ctx.store.get().date;
-    const dates = this.ctx.coverage.of(this.cfg, date);
-    const none = dates.none && !(inst && this.ctx.active.get(inst.uid).status === "ok");
+    const { active, store } = this.ctx;
+    const asked = inst?.when ?? store.get().when;
+    const dates = this.ctx.coverage.of(this.cfg, asked, active.clock(inst?.uid));
+    const none = dates.none && !(inst && active.get(inst.uid).status === "ok");
     const c = infoContent(this.cfg, lt ? formatLatest(lt) : undefined, fallback, (source) =>
       Boolean(this.ctx.registry.traits(source.type).repainted),
     );
@@ -188,7 +190,7 @@ export class MpInfoDialog extends LitElement {
         </button>
       </header>
       <div id="info-body" class="body">
-        ${none ? this.renderWhy(dates, date) : nothing}
+        ${none ? this.renderWhy(dates) : nothing}
         ${
           c.sampleImage && !this.noImage
             ? html`<img
@@ -201,7 +203,7 @@ export class MpInfoDialog extends LitElement {
             : nothing
         }
         ${c.description ? html`<p class="desc">${c.description}</p>` : nothing}
-        ${none ? nothing : this.renderService(index)} ${this.renderDates(dates, date, none)}
+        ${none ? nothing : this.renderService(index)} ${this.renderDates(dates, none)}
         ${this.renderFacts(!fallback && dates.spans[0]?.down ? withoutOwn(facts) : facts)}
         ${this.renderCoverage(c, coverage, Boolean(fallback))} ${this.renderAbout()}
         ${
@@ -224,7 +226,7 @@ export class MpInfoDialog extends LitElement {
   }
 
   /** Why the icon is red: no service has any data for this layer. */
-  private renderWhy(c: LayerCoverage, date: IsoDate) {
+  private renderWhy(c: LayerCoverage) {
     return html`<section
       class=${this.explain ? "why marked" : "why"}
       data-role="no-data"
@@ -235,13 +237,13 @@ export class MpInfoDialog extends LitElement {
       <h3 id="why-title">${icon("info")} No data available</h3>
       ${whyNoData(this.ctx.config, this.cfg, c).map((p) => html`<p>${p}</p>`)}
       ${this.cfg.statusNote ? html`<p>Notes: ${this.cfg.statusNote}</p>` : nothing}
-      ${contactLink(this.ctx, this.cfg, date)}
+      ${contactLink(this.ctx, this.cfg, c)}
     </section>`;
   }
 
   /** Every service that can draw the layer, in the order they are tried, with the dates each one has. */
-  private renderDates(c: LayerCoverage, date: IsoDate, none: boolean) {
-    const lines = serviceLines(this.ctx.config, this.cfg, c, date);
+  private renderDates(c: LayerCoverage, none: boolean) {
+    const lines = serviceLines(this.ctx.config, this.cfg, c);
     if (none || (lines.length < 2 && !c.range.start && !c.range.end)) return nothing;
     const inUse = this.instance() ? this.index() : -1;
     return html`<section
@@ -259,13 +261,13 @@ export class MpInfoDialog extends LitElement {
               <b>${l.name}</b
               >${l.index === inUse && !l.down ? " (in use)" : ""}${l.product ? `: ${l.product}` : ""}
               <span class="dates"
-                >${l.dates}${l.down || l.covers ? "" : `. No data for ${formatDay(date)}`}</span
+                >${l.dates}${l.down || l.covers ? "" : `. No data for ${whenText(c.when, formatDay)}`}</span
               >
             </li>`,
         )}
       </ol>
       ${lines.length > 1 ? html`<p class="note">Tried in this order until one can draw the selected day.</p>` : nothing}
-      ${c.covered && !c.spans[0]?.down ? nothing : contactLink(this.ctx, this.cfg, date)}
+      ${c.covered && !c.spans[0]?.down ? nothing : contactLink(this.ctx, this.cfg, c)}
     </section>`;
   }
 

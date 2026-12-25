@@ -2,7 +2,7 @@
 // One provider that fails never hides what another found, and never reads as "nothing here".
 import type OlMap from "ol/Map";
 import { failed, type Answer, type Failed } from "../core/answer";
-import type { AppConfig, AppState, LayerConfig, LayerInstance, LonLat, SourceTraits } from "../core/types";
+import type { AppConfig, LayerConfig, LayerInstance, LonLat, SourceTraits, When } from "../core/types";
 import { REQUEST_LIMIT_MS, startLimit, whyNoAnswer } from "../services/request";
 import type { HitFeature } from "./featureHits";
 
@@ -11,7 +11,8 @@ export interface IdentifyRequest {
   /** The layer as it is drawn now: a replacement service has its own source. */
   cfg: LayerConfig;
   inst: LayerInstance;
-  state: AppState;
+  /** The window that the map drew the layer for, however long ago: one day or slot, or the window it takes. */
+  when: When;
   lonLat: LonLat;
   /** The point on the map element, for what is already drawn there. */
   pixel: [number, number];

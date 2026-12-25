@@ -5,7 +5,8 @@
 import { html, css, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { MpElement } from "./base";
-import { setDate } from "../core/actions";
+import { setWhen } from "../core/actions";
+import { windowAt } from "../core/steps";
 import type { AppState } from "../core/types";
 import type { StatusEntry } from "../services/status";
 import { anchorOffset, jumpName, noDataNotices, type NoDataNotice } from "../services/noData";
@@ -75,12 +76,13 @@ export class MpNodataNotice extends MpElement {
   private jump(n: NoDataNotice): void {
     const j = n.jump;
     if (!j) return;
-    this.ctx.store.update((s) => setDate(s, j.date, j.time));
+    this.ctx.store.update((s) => setWhen(s, windowAt(s, this.ctx.config, j.end)));
     this.ctx.status.clear(n.statusId);
   }
 
   private notices(): NoDataNotice[] {
-    return noDataNotices(this.entries, this.state, this.ctx.config, this.ctx.latest, this.ctx.coverage);
+    const { config, latest, coverage, active } = this.ctx;
+    return noDataNotices(this.entries, this.state, config, latest, coverage, active);
   }
 
   override render() {

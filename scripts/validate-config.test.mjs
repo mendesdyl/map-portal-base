@@ -5,14 +5,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   crossChecks,
   readerChecks,
+  DATE_TOKENS,
   serviceChecks,
+  timeChecks,
   toolkitChecks,
   uniqueIdChecks,
   unitsChecks,
   userDataChecks,
   validate,
+  WINDOW_TOKENS,
   withSource,
 } from "./validate-config.mjs";
+import * as template from "../src/time/template";
 
 const base = () =>
   new Map([
@@ -205,6 +209,95 @@ describe("serviceChecks", () => {
   });
 });
 
+describe("timeChecks", () => {
+  const XYZ = "https://t.example/{z}/{x}/{y}.png";
+  const check = (layer, basemaps = []) =>
+    timeChecks(
+      { layerFiles: ["a.json"], basemaps },
+      new Map([["a.json", { layers: [{ id: "x", ...layer }] }]]),
+    );
+  const source = (url, time, type = "xyz-time") => ({ source: { type, url, ...(time ? { time } : {}) } });
+  const days = { step: "P1D", window: { day: { min: 1, max: 31 } } };
+  const minutes = { step: "PT10M", window: { minute: { min: 10, max: 1440 } } };
+
+  it("knows the tokens that the portal fills in", () => {
+    expect(DATE_TOKENS).toEqual(template.DATE_TOKENS);
+    expect(WINDOW_TOKENS).toEqual(template.WINDOW_TOKENS);
+  });
+
+  it("accepts every token that it documents", () => {
+    const tokens = [...DATE_TOKENS.flatMap((t) => [t, `start:${t}`, `end:${t}`]), ...WINDOW_TOKENS];
+    const all = tokens.map((t) => `{${t}}`).join("");
+    const url = `https://t.example/{key}/${all}/{z}/{x}/{y}/{-y}`;
+    const downloads = [
+      { id: "d", url: `https://d.example/${all}/{west},{south},{east},{north}`, filename: all },
+    ];
+    expect(check({ ...source(url, days), downloads })).toEqual([]);
+    expect(check(source("./{YYYYMMDD}.kml", undefined, "kml"))).toEqual([]);
+  });
+
+  it("names a token that nobody fills in, wherever it stands", () => {
+    const layer = {
+      source: {
+        type: "kml",
+        url: "https://k.example/{YYYYMMD}.kml",
+        todayUrl: "https://k.example/{now}.kml",
+      },
+      fallbacks: [{ source: { type: "gibs-wmts", url: `${XYZ}?{start:DAY}` } }],
+      downloads: [{ id: "file", url: "https://d.example/{z}", filename: "{date}.nc" }],
+    };
+    expect(check(layer, [{ id: "b", url: "https://b.example/{YYYY}/{date}", labelsUrl: "{q}" }])).toEqual([
+      "app.json basemap b: url: unknown token {YYYY}",
+      "app.json basemap b: labelsUrl: unknown token {q}",
+      "a.json x: source.url: unknown token {YYYYMMD}",
+      "a.json x: source.todayUrl: unknown token {now}",
+      "a.json x fallbacks[0]: source.url: unknown token {start:DAY}",
+      "a.json x downloads.file: url: unknown token {z}",
+      "a.json x downloads.file: filename: unknown token {date}",
+    ]);
+  });
+
+  it("leaves the address of a source type that a feature brings to the feature", () => {
+    expect(check(source("https://p.example/{anything}", days, "pins"))).toEqual([]);
+  });
+
+  it("wants the shortest length before the longest", () => {
+    const time = { step: "PT10M", window: { day: { min: 5, max: 2 }, minute: { min: 60, max: 30 } } };
+    expect(check(source("https://p.example/", time, "pins"))).toEqual([
+      "a.json x: time.window.day: min 5 is more than max 2",
+      "a.json x: time.window.minute: min 60 is more than max 30",
+    ]);
+  });
+
+  it("wants minutes in a window exactly when the step is shorter than a day", () => {
+    const pins = (time) => check(source("https://p.example/", time, "pins"));
+    for (const step of ["PT10M", "PT1H"]) {
+      expect(pins({ ...minutes, step })).toEqual([]);
+      expect(pins({ ...days, step })).toEqual([
+        `a.json x: time.window: the step ${step} is shorter than a day, so say which minutes it takes`,
+      ]);
+    }
+    for (const step of ["P1D", "P1M", "P1Y", "P1DT12H"]) {
+      expect(pins({ ...days, step })).toEqual([]);
+      expect(pins({ ...minutes, step })).toEqual([
+        `a.json x: time.window.minute: needs a step shorter than a day, not ${step}`,
+      ]);
+    }
+  });
+
+  it("wants a window in the address of a layer that takes one, or it would show one day as if it were all", () => {
+    const wrong = "source.url: the layer takes a window, but its address has no {start}, {days} or {minutes}";
+    expect(check(source(`${XYZ}?d={YYYYMMDD}&e={end}`, days))).toEqual([`a.json x: ${wrong}`]);
+    expect(check({ ...source(XYZ), fallbacks: [source(XYZ, minutes)] })).toEqual([
+      `a.json x fallbacks[0]: ${wrong}`,
+    ]);
+    for (const token of ["{start}", "{start:YYYYMMDD}", "{days}", "{minutes}"])
+      expect(check(source(`${XYZ}?t=${token}`, days))).toEqual([]);
+    // This one gets the start and the end as a parameter.
+    expect(check(source("https://i.example/exportImage", days, "arcgis-image"))).toEqual([]);
+  });
+});
+
 describe("readerChecks", () => {
   const app = { layerFiles: ["a.json"] };
   const docs = (parser) =>
@@ -223,6 +316,41 @@ describe("readerChecks", () => {
     all.get("layers/a.json").layers[0].popup = { live: { url: "https://a.b/", parser: "own" } };
     expect(crossChecks(all).join()).toContain('no reader "own"');
     expect(crossChecks(all, undefined, ["own"])).toEqual([]);
+  });
+});
+
+describe("time.window in the schema", () => {
+  let configDir;
+  beforeEach(async () => {
+    configDir = await mkdtemp(path.join(tmpdir(), "config-"));
+    await cp("public/config", configDir, { recursive: true });
+  });
+  afterEach(() => rm(configDir, { recursive: true }));
+  const errors = async (window) => {
+    const file = path.join(configDir, "layers/imagery.json");
+    const doc = JSON.parse(await readFile("public/config/layers/imagery.json", "utf8"));
+    const geo = doc.layers.find((l) => l.source.time.step === "PT10M");
+    geo.source.url += "?from={start}";
+    geo.source.time.window = window;
+    await writeFile(file, JSON.stringify(doc));
+    return (await validate({ configDir })).errors;
+  };
+  it("takes 1 to 31 days and 10 to 1440 minutes", async () => {
+    const day = { min: 1, max: 31 };
+    const minute = { min: 10, max: 1440 };
+    expect(await errors({ day, minute })).toEqual([]);
+    expect(await errors({ minute })).toEqual([]);
+    for (const bad of [
+      {},
+      { minute, hour: day },
+      { minute: { min: 9, max: 60 } },
+      { minute: { min: 10, max: 1441 } },
+      { minute: { min: 10.5, max: 60 } },
+      { minute: { max: 60 } },
+      { minute, day: { min: 0, max: 31 } },
+      { minute, day: { min: 1, max: 32 } },
+    ])
+      expect(await errors(bad), JSON.stringify(bad)).not.toEqual([]);
   });
 });
 

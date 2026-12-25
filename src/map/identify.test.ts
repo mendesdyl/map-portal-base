@@ -14,6 +14,7 @@ import {
   type IdentifyRequest,
 } from "./identify";
 import { gibsValue } from "./serviceValue";
+import { dayWindow } from "../time/window";
 
 const url = "https://open.test/arcgis/rest/services/zones/MapServer";
 const zones = {
@@ -26,7 +27,7 @@ const request = (over: Partial<IdentifyRequest> = {}): IdentifyRequest => ({
   app: { hosts: { "open.test": { cors: true } } } as unknown as AppConfig,
   cfg: zones,
   inst: { uid: "u", id: "zones", opacity: 1, visible: true } as LayerInstance,
-  state: { date: "2026-12-10", time: null } as never,
+  when: dayWindow("2026-12-10"),
   lonLat: [10, 20],
   pixel: [5, 5],
   resolution: 1000,

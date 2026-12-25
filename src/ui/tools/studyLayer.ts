@@ -1,6 +1,6 @@
-// ★ Study layer: clone a product as a separate instance pinned to the current date, so two dates
-// can be compared side by side. Pinned instances ignore later date changes and carry `d=` in the URL.
-import { cloneAtDate } from "../../core/actions";
+// ★ Study layer: clone a product as a separate instance pinned to what it shows now, so two dates
+// can be compared side by side. Pinned instances ignore later changes of the window and carry `d=` in the URL.
+import { cloneAt } from "../../core/actions";
 import type { LayerTool } from "../registry";
 
 export const studyLayerTool: Readonly<LayerTool> = {
@@ -10,5 +10,5 @@ export const studyLayerTool: Readonly<LayerTool> = {
   icon: "star",
   order: 10,
   applies: (cfg) => "time" in cfg.source && Boolean(cfg.source.time),
-  run: (ctx, inst) => ctx.store.update((s) => cloneAtDate(s, inst.uid)),
+  run: (ctx, inst, cfg) => ctx.store.update((s) => cloneAt(s, inst.uid, ctx.active.shown(cfg, inst, s))),
 };

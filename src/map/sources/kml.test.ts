@@ -3,7 +3,8 @@ import { strToU8, zipSync } from "fflate";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../../../public/config/app.json";
 import reference from "../../../public/config/layers/reference.json";
-import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
+import type { AppConfig, LayerConfig, LayerInstance } from "../../core/types";
+import { dayWindow } from "../../time/window";
 import type { LayerContext } from "../registry";
 import { kmlLayer, kmlUnavailable } from "./kml";
 
@@ -33,7 +34,6 @@ const ctx = (): LayerContext =>
     clearStatus: vi.fn(),
     snapshots: { url: (f: string) => `http://localhost/snapshots/${f}` },
   }) as never;
-const st = (date: string) => ({ date, time: null }) as unknown as AppState;
 const mk = (id: string): LayerInstance => ({ uid: `u-${id}`, id, opacity: 1, visible: true });
 const features = (h: { layer: unknown }) =>
   (h.layer as import("ol/layer/Vector").default).getSource()!.getFeatures().length;
@@ -58,29 +58,36 @@ describe("kml factory", () => {
   it("requests the URL for the selected date, and again when the date changes", async () => {
     const urls = mockFetch(() => new Response(KML));
     const cfg = find("tracks");
-    const h = kmlLayer(cfg, mk(cfg.id), st("2026-12-10"), ctx());
+    const h = kmlLayer(cfg, mk(cfg.id), dayWindow("2026-12-10"), ctx());
     await vi.waitFor(() => expect(features(h)).toBe(1));
     expect(urls).toEqual(["https://sampleserver6.arcgisonline.com/tracks/20261210_track.kml"]);
-    h.update(mk(cfg.id), st("2026-12-09"));
+    h.update(mk(cfg.id), dayWindow("2026-12-09"));
     await vi.waitFor(() => expect(urls[1]).toContain("20261209_track.kml"));
-    h.update(mk(cfg.id), st("2026-12-09"));
+    h.update(mk(cfg.id), dayWindow("2026-12-09"));
     expect(urls).toHaveLength(2); // same date: no new request
   });
 
-  it("a date-pinned instance keeps its own date", async () => {
-    const urls = mockFetch(() => new Response(KML));
-    const cfg = find("tracks");
-    const h = kmlLayer(cfg, { ...mk(cfg.id), date: "2026-11-01" }, st("2026-12-10"), ctx());
-    await settle();
-    expect(urls[0]).toContain("20261101_track.kml");
-    h.update({ ...mk(cfg.id), date: "2026-11-01" }, st("2026-12-05"));
-    expect(urls).toHaveLength(1);
+  it("asks for a file of several days where the address says so, and names them when there is none", async () => {
+    const urls = mockFetch(() => new Response("nope", { status: 404 }));
+    const c = ctx();
+    const cfg = kml("weeks", `${HOST}/weeks/{start}_{end}.kml`);
+    const week = dayWindow("2026-12-10", 7);
+    kmlLayer(cfg, mk(cfg.id), week, c);
+    await vi.waitFor(() =>
+      expect(c.status).toHaveBeenCalledWith(
+        expect.objectContaining({
+          text: "weeks: no file for 2026-12-04 to 2026-12-10",
+          noData: { layerId: "weeks", when: week },
+        }),
+      ),
+    );
+    expect(urls).toEqual([`${HOST}/weeks/2026-12-04_2026-12-10.kml`]);
   });
 
   it("unzips KMZ overlays", async () => {
     mockFetch(() => new Response(zipSync({ "20261210_track.kml": strToU8(KML) })));
     const cfg = find("tracks-zipped");
-    const h = kmlLayer(cfg, mk(cfg.id), st("2026-12-10"), ctx());
+    const h = kmlLayer(cfg, mk(cfg.id), dayWindow("2026-12-10"), ctx());
     await vi.waitFor(() => expect(features(h)).toBe(1));
   });
 
@@ -88,9 +95,9 @@ describe("kml factory", () => {
     mockFetch((u) => (u.includes("20261210") ? new Response(KML) : new Response("nope", { status: 404 })));
     const c = ctx();
     const cfg = find("tracks");
-    const h = kmlLayer(cfg, mk(cfg.id), st("2026-12-10"), c);
+    const h = kmlLayer(cfg, mk(cfg.id), dayWindow("2026-12-10"), c);
     await settle();
-    h.update(mk(cfg.id), st("2026-12-09"));
+    h.update(mk(cfg.id), dayWindow("2026-12-09"));
     await vi.waitFor(() =>
       expect(c.status).toHaveBeenCalledWith(
         expect.objectContaining({ level: "error", text: expect.stringContaining("no file for 2026-12-09") }),
@@ -102,9 +109,9 @@ describe("kml factory", () => {
   it("loads a static reference KMZ once, whatever the date", async () => {
     const urls = mockFetch(() => new Response(zipSync({ "doc.kml": strToU8(KML) })));
     const cfg = find("cities");
-    const h = kmlLayer(cfg, mk(cfg.id), st("2026-12-10"), ctx());
+    const h = kmlLayer(cfg, mk(cfg.id), dayWindow("2026-12-10"), ctx());
     await settle();
-    h.update(mk(cfg.id), st("2026-12-01"));
+    h.update(mk(cfg.id), dayWindow("2026-12-01"));
     expect(urls).toEqual([(cfg.source as { url: string }).url]);
   });
 
@@ -115,7 +122,7 @@ describe("kml factory", () => {
       source: { type: "kml", url: "https://closed.example/x.kml", format: "kml" },
     } as LayerConfig;
     const c = ctx();
-    kmlLayer(cfg, mk("x"), st("2026-12-10"), c);
+    kmlLayer(cfg, mk("x"), dayWindow("2026-12-10"), c);
     expect(urls).toEqual([]);
     expect(c.status).toHaveBeenCalledWith(expect.objectContaining({ level: "error" }));
   });
@@ -126,7 +133,7 @@ describe("kml factory", () => {
       ...find("cities"),
       source: { type: "kml", url: "https://closed.example/x.kml", format: "kml", snapshot: "feed.kml" },
     } as LayerConfig;
-    kmlLayer(cfg, mk("x"), st("2026-12-10"), ctx());
+    kmlLayer(cfg, mk("x"), dayWindow("2026-12-10"), ctx());
     await settle();
     expect(urls).toEqual(["http://localhost/snapshots/feed.kml"]);
   });
@@ -139,7 +146,7 @@ describe("kml factory", () => {
   it("builds every KML layer for a date without throwing", () => {
     mockFetch(() => new Response(KML));
     for (const l of kmlLayers) {
-      const h = kmlLayer(l, mk(l.id), st("2026-12-10"), ctx());
+      const h = kmlLayer(l, mk(l.id), dayWindow("2026-12-10"), ctx());
       h.dispose?.();
     }
   });

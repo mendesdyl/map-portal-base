@@ -2,10 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Answer } from "../../core/answer";
 import { HttpError } from "./readPixels";
-import type { AppConfig, AppState, LayerConfig, LayerInstance } from "../../core/types";
+import type { AppConfig, LayerConfig, LayerInstance } from "../../core/types";
 import { standardSources } from "../../features/standardSources";
 import { createRegistry } from "../../ui/registry";
 import { ask, type IdentifyRequest, type PointValue, type ValueProvider } from "../identify";
+import { dayWindow } from "../../time/window";
 
 vi.mock("./readPixels", async (original) => ({
   ...(await original<object>()),
@@ -43,7 +44,7 @@ function portal(key: string) {
     app: { hosts: { "open.test": { cors: true } } } as unknown as AppConfig,
     cfg,
     inst: { uid: "u", id: "a", opacity: 1, visible: true } as LayerInstance,
-    state: { date: "2026-12-10", time: null } as unknown as AppState,
+    when: dayWindow("2026-12-10"),
     lonLat: [10, 20],
     signal: new AbortController().signal,
   } as unknown as IdentifyRequest;

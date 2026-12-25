@@ -79,7 +79,7 @@ test.describe("guided tour", () => {
         "The layer list",
         "Date",
         "Today",
-        "To date",
+        "From date",
         "Legend",
         "Help",
       ]),

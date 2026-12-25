@@ -44,7 +44,35 @@ export default tseslint.config(
   {
     // Tests may assert presence with `!`; a wrong assumption fails the test anyway.
     files: ["**/*.test.ts", "e2e/**"],
-    rules: { "@typescript-eslint/no-non-null-assertion": "off" },
+    rules: {
+      "@typescript-eslint/no-non-null-assertion": "off",
+      // It gives a promise: without `await` a property that fails lets its test pass.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
+          message: "Write `await fc.assert(...)`.",
+        },
+      ],
+    },
+  },
+  {
+    // What a layer shows depends on the clock, so only the map works it out; everything else reads it.
+    files: ["src/ui/**", "src/features/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/time/layerWindow"],
+              message: "Ask ctx.active.shown(cfg, inst, state): the window that the map drew.",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ["src/core/**", "src/time/**", "src/url/**"],

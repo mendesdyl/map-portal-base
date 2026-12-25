@@ -1,32 +1,6 @@
-// Requests to the service whose pixels we repaint (GIBS), pure: the slot a layer shows, tile geometry and URLs.
-import { isSubDaily, parseStep } from "../core/steps";
-import type {
-  AppState,
-  GibsWmtsSource,
-  IsoDate,
-  IsoTime,
-  LayerInstance,
-  TimeTemplate,
-  ValueUnits,
-} from "../core/types";
-import { fillTileTokens, fillTimeTokens, snapTime } from "../time/template";
-
-export interface ServiceSlot {
-  date: IsoDate;
-  /** Null for daily and longer products. */
-  time: IsoTime | null;
-}
-
-export function serviceSlot(
-  t: TimeTemplate,
-  inst: Pick<LayerInstance, "date">,
-  state: Pick<AppState, "date" | "time">,
-): ServiceSlot {
-  const step = parseStep(t.step);
-  const date = inst.date ?? state.date;
-  if (!step || !isSubDaily(step)) return { date, time: null };
-  return { date, time: snapTime(state.time ?? "00:00", step.minutes) };
-}
+// Requests to the service whose pixels we repaint (GIBS), pure: tile geometry and URLs.
+import type { GibsWmtsSource, ValueUnits, When } from "../core/types";
+import { fillTileTokens, fillTimeTokens } from "../time/template";
 
 export interface TileCoord {
   z: number;
@@ -51,6 +25,6 @@ export function tileAt(lon: number, lat: number, z: number): TileCoord & { i: nu
 
 // ---------- GIBS ----------
 
-export function gibsTileUrl(src: GibsWmtsSource, slot: ServiceSlot, tile: TileCoord): string {
-  return fillTileTokens(fillTimeTokens(src.url, slot.date, slot.time), tile, 2 ** tile.z);
+export function gibsTileUrl(src: GibsWmtsSource, when: When, tile: TileCoord): string {
+  return fillTileTokens(fillTimeTokens(src.url, when), tile, 2 ** tile.z);
 }

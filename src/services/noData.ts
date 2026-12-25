@@ -1,14 +1,17 @@
 // The "this layer has no data for this date" notice: which status messages become notices, and where
 // the "jump to the last day of data" button goes. Pure (no DOM), so it is unit-tested in Node.
 import { lastCoveredDay } from "../core/coverage";
-import type { AppState, Config, IsoDate, IsoTime, LayerConfig } from "../core/types";
+import { instantAt } from "../core/dates";
+import type { AppState, Config, IsoDate, IsoInstant, LayerConfig, When } from "../core/types";
+import { endDay, whenText } from "../time/window";
+import type { ActiveSources } from "./activeSources";
 import type { CoverageIndex } from "./coverage";
-import { formatDay, formatLatest, noDataWhen, type LatestDates } from "./latestDates";
+import { formatDay, formatLatest, type LatestDates } from "./latestDates";
 import type { StatusEntry } from "./status";
 
 export interface JumpTarget {
-  date: IsoDate;
-  time: IsoTime | null;
+  /** Where the window should end. Its length stays. */
+  end: IsoDate | IsoInstant;
   /** "12 Dec 2026" (plus "23:50 UTC" for a sub-daily layer). */
   label: string;
 }
@@ -20,26 +23,31 @@ export interface NoDataNotice {
   statusId: number;
   title: string;
   text: string;
-  /** Null when the last day is unknown, already the selected date, or the layer is date-pinned. */
+  /** Null when the last day is unknown, already the selected one, or the layer is pinned. */
   jump: JumpTarget | null;
   /** The layer, when no service has any data for it: the notice then leads to its description. */
   explain: LayerConfig | null;
 }
 
-/** Where to jump from `date`: the last day a working service has, before it when there is one. */
+/**
+ * Where to jump from a window without data: the last day a working service has, before it when there is one. `at` is the
+ * clock that the window was worked out with.
+ */
 export function jumpFrom(
   cfg: LayerConfig,
   coverage: CoverageIndex,
   latest: LatestDates,
-  date: IsoDate,
+  when: When,
+  at: Date,
 ): JumpTarget | null {
-  const day = lastCoveredDay(coverage.of(cfg, date), date);
+  const c = coverage.of(cfg, when, at);
+  const day = lastCoveredDay(c, endDay(c.when));
   if (!day) return null;
   // The layer's own newest day has a time of day when it is sub-daily.
   const own = latest.latestFor(cfg.id);
-  return own?.latest === day
-    ? { date: day, time: own.latestTime ?? null, label: formatLatest(own) }
-    : { date: day, time: null, label: formatDay(day) };
+  return own?.latest === day && own.latestTime && c.when.unit === "minute"
+    ? { end: instantAt(day, own.latestTime), label: formatLatest(own) }
+    : { end: day, label: formatDay(day) };
 }
 
 /** The notices for the status entries that carry `noData`, newest last, one per layer instance. */
@@ -49,6 +57,7 @@ export function noDataNotices(
   config: Config,
   latest: LatestDates,
   coverage: CoverageIndex,
+  active: Pick<ActiveSources, "clock">,
 ): NoDataNotice[] {
   const byLayer = new Map<string, StatusEntry>();
   for (const e of entries) {
@@ -66,16 +75,17 @@ export function noDataNotices(
     if (!inst) continue;
     const cfg = config.layers.get(nd.layerId);
     const title = cfg?.title ?? nd.layerId;
-    const none = cfg ? coverage.of(cfg, nd.date).none : false;
-    let jump = cfg && !inst.date ? jumpFrom(cfg, coverage, latest, nd.date) : null;
-    if (jump && jump.date === nd.date && (jump.time ?? null) === (nd.time ?? null)) jump = null;
+    const at = active.clock(key);
+    const none = cfg ? coverage.of(cfg, nd.when, at).none : false;
+    let jump = cfg && !inst.when ? jumpFrom(cfg, coverage, latest, nd.when, at) : null;
+    if (jump && (jump.end === nd.when.end || jump.end === endDay(nd.when))) jump = null;
     out.push({
       key,
       statusId: e.id,
       title,
       text: none
         ? `${title} has no data at the moment: no service can show it.`
-        : `${title} has no data for ${noDataWhen(nd.date, nd.time)}.`,
+        : `${title} has no data for ${whenText(nd.when, formatDay)}.`,
       jump,
       explain: none && cfg ? cfg : null,
     });
