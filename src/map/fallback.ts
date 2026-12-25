@@ -8,6 +8,8 @@ import type { TileHealth } from "./registry";
 
 export const DEFAULT_FAILURES = 3;
 export const DEFAULT_TIMEOUT_MS = 15_000;
+/** How long enough refusals wait for the tiles that are still on their way. */
+export const HEAR_OUT_MS = 2000;
 /** How long a layer keeps skipping its own source before asking it again. */
 export const PRIMARY_RETRY_MS = 5 * 60_000;
 
@@ -124,6 +126,8 @@ export class ChainRun {
   /** Tiles answered and refused since the last date, style or source change. */
   private ok = 0;
   private fail = 0;
+  /** Tiles asked for in that time. Cancelled ones are never answered, so this only says when to wait. */
+  private asked = 0;
   /** True while tiles are being waited for. */
   private pending = false;
   private tried = new Set<number>();
@@ -133,6 +137,7 @@ export class ChainRun {
   private building = false;
   private giveUp = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private hearingOut: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly o: ChainOptions) {
     this.date = o.date;
@@ -172,12 +177,16 @@ export class ChainRun {
     if (visible === this.visible) return;
     this.visible = visible;
     if (visible) this.arm();
-    else this.disarm();
+    else {
+      this.disarm();
+      this.stopHearingOut();
+    }
   }
 
   dispose(): void {
     this.generation++;
     this.disarm();
+    this.stopHearingOut();
   }
 
   private startIndex(added: boolean): number {
@@ -190,9 +199,10 @@ export class ChainRun {
   }
 
   private resetCounts(): void {
-    this.ok = this.fail = 0;
+    this.ok = this.fail = this.asked = 0;
     this.pending = false;
     this.disarm();
+    this.stopHearingOut();
   }
 
   private setStatus(status: SourceStatus): void {
@@ -214,6 +224,24 @@ export class ChainRun {
     this.timer = null;
   }
 
+  private stopHearingOut(): void {
+    if (this.hearingOut !== null) clearTimeout(this.hearingOut);
+    this.hearingOut = null;
+  }
+
+  /**
+   * Enough tiles were refused to move on. Imagery with gaps refuses some tiles too, and which answer comes
+   * first is chance, so the tiles that are still on their way get a moment to prove the service has something.
+   */
+  private refused(): void {
+    if (this.asked <= this.fail) this.moveOn();
+    else
+      this.hearingOut ??= setTimeout(
+        () => this.moveOn(),
+        Math.min(HEAR_OUT_MS, this.o.policy?.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+      );
+  }
+
   private report(): Report {
     const generation = this.generation;
     const alive = () => generation === this.generation;
@@ -232,6 +260,7 @@ export class ChainRun {
 
   private onHealth(result: TileHealth): void {
     if (result === "request") {
+      this.asked++;
       // A new tile: give the service the full time again.
       this.pending = true;
       this.disarm();
@@ -241,6 +270,7 @@ export class ChainRun {
     if (result === "ok") {
       this.ok++;
       this.disarm();
+      this.stopHearingOut();
       if (this.status === "ok") return;
       const recovered = this.status === "failed";
       this.o.memory.worked(this.o.cfg.id, this.index);
@@ -252,7 +282,7 @@ export class ChainRun {
     }
     if (this.status === "failed") return;
     this.fail++;
-    if (this.ok === 0 && this.fail >= (this.o.policy?.failures ?? DEFAULT_FAILURES)) this.moveOn();
+    if (this.ok === 0 && this.fail >= (this.o.policy?.failures ?? DEFAULT_FAILURES)) this.refused();
     else {
       // An answer is progress: the silence is counted from here.
       this.disarm();
@@ -300,6 +330,7 @@ export class ChainRun {
       return;
     }
     this.disarm();
+    this.stopHearingOut();
     if (this.index === 0) this.o.memory.primaryFailed(this.o.cfg.id, this.date, how);
     this.tried.add(this.index);
     const next = this.pick();

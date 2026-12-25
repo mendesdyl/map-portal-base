@@ -65,6 +65,44 @@ describe("ChainRun", () => {
     expect(t.chain.index).toBe(0);
   });
 
+  describe("a picture with gaps, whose refusals arrive first", () => {
+    const refusedFirst = (asked: number) => {
+      const t = run();
+      t.now().status(BUSY);
+      for (let i = 0; i < asked; i++) t.now().health("request");
+      t.failThrice();
+      return t;
+    };
+
+    it("stays when a tile that was still on its way has something", () => {
+      const t = refusedFirst(6);
+      expect(t.chain.index).toBe(0);
+      t.now().health("ok");
+      for (let i = 0; i < 2; i++) t.now().health("fail");
+      vi.advanceTimersByTime(60_000);
+      expect(t.chain).toMatchObject({ index: 0, status: "ok" });
+    });
+
+    it("moves on as soon as the last tile is refused too", () => {
+      const t = refusedFirst(5);
+      t.now().health("fail");
+      expect(t.chain.index).toBe(0);
+      t.now().health("fail");
+      expect(t.chain.index).toBe(1);
+    });
+
+    it("does not wait long for the others, and not at all once it is gone", () => {
+      const t = refusedFirst(6);
+      vi.advanceTimersByTime(600);
+      t.now().health("fail"); // does not start the wait again
+      vi.advanceTimersByTime(400);
+      expect(t.chain.index).toBe(1);
+      const gone = refusedFirst(6);
+      gone.chain.dispose();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   it("moves on for a no-data message and withholds it until the chain is exhausted", () => {
     const t = run();
     expect(t.now().status(NO_DATA)).toBe(false);

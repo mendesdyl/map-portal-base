@@ -71,7 +71,8 @@ A layer with `fallbacks` in config moves on by itself to the next service that c
 - `fallback.ts` (`ChainRun`, pure) decides; `layerSync.ts` swaps the handle, keeping uid, opacity,
   visibility and order; `services/activeSources.ts` records which service is drawing. UI code must read
   `ctx.active.cfgFor(cfg, inst)` before branching on `source`, and re-render with `watchesSources()`.
-- It moves on when `app.json fallback.failures` tiles fail with none loaded, when everything asked for
+- It moves on when `app.json fallback.failures` tiles fail with none loaded (the tiles still on their way get
+  `HEAR_OUT_MS` first: imagery with gaps refuses some tiles too, and those answers can arrive first), when everything asked for
   was refused (or a `noData` or error message arrives first), after `fallback.timeoutMs` of silence
   while visible with tiles pending, or when the factory throws. Silence is counted from the last answer
   or new request, and a service that has sent one tile is never timed out (some servers draw tiles one
