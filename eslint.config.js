@@ -34,6 +34,7 @@ export default tseslint.config(
         AbortSignal: "readonly",
         fetch: "readonly",
         setTimeout: "readonly",
+        structuredClone: "readonly",
         Buffer: "readonly",
         Response: "readonly",
       },
