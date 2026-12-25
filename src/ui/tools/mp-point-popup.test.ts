@@ -257,6 +257,32 @@ describe("what the popup says about each service", () => {
   });
 });
 
+describe("a provider that does not know", () => {
+  const says = (id: string, answer: object): FeatureProvider => ({
+    id,
+    gives: "features",
+    applies: () => true,
+    identify: () => answer as Answer<HitFeature>,
+  });
+  const unknown = says("unknown", { kind: "unknown" });
+  it("opens nothing by itself, and is not named", async () => {
+    const { popup, text } = await popupWith((api) => api.identify(unknown), [layer("a")]);
+    expect(popup.point).toBeNull();
+    expect(await text()).toBe("");
+  });
+  it("does not take the word from one that does", async () => {
+    const { text } = await popupWith(
+      (api) => {
+        api.identify(unknown);
+        api.identify(says("none", { kind: "none" }));
+        api.identify({ ...says("down", failed("the service is down")), applies: (cfg) => cfg.id === "b" });
+      },
+      [layer("a"), layer("b")],
+    );
+    expect(await text()).toBe("Nothing here: A | B: the service is down");
+  });
+});
+
 describe("a provider that breaks", () => {
   const good: FeatureProvider = {
     id: "good",

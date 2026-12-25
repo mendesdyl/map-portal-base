@@ -15,6 +15,7 @@ export type { LayerContext, LayerFactory, LayerHandle } from "./map/registry";
 /** For a layer that draws features from data it loads: keeps what `LayerHandle.dataAt` has to say. */
 export { createLayerData, type DataAt, type LayerData, type Load } from "./map/layerData";
 export type {
+  FeatureAnswer,
   FeatureProvider,
   IdentifyProvider,
   IdentifyRequest,

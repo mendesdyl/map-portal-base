@@ -39,18 +39,19 @@ interface Asked {
   layer: string;
   order: number;
   title: string;
-  state: "loading" | "ready" | "none" | "failed";
+  state: "loading" | "ready" | "none" | "failed" | "unknown";
 }
 
 /**
  * The lines that account for the services asked: titles still being checked, titles with nothing here, and the
- * failures. A layer that shows something else already (`rows` are the values) is not said to have nothing.
+ * failures. A layer that shows something else already (`rows` are the values) is not said to have nothing, and one of
+ * which nobody knows is not mentioned.
  */
 export function accountFor<S extends Asked>(sections: S[], rows: { uid: string }[]) {
   const all = [...sections].sort((a, b) => a.order - b.order);
   const shows = new Set([
     ...rows.map((r) => r.uid),
-    ...all.filter((s) => s.state !== "none").map((s) => s.layer),
+    ...all.filter((s) => s.state !== "none" && s.state !== "unknown").map((s) => s.layer),
   ]);
   const titles = (list: S[]) => [...new Set(list.map((s) => s.title))];
   return {

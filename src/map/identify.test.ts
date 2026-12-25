@@ -51,13 +51,19 @@ describe("ask", () => {
     expect(ask({ identify: thrower }, request())).toEqual(failure);
     expect(await ask({ identify: async () => thrower() }, request())).toEqual(failure);
   });
+  it("hands on that nobody knows", async () => {
+    const provider = { identify: () => ({ kind: "unknown" }) as const };
+    expect(ask(provider, request())).toEqual({ kind: "unknown" });
+  });
   it("one provider that fails changes nothing for another", async () => {
     const providers = [
       { identify: () => Promise.reject(new Error("down")) },
       { identify: () => Promise.resolve(answerOf([7])) },
       { identify: () => Promise.resolve(answerOf([])) },
     ];
-    const answers = await Promise.all(providers.map((p) => ask(p as never, request())));
+    const answers = await Promise.all(
+      providers.map((p) => ask(p as Pick<FeatureProvider, "identify">, request())),
+    );
     expect(answers.map((a) => a.kind)).toEqual(["failed", "ok", "none"]);
   });
 });

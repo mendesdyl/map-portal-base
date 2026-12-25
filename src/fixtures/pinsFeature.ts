@@ -54,6 +54,8 @@ export function pinsFeature(): Feature {
             style: { "circle-radius": 6, "circle-fill-color": pinsOf(cfg.source).color ?? "#ff0000" },
           }),
           update: draw,
+          // The pins are in the config, so they are always there.
+          dataAt: () => undefined,
         };
       });
       api.legend("pins", ({ cfg, inst }) => ({ caption: `${shown(cfg, inst).length} pins` }));

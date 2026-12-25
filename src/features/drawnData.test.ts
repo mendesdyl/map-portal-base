@@ -213,6 +213,59 @@ describe("while a click waits", () => {
   });
 });
 
+describe("a layer of which nobody knows whether its data is there", () => {
+  const silent = { type: "own-silent", asks: "/own.json", why: "", answer: geojson };
+  it("shows what is drawn, and is left out where nothing is", async () => {
+    service.data = () => geojson(HERE);
+    const { popup, click, text, says, finds } = await startKind(silent);
+    await settle();
+    click();
+    await finds("Alpha");
+    popup.close(false);
+    click([12, 20]);
+    await says("No data at this point"); // of the layer beside it
+    expect(text()).not.toContain("Data:");
+    expect(text()).not.toContain("Nothing here");
+  });
+
+  it("is left out when its data did not come", async () => {
+    for (const answer of [new Response("", { status: 500 }), Response.json({ error: { message: "No" } })]) {
+      service.data = () => answer;
+      const { click, text, says } = await startKind(silent);
+      await settle();
+      click();
+      await says("Beside 7");
+      expect(text()).toBe("Beside 7");
+      portals.splice(0).forEach((p) => p.dispose());
+    }
+  });
+
+  const pictures = {
+    fallbacks: [
+      { service: "b", product: "p", source: { type: "arcgis-mapserver", url: `${CORS}/x/MapServer` } },
+    ],
+  };
+  it("a picture that took over from the drawn features: they were asked nothing", async () => {
+    service.data = () => new Response("", { status: 503 });
+    const { ctx, click, text, says } = await startKind(kindOf("kml"), pictures);
+    await settle();
+    expect(ctx.active.get(ctx.store.get().layers.find((l) => l.id === "Data")!.uid).index).toBe(1);
+    click();
+    await says("Beside 7");
+    expect(text()).toBe("Beside 7");
+  });
+
+  it("a picture that takes over while a click waits", async () => {
+    const give = held();
+    const { click, text, says } = await startKind(kindOf("kml"), pictures);
+    click();
+    await says("Checking Data…");
+    give(new Response("", { status: 503 }));
+    await vi.waitFor(() => expect(text()).not.toContain("Checking"));
+    expect(text()).toBe("Beside 7");
+  });
+});
+
 describe("a layer that has nothing to load", () => {
   it("because the browser may not read its host: says that", async () => {
     service.data = () => new Response("", { status: 500 });

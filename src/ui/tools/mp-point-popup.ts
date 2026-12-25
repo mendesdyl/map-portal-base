@@ -20,6 +20,7 @@ import { drawnFeatures, inZoomRange, type HitFeature } from "../../map/featureHi
 import {
   ask,
   providersFor,
+  type FeatureAnswer,
   type FeatureProvider,
   type IdentifyRequest,
   type PointValue,
@@ -81,7 +82,7 @@ type Section = {
   layer: string;
   order: number;
   title: string;
-  state: "loading" | "ready" | "none" | "failed";
+  state: "loading" | "ready" | "none" | "failed" | "unknown";
   /** Why there is no answer. */
   reason?: string;
   cards: Card[];
@@ -302,7 +303,7 @@ export class MpPointPopup extends MpElement {
     const { values, features } = this.asked(e, abort.signal);
     const limitMs = config.app.fallback?.timeoutMs ?? REQUEST_LIMIT_MS;
     const geoms = new Map<string, Geometry | null>();
-    const late: { asked: Asked<FeatureProvider>; answer: Promise<Answer<HitFeature>> }[] = [];
+    const late: { asked: Asked<FeatureProvider>; answer: Promise<FeatureAnswer> }[] = [];
     const sections = features.map((asked) => {
       const answer = ask(asked.provider, asked.request, limitMs);
       if (!(answer instanceof Promise)) return this.section(asked, answer, geoms);
@@ -377,11 +378,11 @@ export class MpPointPopup extends MpElement {
   /** What an answer shows. Remembers where the features are. An answer that makes no sense is a failure. */
   private section(
     asked: Asked<FeatureProvider>,
-    answer: Answer<HitFeature>,
+    answer: FeatureAnswer,
     geoms: Map<string, Geometry | null>,
   ): Section {
     try {
-      if (answer.kind === "none") return this.emptySection(asked, "none");
+      if (answer.kind === "none" || answer.kind === "unknown") return this.emptySection(asked, answer.kind);
       if (answer.kind === "failed") return this.emptySection(asked, "failed", this.clean(answer.reason));
       const { cfg } = asked.request;
       const popup = effectivePopup(cfg, this.ctx.registry.traits(cfg.source.type)) ?? {
@@ -581,7 +582,9 @@ export class MpPointPopup extends MpElement {
     const [lon, lat] = this.point;
     const label = coordLabel(lon, lat);
     const { config } = this.ctx;
-    const width = this.sections.some((s) => s.state !== "none") ? resolveFeaturePopup(config.app).width : 0;
+    const width = this.sections.some((s) => s.state !== "none" && s.state !== "unknown")
+      ? resolveFeaturePopup(config.app).width
+      : 0;
     const cur = this.pages[this.pageIdx];
     const { checking, nothingHere, failed } = accountFor(this.sections, this.rows);
     const rows = [...this.rows].sort((a, b) => a.order - b.order);

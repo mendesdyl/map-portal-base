@@ -92,10 +92,12 @@ every step and then reports the errors together.
   the portal, so one that is narrower than the window needs 960 px, or 680 px when it has no notices and no tour: below that the parts
   cover each other or stick out.
 
-**A source type that draws features from data it loads** must say how that data is doing, or a click says "nothing here" while the
-service is down. Its `LayerHandle` has `dataAt(place)` for that: nothing when the data for the place is there, `failed(why)` when it
-could not be loaded, a promise of one of the two while it loads. `createLayerData()` keeps the account, also for data that loads by
-area: a place counts as loading until an area around it has arrived.
+**A source type that draws features** says how their data is doing. Its `LayerHandle` has `dataAt(place)` for that: nothing when the
+data for the place is there, `failed(why)` when it could not be loaded, a promise of one of the two while it loads.
+`createLayerData()` keeps the account, also for data that loads by area: a place counts as loading until an area around it has
+arrived. When the data is always there, give `() => undefined`. Without `dataAt` nobody knows whether the data came: a click still
+shows the features that are drawn, but where there are none the layer is left out of "Nothing here", and out of the failures too.
+That is right for pictures, which have no features to look for; also for one that takes over from a layer that has.
 
 ```ts
 api.source("my-points", (cfg) => {
@@ -184,7 +186,7 @@ the table above. Where the built-in parts are:
 - **Panels**: `src/ui/panels/`, listed in `src/features/standardPanels.ts`. All but Layers and Basemaps load on first use.
 - **Layer tools** (description, palette, download, cart, study copy): `src/ui/tools/`, listed in `src/features/layerTools.ts`. They show on the layer's row and card.
 - **Legends**: layers we paint ourselves get their scale from their palette; others show `legend.url`, or what their type's legend builder gives.
-- **Clicks**: `src/map/identify.ts` asks every provider that applies. Each keeps its own `Answer` (`src/core/answer.ts`: ok, none or failed), so a service that did not answer is named and never reads as "nothing here". The popup accounts for all of them from the start (checking, nothing here, or why there is no answer), and a silent one counts as failed after `fallback.timeoutMs`. A layer that draws features from data it loads says through `LayerHandle.dataAt(place)` whether that data is there, and the answer waits for it (see above).
+- **Clicks**: `src/map/identify.ts` asks every provider that applies. Each keeps its own `Answer` (`src/core/answer.ts`: ok, none or failed), so a service that did not answer is named and never reads as "nothing here". The popup accounts for all of them from the start (checking, nothing here, or why there is no answer), and a silent one counts as failed after `fallback.timeoutMs`. A layer that draws features from data it loads says through `LayerHandle.dataAt(place)` whether that data is there, and the answer waits for it; one that has no `dataAt` is not mentioned where nothing of it is drawn (see above).
 - **Movable windows**: `src/ui/mp-float-window.ts` is a generic non-modal dialog (drag, keyboard move and resize, Esc, bottom sheet on phones). Geometry is in `src/ui/floatMath.ts`; sizes come from `app.json` `ui.windows.<id>`, never from components.
 
 Colours come from the tokens in `src/theme.css`. Details and accessibility rules: [src/ui/CLAUDE.md](src/ui/CLAUDE.md).

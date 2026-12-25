@@ -54,7 +54,7 @@ export const geojson = (coordinates: LonLat, over: object = {}) =>
     ...over,
   });
 
-/** Source types of a portal's own, written against the public entry. They say themselves whether their data is there. */
+/** Source types of a portal's own, written against the public entry. All but one say whether their data is there. */
 const own: Feature = {
   id: "own",
   setup(api) {
@@ -82,6 +82,12 @@ const own: Feature = {
       const loaded = read(source);
       loaded.catch(() => {});
       return { layer: new VectorLayer({ source, style }), update() {}, dataAt: () => loaded };
+    });
+    // As with a source that OpenLayers loads by itself: nobody hears how that went.
+    api.source("own-silent", () => {
+      const source = new VectorSource();
+      read(source).catch(() => {});
+      return { layer: new VectorLayer({ source, style }), update() {} };
     });
   },
 };

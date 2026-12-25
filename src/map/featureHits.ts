@@ -12,10 +12,10 @@ import { fromLonLat } from "ol/proj";
 import VectorSource from "ol/source/Vector";
 import type { StyleFunction } from "ol/style/Style";
 import { getUid } from "ol/util";
-import { answerOf, failed, type Answer, type Failed } from "../core/answer";
+import { answerOf, failed, type Failed } from "../core/answer";
 import { whyNoAnswer } from "../services/request";
 import { effectivePopup, type FeatureInput } from "../services/featurePopup";
-import type { FeatureProvider } from "./identify";
+import type { FeatureAnswer, FeatureProvider } from "./identify";
 import { dataAtOf, NOT_ON_THE_MAP } from "./layerData";
 
 /** A hit: the plain data the popup text uses, plus the OL geometry so the map can highlight it. */
@@ -53,22 +53,27 @@ export function inZoomRange(map: OlMap, uid: string): boolean {
   return !layer || inView(layer.getLayerState(), map.getView().getState());
 }
 
-/** What the layer's data has at `place`, as soon as the layer knows. */
+/**
+ * What the layer's data has at `place`, as soon as the layer knows. A layer without `dataAt` never does: that is one
+ * whose feature does not say how its data is doing, or a picture, which has no features to look for.
+ */
 function loadedAt(
   map: OlMap,
   uid: string,
   place: Coordinate,
   resolution: number,
-): Answer<HitFeature> | Promise<Answer<HitFeature>> {
+): FeatureAnswer | Promise<FeatureAnswer> {
   const layer = layerOf(map, uid);
   if (!layer) return failed(NOT_ON_THE_MAP);
+  const dataAt = dataAtOf(layer);
   const conclude = (why: Failed | undefined): ReturnType<typeof loadedAt> => {
     // Meanwhile another service may draw the layer: then that one has the answer.
     if (layerOf(map, uid) !== layer) return loadedAt(map, uid, place, resolution);
     const found = answerOf(featuresNear(layer, place, resolution));
-    return found.kind === "none" && why ? why : found;
+    if (found.kind !== "none") return found;
+    return why ?? (dataAt ? found : { kind: "unknown" });
   };
-  const data = dataAtOf(layer)?.(place);
+  const data = dataAt?.(place);
   if (!(data instanceof Promise)) return conclude(data);
   return (data as Promise<Failed | undefined>).catch((e: unknown) => failed(whyNoAnswer(e))).then(conclude);
 }

@@ -53,7 +53,9 @@ export interface LayerHandle {
    * For a layer that draws features from data it loads: whether that data is there at a place (a coordinate of the
    * map). A click asks it before it says "nothing here". Give back nothing when it is there, `failed(why)` when it
    * could not be loaded, and while it loads a promise of one of the two; throwing is a failure too. For data that
-   * loads by area, `createLayerData()` keeps the account. A layer without this is taken to have everything.
+   * loads by area, `createLayerData()` keeps the account. When the data is always there, give `() => undefined`.
+   * Of a layer without this nobody knows whether its data came, so a click shows what is drawn, and leaves the
+   * layer out of "Nothing here" when nothing is. That is right for pictures.
    */
   dataAt?: DataAt;
   dispose?(): void;
