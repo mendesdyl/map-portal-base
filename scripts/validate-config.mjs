@@ -172,10 +172,10 @@ export function serviceChecks(app, docs) {
     if (id && !known.has(id)) errors.push(`${where}: unknown service "${id}"`);
   };
   for (const [host, h] of Object.entries(app.hosts ?? {})) need(`app.json hosts.${host}`, h.service);
-  const repainted = new Set(["gibs-wmts", "cmems-wmts", "erddap-image"]);
+  const repainted = new Set(["gibs-wmts"]);
   const corsCheck = (where, source) => {
     if (!repainted.has(source?.type)) return;
-    for (const url of [source.url ?? source.base, source.colormap].filter(Boolean)) {
+    for (const url of [source.url, source.colormap].filter(Boolean)) {
       const host = new URL(url).host;
       if (app.hosts?.[host]?.cors !== true) errors.push(`${where}: host "${host}" is not marked cors: true`);
     }

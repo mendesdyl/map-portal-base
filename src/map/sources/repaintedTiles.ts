@@ -1,4 +1,4 @@
-// What the repainted sources share (gibs-wmts, cmems-wmts, erddap-image): an XYZ layer in EPSG:3857 whose
+// What repainted sources share (gibs-wmts is the one built in): an XYZ layer in EPSG:3857 whose
 // tileLoadFunction fetches the service's picture, keeps its raw pixels, and shows them repainted in the
 // layer's own colours. A style change gives the source a new key: OpenLayers keeps showing the old tiles
 // while the new ones are painted, from the kept pixels when the request is the same (no network).

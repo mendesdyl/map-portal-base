@@ -93,9 +93,6 @@ describe("source chain", () => {
   it("knows which services are painted in the layer's own palette", () => {
     expect(isRepainted(layerVia(cfg, 2).source)).toBe(true);
     expect(isRepainted(cfg.source)).toBe(false);
-    const cmems = { type: "cmems-wmts" as const, url: "https://d.example", layer: "a/b/c", maxZoom: 7, time };
-    expect(isRepainted(cmems)).toBe(true);
-    expect(isRepainted({ ...cmems, vector: true })).toBe(false);
   });
 
   it("names the service from the layer, else from its host", () => {

@@ -14,11 +14,7 @@ export function sourceUrl(source: LayerSource): string | null {
  * crop and out-of-range controls all work whatever the server supports.
  */
 export function isRepainted(source: LayerSource): boolean {
-  return (
-    source.type === "gibs-wmts" ||
-    source.type === "erddap-image" ||
-    (source.type === "cmems-wmts" && !source.vector)
-  );
+  return source.type === "gibs-wmts";
 }
 
 /** Number of services that can draw the layer (at least 1). */

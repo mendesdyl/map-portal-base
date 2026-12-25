@@ -19,7 +19,7 @@ const cfg = (id: string, exclusiveGroup?: string): LayerConfig => ({
   group: "g",
   kind: "data",
   status: "active",
-  source: { type: "geojson", url: "x" },
+  source: { type: "arcgis-featureserver", url: "x" },
   ...(exclusiveGroup ? { exclusiveGroup } : {}),
 });
 const table = new Map([

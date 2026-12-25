@@ -108,7 +108,7 @@ describe("layers drawn by a stand-in service", () => {
   it("keeps palette controls only where edits show on the map", () => {
     expect(canStyle(own)).toBe(true);
     expect(canStyle(own, via({ type: "gibs-wmts" }))).toBe(true);
-    expect(canStyle(own, via({ type: "cmems-wmts", vector: true }))).toBe(false);
+    expect(canStyle(own, via({ type: "xyz-time" }))).toBe(false);
     expect(canStyle(own, via({ type: "arcgis-image" }))).toBe(false);
   });
 

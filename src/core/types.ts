@@ -444,93 +444,13 @@ export interface GibsWmtsSource {
   time: TimeTemplate;
 }
 
-/** Copernicus Marine WMTS: asked for a grey ramp over the wanted range, which is then repainted. */
-export interface CmemsWmtsSource {
-  type: "cmems-wmts";
-  /** Service endpoint, without a query string. */
-  url: string;
-  /** product/dataset/variable */
-  layer: string;
-  maxZoom: number;
-  units?: ValueUnits;
-  /** Draw arrows (the service's own vector style) instead of a repainted colour field. */
-  vector?: boolean;
-  time: TimeTemplate;
-}
-
-/** ERDDAP griddap `.transparentPng`, one request per tile, asked for a grey ramp and repainted. */
-export interface ErddapImageSource {
-  type: "erddap-image";
-  /** ".../erddap/griddap/<datasetID>", no extension. */
-  base: string;
-  variable: string;
-  /** Fixed selectors between time and latitude, e.g. "[(0.0)]" for an altitude axis. */
-  extraDims?: string;
-  /** Longitudes run 0..360 instead of -180..180. */
-  lon360?: boolean;
-  units?: ValueUnits;
-  time: TimeTemplate;
-}
-
-/** One evenly spaced axis of an ERDDAP grid. */
-export interface GridAxis {
-  /** Lowest and highest coordinate. */
-  min: number;
-  max: number;
-  step: number;
-  /** The dataset lists this axis from high to low, so selectors must too. */
-  descending?: boolean;
-}
-
-export interface Grid {
-  lat: GridAxis;
-  lon: GridAxis;
-}
-
-/**
- * An ERDDAP griddap picture shown as the server paints it, for servers that let no page read their answers
- * (no CORS): the grid and the colours come from config, and the layer's palette and range do not apply.
- */
-export interface ErddapPictureSource {
-  type: "erddap-picture";
-  /** ".../erddap/griddap/<datasetID>", no extension. */
-  base: string;
-  variable: string;
-  extraDims?: string;
-  /** Longitudes run -180..180. */
-  grid: Grid;
-  /** Time of day the daily grids are stamped with, "HH:MM" UTC (default 12:00). ERDDAP takes the nearest. */
-  timeOfDay?: IsoTime;
-  /** An ERDDAP palette name with its colours (low to high, for the legend), and the range in the server's units. */
-  colorBar: {
-    palette: string;
-    stops: string[];
-    min: number;
-    max: number;
-    scale: ScaleType;
-    units?: string;
-  };
-  /** The picture paints "nothing here" white: leave that out, so the map shows through. */
-  hideWhite?: boolean;
-  time: TimeTemplate;
-}
-
-export interface GeoJsonSource {
-  type: "geojson" | "csv-points";
-  url: string;
-}
-
 export type LayerSource =
   | ThreddsWmsSource
   | ArcGisImageSource
   | XyzTimeSource
   | GibsWmtsSource
-  | CmemsWmtsSource
-  | ErddapImageSource
-  | ErddapPictureSource
   | KmlSource
   | ArcGisServiceSource
-  | GeoJsonSource
   | SnapshotVectorSource
   | SnapshotPointsSource;
 
@@ -547,8 +467,8 @@ export interface DataAccess {
 
 /** Where a service publishes its own words about a product; fetched when the description opens. */
 export interface ServiceDescription {
-  /** worldview-html: NASA Worldview's layer text. stac: Copernicus product JSON. erddap-info: /info/<id>/index.json. */
-  format: "worldview-html" | "stac" | "erddap-info";
+  /** worldview-html: NASA Worldview's layer text. stac: a STAC collection or product (JSON). */
+  format: "worldview-html" | "stac";
   url: string;
 }
 

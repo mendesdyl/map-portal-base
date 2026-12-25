@@ -104,7 +104,7 @@ describe("state round trip", () => {
       group: "sst",
       kind: "data",
       status: "active",
-      source: { type: "geojson", url: "x.json" },
+      source: { type: "arcgis-featureserver", url: "x.json" },
     };
     const cfg = buildConfig(app, [...config.layers.values(), added], [], []);
     const s = decodeState("?l=brand-new-layer:o=25", base, { ...ctx, config: cfg });

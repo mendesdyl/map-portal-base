@@ -12,7 +12,7 @@ const layer = (id: string, legacyId?: string): LayerConfig => ({
   group: "g",
   kind: "data",
   status: "active",
-  source: { type: "geojson", url: "u" },
+  source: { type: "arcgis-featureserver", url: "u" },
   ...(legacyId ? { legacyId } : {}),
 });
 

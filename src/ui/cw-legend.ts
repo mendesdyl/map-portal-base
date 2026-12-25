@@ -222,8 +222,7 @@ export class CwLegend extends CwElement {
                       drawn.source,
                       drawn.legend?.url,
                     ));
-                const picture = open && drawn.source.type === "erddap-picture";
-                const own = crop !== null || repainted || misleading || picture;
+                const own = crop !== null || repainted || misleading;
                 const url = open && !own ? legendUrl(drawn, inst, s, this.ctx.config.app) : null;
                 const file = open ? legendCaption(drawn, inst, s) : null;
                 const classes = drawn.source.type === "snapshot-points" ? drawn.source.classes : undefined;
@@ -344,19 +343,15 @@ export class CwLegend extends CwElement {
   private ownScale(cfg: LayerConfig, inst: LayerInstance, crop: [number, number] | null) {
     const { source } = this.ctx.active.cfgFor(cfg, inst);
     const st = effectiveStyle(cfg, inst);
-    // A picture-only server has colours, range and units of its own.
-    const bar = source.type === "erddap-picture" ? source.colorBar : null;
-    const units = bar ? bar.units : cfg.style?.units;
+    const units = cfg.style?.units;
     const m = buildPaletteBar({
-      palette: bar
-        ? { id: bar.palette, title: bar.palette, swatch: bar.stops, stops: bar.stops }
-        : paletteFor(this.ctx.config.palettes, st.palette, source),
-      range: bar ? [bar.min, bar.max] : st.range,
+      palette: paletteFor(this.ctx.config.palettes, st.palette, source),
+      range: st.range,
       crop,
-      scale: bar?.scale ?? st.scale,
+      scale: st.scale,
       ...(units ? { units } : {}),
       glossary: this.ctx.config.units,
-      ...(bar ? {} : { bands: bandsFor(cfg) }),
+      bands: bandsFor(cfg),
     });
     if (!m) return nothing;
     return html`<figure class=${crop ? "crop" : "own"}>

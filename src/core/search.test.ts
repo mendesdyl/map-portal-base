@@ -8,7 +8,7 @@ const L = (id: string, title: string, extra: Partial<LayerConfig> = {}): LayerCo
   group: "sst",
   kind: "data",
   status: "active",
-  source: { type: "geojson", url: "" },
+  source: { type: "arcgis-featureserver", url: "" },
   ...extra,
 });
 const layers = [

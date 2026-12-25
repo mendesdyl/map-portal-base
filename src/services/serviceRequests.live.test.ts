@@ -1,6 +1,6 @@
-// Opt-in (LIVE=1): one request to each real service, checking what the sources rely on.
+// Opt-in (LIVE=1): one request to the real service, checking what the source relies on.
 import { describe, expect, it } from "vitest";
-import type { CmemsWmtsSource, ErddapImageSource, GibsWmtsSource } from "../core/types";
+import type { GibsWmtsSource } from "../core/types";
 import { parseColormap } from "./gibsColormap";
 import * as r from "./serviceRequests";
 
@@ -15,7 +15,7 @@ const get = async (url: string) => {
   return res;
 };
 
-describe.skipIf(!process.env["LIVE"])("repainted services (live)", () => {
+describe.skipIf(!process.env["LIVE"])("repainted service (live)", () => {
   it("GIBS tile and colour map", async () => {
     const src: GibsWmtsSource = {
       type: "gibs-wmts",
@@ -28,32 +28,4 @@ describe.skipIf(!process.env["LIVE"])("repainted services (live)", () => {
     expect(parseColormap(await (await get(src.colormap)).text()).classes.length).toBeGreaterThan(200);
     await get(r.gibsTileUrl(src, slot, tile));
   }, 60_000);
-
-  it("Copernicus legend and feature info", async () => {
-    const src: CmemsWmtsSource = {
-      type: "cmems-wmts",
-      url: "https://wmts.marine.copernicus.eu/teroWmts",
-      layer:
-        "SEALEVEL_GLO_PHY_L4_NRT_008_046/cmems_obs-sl_glo_phy-ssh_nrt_allsat-l4-duacs-0.125deg_P1D_202506/sla",
-      maxZoom: 6,
-      time,
-    };
-    expect(r.parseCmemsLegend(await (await get(r.cmemsLegendUrl(src))).text()).size).toBe(256);
-    const at = r.tileAt(-70, 30, 6);
-    const style = r.cmemsStyle(src, r.rampRange([-0.5, 0.5], "linear", undefined));
-    expect(r.parseCmemsValue(await (await get(r.cmemsUrl(src, slot, at, style, at))).json())).not.toBeNull();
-  }, 60_000);
-
-  it("ERDDAP info and value", async () => {
-    const src: ErddapImageSource = {
-      type: "erddap-image",
-      base: "https://pae-paha.pacioos.hawaii.edu/erddap/griddap/dhw_5km",
-      variable: "CRW_SST",
-      time,
-    };
-    const grid = r.parseErddapInfo(await (await get(r.erddapInfoUrl(src.base))).json());
-    expect(grid.lat.descending).toBe(true);
-    const json = await (await get(r.erddapValueUrl(src, slot, -70, 30))).json();
-    expect(r.parseErddapValue(json, src.variable)).toBeGreaterThan(15);
-  }, 90_000);
 });

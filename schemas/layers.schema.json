@@ -35,10 +35,18 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stroke": { "type": "string" },
-        "strokeWidth": { "type": "number" },
-        "fill": { "type": "string" },
-        "radius": { "type": "number" }
+        "stroke": {
+          "type": "string"
+        },
+        "strokeWidth": {
+          "type": "number"
+        },
+        "fill": {
+          "type": "string"
+        },
+        "radius": {
+          "type": "number"
+        }
       }
     },
     "time": {
@@ -108,32 +116,38 @@
       "minItems": 2,
       "maxItems": 2
     },
-    "gridAxis": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["min", "max", "step"],
-      "properties": {
-        "min": { "type": "number", "minimum": -180 },
-        "max": { "type": "number", "maximum": 180 },
-        "step": { "type": "number", "exclusiveMinimum": 0 },
-        "descending": { "type": "boolean" }
-      }
-    },
     "valueUnits": {
       "type": "object",
       "additionalProperties": false,
       "description": "Layer units = service value * scale + offset.",
-      "properties": { "scale": { "type": "number" }, "offset": { "type": "number" } }
+      "properties": {
+        "scale": {
+          "type": "number"
+        },
+        "offset": {
+          "type": "number"
+        }
+      }
     },
     "fallback": {
       "type": "object",
       "additionalProperties": false,
       "required": ["service", "source", "product"],
       "properties": {
-        "service": { "type": "string", "description": "Id in services.json." },
-        "source": { "$ref": "#/$defs/source" },
-        "product": { "type": "string", "minLength": 1 },
-        "differs": { "type": "string" },
+        "service": {
+          "type": "string",
+          "description": "Id in services.json."
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "product": {
+          "type": "string",
+          "minLength": 1
+        },
+        "differs": {
+          "type": "string"
+        },
         "version": {
           "type": "string",
           "minLength": 1,
@@ -143,19 +157,33 @@
           "enum": ["NRT", "STD"],
           "description": "Near real-time, or standard (science quality, reanalysis, reprocessed)."
         },
-        "url": { "$ref": "#/$defs/url" },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
         "description": {
           "type": "object",
           "additionalProperties": false,
           "required": ["format", "url"],
           "properties": {
-            "format": { "enum": ["worldview-html", "stac", "erddap-info"] },
-            "url": { "$ref": "#/$defs/url" }
+            "format": {
+              "enum": ["worldview-html", "stac"]
+            },
+            "url": {
+              "$ref": "#/$defs/url"
+            }
           }
         },
-        "attribution": { "type": "string" },
-        "start": { "type": "string", "format": "date" },
-        "end": { "type": "string", "format": "date" }
+        "attribution": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string",
+          "format": "date"
+        },
+        "end": {
+          "type": "string",
+          "format": "date"
+        }
       }
     },
     "source": {
@@ -168,14 +196,9 @@
             "arcgis-image",
             "xyz-time",
             "gibs-wmts",
-            "cmems-wmts",
-            "erddap-image",
-            "erddap-picture",
             "kml",
             "arcgis-mapserver",
             "arcgis-featureserver",
-            "geojson",
-            "csv-points",
             "snapshot-vector",
             "snapshot-points"
           ]
@@ -183,98 +206,40 @@
       },
       "allOf": [
         {
-          "if": { "properties": { "type": { "const": "gibs-wmts" } } },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gibs-wmts"
+              }
+            }
+          },
           "then": {
             "type": "object",
             "additionalProperties": false,
             "required": ["url", "layer", "maxZoom", "colormap", "time"],
             "properties": {
               "type": true,
-              "url": { "$ref": "#/$defs/url" },
-              "layer": { "type": "string", "minLength": 1 },
-              "maxZoom": { "type": "integer", "minimum": 0, "maximum": 13 },
-              "colormap": { "$ref": "#/$defs/url" },
-              "units": { "$ref": "#/$defs/valueUnits" },
-              "time": { "$ref": "#/$defs/time" }
-            }
-          }
-        },
-        {
-          "if": { "properties": { "type": { "const": "cmems-wmts" } } },
-          "then": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["url", "layer", "maxZoom", "time"],
-            "properties": {
-              "type": true,
-              "url": { "$ref": "#/$defs/url" },
-              "layer": { "type": "string", "pattern": "^[^/]+/[^/]+/[^/]+$" },
-              "maxZoom": { "type": "integer", "minimum": 0, "maximum": 18 },
-              "units": { "$ref": "#/$defs/valueUnits" },
-              "vector": { "type": "boolean" },
-              "time": { "$ref": "#/$defs/time" }
-            }
-          }
-        },
-        {
-          "if": { "properties": { "type": { "const": "erddap-picture" } } },
-          "then": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["base", "variable", "grid", "colorBar", "time"],
-            "properties": {
-              "type": true,
-              "base": { "type": "string", "pattern": "^https://.+/erddap/griddap/[^/.?]+$" },
-              "variable": { "type": "string", "minLength": 1 },
-              "extraDims": { "type": "string" },
-              "timeOfDay": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
-              "grid": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["lat", "lon"],
-                "properties": {
-                  "lat": { "$ref": "#/$defs/gridAxis" },
-                  "lon": {
-                    "$ref": "#/$defs/gridAxis"
-                  }
-                }
+              "url": {
+                "$ref": "#/$defs/url"
               },
-              "colorBar": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["palette", "stops", "min", "max", "scale"],
-                "properties": {
-                  "palette": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
-                  "stops": {
-                    "type": "array",
-                    "minItems": 2,
-                    "items": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
-                  },
-                  "units": { "type": "string", "minLength": 1 },
-                  "min": { "type": "number" },
-                  "max": { "type": "number" },
-                  "scale": { "enum": ["linear", "log"] }
-                }
+              "layer": {
+                "type": "string",
+                "minLength": 1
               },
-              "hideWhite": { "type": "boolean" },
-              "time": { "$ref": "#/$defs/time" }
-            }
-          }
-        },
-        {
-          "if": { "properties": { "type": { "const": "erddap-image" } } },
-          "then": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["base", "variable", "time"],
-            "properties": {
-              "type": true,
-              "base": { "type": "string", "pattern": "^https://.+/erddap/griddap/[^/.?]+$" },
-              "variable": { "type": "string", "minLength": 1 },
-              "extraDims": { "type": "string" },
-              "lon360": { "type": "boolean" },
-              "units": { "$ref": "#/$defs/valueUnits" },
-              "time": { "$ref": "#/$defs/time" }
+              "maxZoom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 13
+              },
+              "colormap": {
+                "$ref": "#/$defs/url"
+              },
+              "units": {
+                "$ref": "#/$defs/valueUnits"
+              },
+              "time": {
+                "$ref": "#/$defs/time"
+              }
             }
           }
         },
@@ -305,7 +270,9 @@
               "styleSyntax": {
                 "enum": ["boxfill", "raster", "barb", "vector"]
               },
-              "units": { "$ref": "#/$defs/valueUnits" },
+              "units": {
+                "$ref": "#/$defs/valueUnits"
+              },
               "time": {
                 "$ref": "#/$defs/time"
               }
@@ -480,26 +447,6 @@
           "if": {
             "properties": {
               "type": {
-                "enum": ["geojson", "csv-points"]
-              }
-            }
-          },
-          "then": {
-            "additionalProperties": false,
-            "required": ["url"],
-            "properties": {
-              "type": true,
-              "url": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
                 "const": "snapshot-vector"
               }
             }
@@ -547,9 +494,15 @@
                 "type": "string",
                 "description": "Key of the array in that file (e.g. estuaries)."
               },
-              "idField": { "type": "string" },
-              "lonField": { "type": "string" },
-              "latField": { "type": "string" },
+              "idField": {
+                "type": "string"
+              },
+              "lonField": {
+                "type": "string"
+              },
+              "latField": {
+                "type": "string"
+              },
               "origin": {
                 "$ref": "#/$defs/url"
               },
@@ -561,16 +514,26 @@
                 "additionalProperties": false,
                 "required": ["field", "breaks"],
                 "properties": {
-                  "field": { "type": "string" },
-                  "title": { "type": "string" },
-                  "unit": { "type": "string" },
+                  "field": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
                   "missing": {
                     "type": "object",
                     "additionalProperties": false,
                     "required": ["label", "color"],
                     "properties": {
-                      "label": { "type": "string" },
-                      "color": { "type": "string" }
+                      "label": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": "string"
+                      }
                     }
                   },
                   "breaks": {
@@ -581,10 +544,18 @@
                       "additionalProperties": false,
                       "required": ["label", "color"],
                       "properties": {
-                        "label": { "type": "string" },
-                        "color": { "type": "string" },
-                        "min": { "type": "number" },
-                        "max": { "type": "number" }
+                        "label": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": "string"
+                        },
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        }
                       }
                     }
                   }
@@ -599,12 +570,20 @@
     "popup": {
       "description": "What a click on a feature of this layer shows in the point popup. false turns it off; kml and snapshot-vector layers show their name and description by default.",
       "oneOf": [
-        { "const": false },
+        {
+          "const": false
+        },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "title": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+            "title": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
             "fields": {
               "type": "array",
               "items": {
@@ -612,16 +591,36 @@
                 "additionalProperties": false,
                 "required": ["field", "label"],
                 "properties": {
-                  "field": { "type": "string", "minLength": 1 },
-                  "label": { "type": "string", "minLength": 1 },
-                  "units": { "type": "string" },
-                  "format": { "enum": ["text", "number", "date", "datetime"] },
-                  "split": { "type": "string", "minLength": 1 }
+                  "field": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "units": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "enum": ["text", "number", "date", "datetime"]
+                  },
+                  "split": {
+                    "type": "string",
+                    "minLength": 1
+                  }
                 }
               }
             },
-            "hide": { "type": "array", "items": { "type": "string" } },
-            "description": { "enum": ["html", "fields", "text", false] },
+            "hide": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": {
+              "enum": ["html", "fields", "text", false]
+            },
             "links": {
               "type": "array",
               "items": {
@@ -629,19 +628,34 @@
                 "additionalProperties": false,
                 "required": ["href", "label"],
                 "properties": {
-                  "href": { "type": "string", "pattern": "^https?://|^\\{" },
-                  "label": { "type": "string", "minLength": 1 }
+                  "href": {
+                    "type": "string",
+                    "pattern": "^https?://|^\\{"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  }
                 }
               }
             },
-            "linksField": { "type": "string" },
+            "linksField": {
+              "type": "string"
+            },
             "skip": {
               "type": "array",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
                 "required": ["field", "equals"],
-                "properties": { "field": { "type": "string" }, "equals": { "type": "string" } }
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "equals": {
+                    "type": "string"
+                  }
+                }
               }
             },
             "query": {
@@ -649,9 +663,19 @@
               "additionalProperties": false,
               "required": ["layer"],
               "properties": {
-                "layer": { "type": "integer", "minimum": 0 },
-                "tolerancePx": { "type": "number", "exclusiveMinimum": 0 },
-                "maxRecords": { "type": "integer", "minimum": 1, "maximum": 50 }
+                "layer": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tolerancePx": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "maxRecords": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
               }
             },
             "live": {
@@ -659,10 +683,20 @@
               "additionalProperties": false,
               "required": ["url", "parser"],
               "properties": {
-                "url": { "type": "string", "pattern": "^https://" },
-                "parser": { "enum": ["usgs-iv", "coops-latest"] },
-                "units": { "type": "string" },
-                "maxAgeHours": { "type": "number", "exclusiveMinimum": 0 }
+                "url": {
+                  "type": "string",
+                  "pattern": "^https://"
+                },
+                "parser": {
+                  "enum": ["usgs-iv", "coops-latest"]
+                },
+                "units": {
+                  "type": "string"
+                },
+                "maxAgeHours": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
               }
             }
           }
@@ -682,7 +716,9 @@
           "type": "array",
           "minItems": 1,
           "description": "Other services, tried in order when the layer's own source does not answer.",
-          "items": { "$ref": "#/$defs/fallback" }
+          "items": {
+            "$ref": "#/$defs/fallback"
+          }
         },
         "id": {
           "type": "string",
