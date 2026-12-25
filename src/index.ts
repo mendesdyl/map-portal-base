@@ -12,6 +12,8 @@ export type { PanelCount, PanelDef, PanelElement } from "./ui/panels";
 export type { IconName, IconShape } from "./ui/icons";
 export type { AppContext, Shell } from "./ui/context";
 export type { LayerContext, LayerFactory, LayerHandle } from "./map/registry";
+/** For a layer that draws features from data it loads: keeps what `LayerHandle.dataAt` has to say. */
+export { createLayerData, type DataAt, type LayerData, type Load } from "./map/layerData";
 export type {
   FeatureProvider,
   IdentifyProvider,
@@ -26,7 +28,7 @@ export type { AvailabilityEnv, AvailabilityProvider } from "./services/availabil
 export { prettyUnits, type LiveReader, type Reading } from "./services/featureLive";
 export type { LiveRequest } from "./services/featurePopup";
 export type { UrlField } from "./url/layerFields";
-export { answerOf, failed, type Answer } from "./core/answer";
+export { answerOf, failed, type Answer, type Failed } from "./core/answer";
 
 // To draw tiles from a service of your own.
 /** A layer of tiles whose colours stand for values: you say how to get a tile, it paints it in the palette. */

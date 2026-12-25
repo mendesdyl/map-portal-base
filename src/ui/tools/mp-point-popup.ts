@@ -4,7 +4,8 @@
 // features, snapshot points) get a section, in draw order: name, fields, a live reading, the layer's HTML
 // description (sanitised) and links, laid out by its `popup` config (services/featurePopup.ts).
 // Every service asked is accounted for above the pages while the box is open: still being checked, nothing here,
-// or no answer and why. A service that is slow or down so never reads as "nothing here".
+// or no answer and why. A service that is slow or down so never reads as "nothing here", nor does a layer that is
+// still loading its features, or could not.
 // The box shows one page at a time: every feature card is a page (layers in draw order, top first), and all the
 // gridded rows together are the last page, "Values". With more than one page the header has a stepper
 // (previous / "2 of 5" / next, also Left/Right while focus is in the box). The page's feature is outlined on the map.
@@ -14,8 +15,8 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { MpElement } from "../base";
 import type { Answer } from "../../core/answer";
 import { resolveFeaturePopup } from "../../core/ui";
-import type { LayerConfig, LonLat, PopupConfig } from "../../core/types";
-import type { HitFeature } from "../../map/featureHits";
+import type { LayerConfig, LayerInstance, LonLat, PopupConfig } from "../../core/types";
+import { drawnFeatures, inZoomRange, type HitFeature } from "../../map/featureHits";
 import {
   ask,
   providersFor,
@@ -25,6 +26,7 @@ import {
   type ValueProvider,
 } from "../../map/identify";
 import { pointQuery, type PointEvent, type PointQuery } from "../../map/pointQuery";
+import { userDataTools } from "../../map/userData";
 import { formatValue, valueDate } from "../../map/pointValue";
 import { serviceOf, sourceUrl } from "../../core/sourceChain";
 import { REQUEST_LIMIT_MS, whyNoAnswer } from "../../services/request";
@@ -86,7 +88,20 @@ type Section = {
 };
 
 /** A provider asked about a layer. */
-type Asked<P> = { provider: P; request: IdentifyRequest; order: number; key: string };
+type Asked<P> = {
+  provider: P;
+  request: IdentifyRequest;
+  order: number;
+  key: string;
+  /** For a layer without a `popup` config: what to show of a feature. */
+  popup?: (f: HitFeature) => PopupConfig;
+};
+
+/** The user's own layers have no config to choose from their fields, so all are shown. */
+const allFields = (f: HitFeature): PopupConfig => ({
+  title: DEFAULT_TITLE,
+  fields: Object.keys(f.props).map((field) => ({ field, label: field })),
+});
 
 /** Hemisphere-suffixed coordinates, e.g. "36.5°N, 70.1234°W". */
 export function coordLabel(lon: number, lat: number): string {
@@ -227,30 +242,43 @@ export class MpPointPopup extends MpElement {
     const state = store.get();
     const values: Asked<ValueProvider>[] = [];
     const features: Asked<FeatureProvider>[] = [];
-    [...state.layers].reverse().forEach((inst, order) => {
+    const requestOf = (cfg: LayerConfig, inst: LayerInstance): IdentifyRequest => ({
+      app: config.app,
+      cfg,
+      inst,
+      state,
+      lonLat: e.lonLat,
+      pixel: e.pixel,
+      resolution: e.resolution,
+      map: map.map,
+      signal,
+      keyed: (url) => this.keyed(cfg, url),
+    });
+    let order = 0;
+    // The user's own layers lie on top. A click on one of their features never gets here (see map/pointQuery.ts), but
+    // one that is still loading, or could not, must be named like any other.
+    for (const { cfg, inst } of userDataTools(map)?.readFromServices() ?? [])
+      features.push({
+        provider: drawnFeatures,
+        request: requestOf(cfg, inst),
+        order: order++,
+        key: inst.uid,
+        popup: allFields,
+      });
+    for (const inst of [...state.layers].reverse()) {
       const own = config.layers.get(inst.id);
-      if (!own || !inst.visible) return;
+      if (!own || !inst.visible) continue;
       // As drawn now: a layer may have moved to a replacement service.
       const cfg = active.cfgFor(own, inst);
-      const traits = registry.traits(cfg.source.type);
-      const request: IdentifyRequest = {
-        app: config.app,
-        cfg,
-        inst,
-        state,
-        lonLat: e.lonLat,
-        pixel: e.pixel,
-        resolution: e.resolution,
-        map: map.map,
-        signal,
-        keyed: (url) => this.keyed(cfg, url),
-      };
-      for (const provider of providersFor(registry.identify(), cfg, traits)) {
+      const request = requestOf(cfg, inst);
+      for (const provider of providersFor(registry.identify(), cfg, registry.traits(cfg.source.type))) {
+        if (provider === drawnFeatures && !inZoomRange(map.map, inst.uid)) continue;
         const key = `${inst.uid}/${provider.id}`;
         if (provider.gives === "value") values.push({ provider, request, order, key });
         else features.push({ provider, request, order, key });
       }
-    });
+      order++;
+    }
     return { values, features };
   }
 
@@ -356,12 +384,12 @@ export class MpPointPopup extends MpElement {
       if (answer.kind === "none") return this.emptySection(asked, "none");
       if (answer.kind === "failed") return this.emptySection(asked, "failed", this.clean(answer.reason));
       const { cfg } = asked.request;
-      const popup: PopupConfig = effectivePopup(cfg, this.ctx.registry.traits(cfg.source.type)) ?? {
+      const popup = effectivePopup(cfg, this.ctx.registry.traits(cfg.source.type)) ?? {
         title: DEFAULT_TITLE,
       };
       const section = this.emptySection(asked, "ready");
       answer.items.forEach((f, i) => {
-        const card = resolveCard(popup, f, section.title, i);
+        const card = resolveCard(asked.popup?.(f) ?? popup, f, section.title, i);
         if (!card) return;
         section.cards.push(card);
         const k = pageKey(section.uid, card.key);

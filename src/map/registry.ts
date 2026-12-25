@@ -5,6 +5,7 @@ import type { AppConfig, AppState, IsoDate, LayerConfig, LayerInstance, PaletteC
 import type { ActiveSources } from "../services/activeSources";
 import type { SnapshotClient } from "../services/snapshots";
 import type { StatusMessage } from "../services/status";
+import type { DataAt } from "./layerData";
 import type { TilePools } from "./tileFocus";
 
 export type TileHealth = "request" | "ok" | "fail";
@@ -48,6 +49,13 @@ export interface LayerHandle {
    * z-order are applied by layerSync; update only handles what is specific to the source.
    */
   update(inst: LayerInstance, state: AppState): void;
+  /**
+   * For a layer that draws features from data it loads: whether that data is there at a place (a coordinate of the
+   * map). A click asks it before it says "nothing here". Give back nothing when it is there, `failed(why)` when it
+   * could not be loaded, and while it loads a promise of one of the two; throwing is a failure too. For data that
+   * loads by area, `createLayerData()` keeps the account. A layer without this is taken to have everything.
+   */
+  dataAt?: DataAt;
   dispose?(): void;
 }
 

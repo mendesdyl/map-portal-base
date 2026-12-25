@@ -11,6 +11,7 @@ import type { LayerConfig, SnapshotPointsSource, VectorSymbol } from "../../core
 import type { AvailabilityProvider } from "../../services/availability";
 import type { LegendBuilder } from "../../services/legend";
 import { colorFor } from "../../services/pointClasses";
+import { createLayerData } from "../layerData";
 import type { LayerFactory } from "../registry";
 import { layerLabel, looksLikeHtml } from "./vectorShared";
 import { MISSING, snapshotMissing } from "./snapshotVector";
@@ -82,6 +83,8 @@ export const snapshotPointsLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     ...(c.maxZoom != null ? { maxZoom: c.maxZoom } : {}),
   });
   let disposed = false;
+  const data = createLayerData();
+  const all = data.load();
   ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
   void (async () => {
     try {
@@ -92,17 +95,21 @@ export const snapshotPointsLayer: LayerFactory = (cfg, inst, _state, ctx) => {
       if (features.length === 0) throw new Error("empty");
       if (disposed) return;
       source.addFeatures(features);
+      all.done();
       ctx.clearStatus?.(inst.uid);
     } catch {
       if (disposed) return;
+      all.failed(MISSING);
       ctx.status({ level: "error", text: `${title}: unavailable. ${MISSING}`, uid: inst.uid });
     }
   })();
   return {
     layer,
     update() {},
+    dataAt: data.dataAt,
     dispose() {
       disposed = true;
+      data.dispose();
       ctx.clearStatus?.(inst.uid);
       source.dispose();
     },

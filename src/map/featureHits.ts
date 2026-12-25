@@ -1,12 +1,22 @@
 // Vector features under a click, for the point popup. Reads what is already on the map (KML placemarks,
 // GeoJSON snapshots, ArcGIS FeatureServer features): no refetch. Layers are found by the `uid` layerSync sets.
-// Skipped: layers that claim their own clicks (My data).
+// Where nothing is drawn, the layer says whether its data is there (`dataAt`): until then the answer waits.
+import type { Coordinate } from "ol/coordinate";
+import { buffer, getBottomLeft, getBottomRight, getTopLeft, getTopRight, type Extent } from "ol/extent";
 import Feature, { type FeatureLike } from "ol/Feature";
 import type { Geometry } from "ol/geom";
+import type BaseLayer from "ol/layer/Base";
+import Layer, { inView } from "ol/layer/Layer";
 import type OlMap from "ol/Map";
-import { answerOf } from "../core/answer";
+import { fromLonLat } from "ol/proj";
+import VectorSource from "ol/source/Vector";
+import type { StyleFunction } from "ol/style/Style";
+import { getUid } from "ol/util";
+import { answerOf, failed, type Answer, type Failed } from "../core/answer";
+import { whyNoAnswer } from "../services/request";
 import { effectivePopup, type FeatureInput } from "../services/featurePopup";
 import type { FeatureProvider } from "./identify";
+import { dataAtOf, NOT_ON_THE_MAP } from "./layerData";
 
 /** A hit: the plain data the popup text uses, plus the OL geometry so the map can highlight it. */
 export interface HitFeature extends FeatureInput {
@@ -20,7 +30,7 @@ export interface LayerHits {
   features: HitFeature[];
 }
 
-/** The features of a layer that the browser has drawn itself, so they are there at once. */
+/** The features of a layer that the browser draws itself: what is under the click, or on its way to it. */
 export const drawnFeatures: Readonly<FeatureProvider> = {
   id: "drawn-features",
   gives: "features",
@@ -29,19 +39,89 @@ export const drawnFeatures: Readonly<FeatureProvider> = {
     const popup = effectivePopup(cfg, traits);
     return popup !== null && !popup.query;
   },
-  identify: ({ map, pixel, inst }) =>
-    answerOf(featureHitsAt(map, pixel, (uid) => uid === inst.uid).flatMap((h) => h.features)),
+  identify({ map, pixel, inst, lonLat, resolution }) {
+    const drawn = answerOf(featureHitsAt(map, pixel, (uid) => uid === inst.uid).flatMap((h) => h.features));
+    return drawn.kind === "ok" ? drawn : loadedAt(map, inst.uid, fromLonLat(lonLat), resolution);
+  },
 };
+
+const layerOf = (map: OlMap, uid: string) => map.getAllLayers().find((l) => l.get("uid") === uid);
+
+/** False when a layer is only drawn at other zooms: then there is nothing of it to click, or to wait for. */
+export function inZoomRange(map: OlMap, uid: string): boolean {
+  const layer = layerOf(map, uid);
+  return !layer || inView(layer.getLayerState(), map.getView().getState());
+}
+
+/** What the layer's data has at `place`, as soon as the layer knows. */
+function loadedAt(
+  map: OlMap,
+  uid: string,
+  place: Coordinate,
+  resolution: number,
+): Answer<HitFeature> | Promise<Answer<HitFeature>> {
+  const layer = layerOf(map, uid);
+  if (!layer) return failed(NOT_ON_THE_MAP);
+  const conclude = (why: Failed | undefined): ReturnType<typeof loadedAt> => {
+    // Meanwhile another service may draw the layer: then that one has the answer.
+    if (layerOf(map, uid) !== layer) return loadedAt(map, uid, place, resolution);
+    const found = answerOf(featuresNear(layer, place, resolution));
+    return found.kind === "none" && why ? why : found;
+  };
+  const data = dataAtOf(layer)?.(place);
+  if (!(data instanceof Promise)) return conclude(data);
+  return (data as Promise<Failed | undefined>).catch((e: unknown) => failed(whyNoAnswer(e))).then(conclude);
+}
 
 /** Pixels around the click that still count as a hit (fingers, thin outlines). */
 export const HIT_TOLERANCE_PX = 6;
 /** Features kept per layer: a click over hundreds of overlapping shapes is not a list worth building. */
 export const MAX_HITS_PER_LAYER = 40;
 
-const propsOf = (f: FeatureLike): Record<string, unknown> => {
+function hitOf(f: FeatureLike): HitFeature {
   const { geometry: _g, ...props } = f.getProperties();
-  return props;
-};
+  const id = f.getId();
+  return {
+    id: id === undefined ? null : String(id),
+    props,
+    olGeometry: f instanceof Feature ? (f.getGeometry() ?? null) : null,
+  };
+}
+
+/**
+ * The features that a layer has at `place`, the top one first, by the rules of the map: what has no style is not
+ * drawn, and an area without a fill is only its outline. For what the map cannot be asked: features that came in
+ * after its last picture, or a place that is out of view by now.
+ */
+export function featuresNear(layer: BaseLayer, place: Coordinate, resolution: number): HitFeature[] {
+  const source = layer instanceof Layer ? (layer.getSource() as unknown) : null;
+  if (!(source instanceof VectorSource)) return [];
+  const [x = 0, y = 0] = place;
+  const styled = layer as { getStyleFunction?(): StyleFunction | undefined };
+  const isDrawn = (f: Feature, area: Extent) => {
+    const shape = f.getGeometry();
+    if (!shape?.intersectsExtent(area)) return false;
+    const styleOf = f.getStyleFunction() ?? styled.getStyleFunction?.();
+    // A layer without a style function (WebGL) draws all it has.
+    if (!styleOf) return !styled.getStyleFunction;
+    const styles = [styleOf(f, resolution) ?? []].flat();
+    const inside = [getBottomLeft, getBottomRight, getTopLeft, getTopRight].every((corner) =>
+      shape.intersectsCoordinate(corner(area)),
+    );
+    return styles.some((s) => !inside || s.getFill());
+  };
+  const [half = 0] = fromLonLat([180, 0]);
+  const found = new Set<Feature>();
+  // A shape across the date line can lie in the next world.
+  for (const shift of [0, -2 * half, 2 * half]) {
+    const area = buffer([x + shift, y, x + shift, y], HIT_TOLERANCE_PX * resolution);
+    for (const f of source.getFeaturesInExtent(area) as Feature[]) if (isDrawn(f, area)) found.add(f);
+  }
+  return [...found]
+    .sort((a, b) => Number(getUid(b)) - Number(getUid(a)))
+    .slice(0, MAX_HITS_PER_LAYER)
+    .map(hitOf);
+}
 
 /**
  * Features at `pixel` for every visible layer that has a `uid` and for which `enabled(uid)` is true,
@@ -61,12 +141,7 @@ export function featureHitsAt(map: OlMap, pixel: number[], enabled: (uid: string
       }
       if (entry.seen.has(f) || entry.features.length >= MAX_HITS_PER_LAYER) return undefined;
       entry.seen.add(f);
-      const id = f.getId();
-      entry.features.push({
-        id: id === undefined ? null : String(id),
-        props: propsOf(f),
-        olGeometry: f instanceof Feature ? (f.getGeometry() ?? null) : null,
-      });
+      entry.features.push(hitOf(f));
       return undefined;
     },
     {

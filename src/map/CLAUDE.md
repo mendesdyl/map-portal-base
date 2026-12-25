@@ -9,6 +9,9 @@
 - **Clicks**: `identify.ts` has the provider types and `ask()`. Return `none` only when the source really
   answered that nothing is here; throw, or return `failed`, for everything else. An HTTP 200 with an error
   in it is a failure too (`arcgisQuery.ts`). `ask()` ends a service that stays silent, and `providersFor()` one that breaks on `applies`.
+- **A factory that draws features from data it loads gives `dataAt`** (`layerData.ts`: `load(area?)`, then `done()` once the features are in the
+  source, or `failed(why)`; `failed` too when only a part came). `drawnFeatures` in `featureHits.ts` asks it wherever nothing is drawn and waits;
+  `none` is only said once the data for the place is there. The user's own service layers do the same (`userData.ts`).
 - `layerSync.ts` owns create / update / reorder / dispose. Factories only build the OL layer and
   implement `update(inst, state)` for style and date changes. Opacity, visibility and z-index are
   applied by layerSync for every layer.
@@ -22,7 +25,7 @@
   so the first drag works. Keep it that way.
 - Heavy parsers stay out of the entry bundle: `sources/vectorParse.ts` (KML/KMZ via fflate, GeoJSON) is loaded with `await import()` inside the loaders. `snapshot-vector` and `snapshot-points` availability reads `snapshots/index.json` once (cached by the client); it never sends HEAD requests.
 - **Crop** (`inst.crop`, URL `c=lo,hi`) and "outside the range" exist only for sources we repaint (trait `repainted`, read with `isRepainted` in `ui/registry.ts`). Values outside the window are painted transparent, and the colours stay those of the full range. `e2e/palette-crop.spec.ts` has the pixel check.
-- `featureHits.ts` finds vector features under a click for the point popup (via the `uid` layerSync puts on each layer). `symbolStyle` gives outline-only polygons a transparent fill so a click inside them hits. `PointEvent` carries the click `pixel` and view `resolution`.
+- `featureHits.ts` finds vector features under a click for the point popup (via the `uid` layerSync puts on each layer), and in the layer's source when the map has not drawn them yet. A layer outside its zoom range is not asked. `symbolStyle` gives outline-only polygons a transparent fill so a click inside them hits. `PointEvent` carries the click `pixel` and view `resolution`.
 
 ## Tile priority
 

@@ -11,9 +11,12 @@ import { bbox as bboxStrategy } from "ol/loadingstrategy";
 import ImageArcGISRest from "ol/source/ImageArcGISRest";
 import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
+import { failed } from "../../core/answer";
 import { isCorsHost } from "../../core/config";
 import type { ArcGisServiceSource, LayerConfig } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
+import { whyNoAnswer } from "../../services/request";
+import { createLayerData } from "../layerData";
 import type { LayerContext, LayerFactory } from "../registry";
 import { applySymbol, layerLabel, symbolStyle } from "./vectorShared";
 
@@ -150,10 +153,17 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const blocked = featureServerUnavailable(c, ctx.app);
   if (blocked) {
     ctx.status({ level: "error", text: `${title}: unavailable. ${blocked}`, uid: inst.uid });
-    return { layer, update() {}, dispose: () => ctx.clearStatus?.(inst.uid) };
+    return {
+      layer,
+      update() {},
+      dataAt: () => failed(blocked),
+      dispose: () => ctx.clearStatus?.(inst.uid),
+    };
   }
   let disposed = false;
+  const data = createLayerData();
   source.setLoader((extent, resolution, projection, success, failure) => {
+    const here = data.load(extent);
     ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
     fetch(featureQueryUrl(src.url, extent, resolution))
       .then(async (res) => {
@@ -168,26 +178,33 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
         applySymbol(features, src.symbol);
         source.addFeatures(features);
         success?.(features);
-        if (json.exceededTransferLimit)
+        if (json.exceededTransferLimit) {
+          here.failed(`only the first ${features.length} features here are shown`);
           ctx.status({
             level: "info",
             text: `${title}: showing the first ${features.length} features here; zoom in for the rest`,
             uid: inst.uid,
           });
-        else ctx.clearStatus?.(inst.uid);
+        } else {
+          here.done();
+          ctx.clearStatus?.(inst.uid);
+        }
       })
       .catch((e: Error) => {
         if (disposed) return;
         source.removeLoadedExtent(extent);
         failure?.();
+        here.failed(whyNoAnswer(e));
         ctx.status({ level: "error", text: `${title}: could not load (${e.message})`, uid: inst.uid });
       });
   });
   return {
     layer,
     update() {},
+    dataAt: data.dataAt,
     dispose() {
       disposed = true;
+      data.dispose();
       ctx.clearStatus?.(inst.uid);
       source.dispose();
     },

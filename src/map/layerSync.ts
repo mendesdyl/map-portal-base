@@ -7,6 +7,7 @@ import { chainLength, layerVia, serviceOf } from "../core/sourceChain";
 import type { Store } from "../core/store";
 import type { AppState, Config, LayerConfig, LayerInstance } from "../core/types";
 import { ChainRun, createFallbackMemory, type ChainHooks, type Report } from "./fallback";
+import { setDataAt } from "./layerData";
 import type { LayerContext, LayerHandle } from "./registry";
 
 interface Entry {
@@ -56,6 +57,7 @@ export function syncLayers(
     if (!factory) throw new Error(`no renderer for "${cfg.source.type}" yet`);
     const handle = factory(cfg, entry.inst, state, context);
     entry.handle = handle;
+    setDataAt(handle.layer, handle.dataAt && ((place) => handle.dataAt?.(place)));
     group.getLayers().push(handle.layer);
   };
 

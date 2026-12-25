@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { editConfig, editLayer, openApp, prepare } from "./helpers";
+import { editConfig, editLayer, mockCoverage, openApp, prepare } from "./helpers";
 
 // Feature sections of the point popup: a KML placemark with a hostile description, an ArcGIS point layer asked
 // for its features at the click, and a layer with values in the same box.
@@ -220,6 +220,47 @@ test.describe("feature popups", () => {
     await openApp(page, `${VIEW}&l=time-zones`);
     await clickMapCentre(page);
     await expect(popup.locator(".failed")).toHaveText("Time zones: the service did not answer (HTTP 503)");
+  });
+
+  test("a layer that could not load its features, or not yet, never reads as nothing here", async ({
+    page,
+  }) => {
+    const QUAKES = "**/USGS_Seismic_Data_v1/FeatureServer/0/query**";
+    await prepare(page);
+    await page.route(QUAKES, (r) =>
+      r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "" }),
+    );
+    await mockCoverage(page.context());
+    /** Until the page says how the layer is doing: `openApp` would wait for all to arrive. */
+    const open = async () => {
+      await page.goto("/?v=-68,23,3&l=time-zones&l=earthquakes");
+      await expect(page.locator("mp-status")).toContainText("Earthquakes");
+    };
+    await open();
+    await clickMapCentre(page);
+    const popup = popupOf(page);
+    await expect(popup).toContainText("Time zones");
+    await expect(popup.locator(".failed")).toHaveText("Earthquakes: the service did not answer (HTTP 500)");
+    await expect(popup).not.toContainText("Nothing here");
+    expect(await axe(page)).toEqual([]);
+
+    await page.unroute(QUAKES);
+    let release!: () => void;
+    const released = new Promise<void>((r) => (release = r));
+    await page.route(QUAKES, async (r) => {
+      await released;
+      await r.fallback();
+    });
+    await open();
+    await clickMapCentre(page);
+    await expect(popup).toContainText("Checking Earthquakes…");
+    await expect(popup).not.toContainText("Nothing here");
+    release();
+    // Its feature comes as one more page, before the one on show: the earthquakes lie on top.
+    await expect(popup.getByText("2 of 2")).toBeVisible();
+    await expect(popup).not.toContainText("Checking");
+    await popup.getByRole("button", { name: "Previous item" }).click();
+    await expect(popup).toContainText("M 5.4");
   });
 
   test("a service that takes too long is said to be checked, then to have failed", async ({ page }) => {

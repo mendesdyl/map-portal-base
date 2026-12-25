@@ -17,7 +17,7 @@ import { Circle as CircleStyle, Fill, Icon, Stroke, Style } from "ol/style";
 import { fromLonLat, toLonLat, transformExtent } from "ol/proj";
 import { isCorsHost } from "../core/config";
 import { wrapLon } from "../core/format";
-import type { Config, LonLat, UserDataConfig } from "../core/types";
+import type { Config, LayerConfig, LayerInstance, LonLat, UserDataConfig } from "../core/types";
 import {
   classifyInput,
   looksLikeUrl,
@@ -31,10 +31,12 @@ import { classifyArcgisUrl, featureQueryUrl } from "../services/userDataArcgis";
 import { csvToFeatures } from "../services/userDataCsv";
 import { exportFileName, toGeoJson, toKml, type ExportLayer } from "../services/userDataExport";
 import { iconDataUrl } from "../services/userDataIcon";
+import { whyNoAnswer } from "../services/request";
 import type { StatusMessage } from "../services/status";
 import { createUserData, type UserData, type UserLayer } from "../services/userDataStore";
 import type { MapApi } from "./createMap";
 import { fitToVisible } from "./fitView";
+import { createLayerData, setDataAt, type LayerData } from "./layerData";
 import { drawingActive } from "./pointQuery";
 import { perMap } from "./perMap";
 
@@ -70,6 +72,11 @@ export interface UserDataTools {
   onDrawChange(fn: () => void): () => void;
   addPointAtCentre(marker: MarkerChoice): void;
   zoomTo(layerId: string): void;
+  /**
+   * The visible layers that read their features from a service, the top one first, for the point popup: it says when
+   * one of them is still loading or has failed. (Layers from files and drawings always have their data.)
+   */
+  readFromServices(): { cfg: LayerConfig; inst: LayerInstance }[];
   /** Subscribe to clicks: the features under the click (empty = clicked elsewhere). */
   onClick(fn: (hits: UserHit[]) => void): () => void;
   /** Export every layer whose data is held here (files and drawings). Null when there is nothing to export. */
@@ -185,6 +192,8 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
     layer: TileLayer | ImageLayer<ImageArcGISRest> | VectorLayer<VectorSource>;
     data: UserFeatureCollection | undefined;
     source?: VectorSource;
+    /** What a layer that reads a service has of its data. */
+    loaded?: LayerData;
   }
   const built = new Map<string, Built>();
   const colourIndex = new Map<string, number>();
@@ -192,8 +201,9 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
     if (!colourIndex.has(id)) colourIndex.set(id, colourIndex.size);
     return palette[(colourIndex.get(id) as number) % palette.length] ?? "#1a73e8";
   };
+  const uidOf = (id: string) => `user-${id}`;
   const report = (id: string, level: StatusMessage["level"], text: string) =>
-    deps.status({ level, text, uid: `user-${id}` });
+    deps.status({ level, text, uid: uidOf(id) });
 
   const crossOrigin = (url: string) => (isCorsHost(app, url) ? ("anonymous" as const) : undefined);
 
@@ -206,7 +216,10 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
       if (scope.signal.aborted) throw e;
       throw new UserDataError(explainFetchError(e, url));
     }
-    if (!res.ok) throw new UserDataError(`The server answered HTTP ${res.status} for ${url}.`);
+    if (!res.ok) {
+      const cause = `HTTP ${res.status}`; // enough where the address is known, or too long to read
+      throw new UserDataError(`The server answered ${cause} for ${url}.`, { cause });
+    }
     return res;
   }
   const fetchText = async (url: string) => (await fetchResponse(url)).text();
@@ -230,6 +243,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
     if (!l.url) return null;
     const url = l.url;
     if (l.kind === "arcgis-features") {
+      const loaded = createLayerData();
       const source = new VectorSource({
         strategy: bboxStrategy,
         loader: (extent, _res, projection, success, failure) => {
@@ -237,21 +251,27 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
             i % 2 === 0 ? Math.max(-180, Math.min(180, v)) : Math.max(-90, Math.min(90, v)),
           ) as [number, number, number, number];
           const q = featureQueryUrl({ serviceUrl: url, layerId: l.layerId ?? 0 }, ll, cfg.limits.maxFeatures);
+          const here = loaded.load(extent);
           report(l.id, "busy", `Loading ${l.title}…`);
           fetchText(q)
             .then((text) => {
-              const doc = JSON.parse(text) as { error?: { message?: string } };
-              if (doc.error)
-                throw new UserDataError(
-                  `${l.title}: ${doc.error.message ?? "the service refused the query"}`,
-                );
+              const doc = JSON.parse(text) as {
+                error?: { message?: string };
+                exceededTransferLimit?: boolean;
+                properties?: { exceededTransferLimit?: boolean };
+              };
+              if (doc.error) throw new UserDataError(doc.error.message ?? "the service refused the query");
               const fs = GJ.readFeatures(text, { featureProjection: projection });
               source.addFeatures(fs);
               success?.(fs);
-              deps.clearStatus(`user-${l.id}`);
+              if (doc.exceededTransferLimit || doc.properties?.exceededTransferLimit)
+                here.failed(`only the first ${fs.length} features here are shown`);
+              else here.done();
+              deps.clearStatus(uidOf(l.id));
             })
             .catch((e: unknown) => {
               failure?.();
+              here.failed(whyNoAnswer((e as Error | undefined)?.cause ?? e));
               report(l.id, "error", `${l.title}: ${e instanceof Error ? e.message : String(e)}`);
             });
         },
@@ -260,9 +280,10 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
         source,
         zIndex: Z,
         style: styleFor(base, false),
-        properties: { role: ROLE, claimsClicks: true, userLayerId: l.id },
+        properties: { role: ROLE, claimsClicks: true, userLayerId: l.id, uid: uidOf(l.id) },
       });
-      return { layer, data: undefined, source };
+      setDataAt(layer, loaded.dataAt);
+      return { layer, data: undefined, source, loaded };
     }
     const params = l.layerId !== undefined ? { LAYERS: `show:${l.layerId}` } : {};
     const co = crossOrigin(url);
@@ -284,7 +305,8 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
       if (!ids.has(id) || (l && l.kind === "geojson" && l.data !== b.data)) {
         map.removeLayer(b.layer);
         built.delete(id);
-        deps.clearStatus(`user-${id}`);
+        b.loaded?.dispose();
+        deps.clearStatus(uidOf(id));
       }
     }
     for (const l of layers) {
@@ -478,6 +500,23 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
         },
       ];
     },
+    readFromServices: () =>
+      data.store
+        .get()
+        .layers.filter((l) => l.visible && l.kind === "arcgis-features")
+        .reverse()
+        .map(({ id, title }) => ({
+          cfg: {
+            id,
+            title,
+            group: "",
+            kind: "overlay",
+            status: "active",
+            attribution: "",
+            source: { type: ROLE },
+          },
+          inst: { uid: uidOf(id), id, opacity: 1, visible: true },
+        })),
     // Drawing, clicks and the drawing-change signal are filled in below.
     draw() {},
     cancelDraw() {},

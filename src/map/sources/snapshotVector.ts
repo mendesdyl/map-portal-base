@@ -7,6 +7,7 @@ import VectorSource from "ol/source/Vector";
 import type { LayerConfig, SnapshotVectorSource } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
 import type { SnapshotClient } from "../../services/snapshots";
+import { createLayerData } from "../layerData";
 import type { LayerFactory } from "../registry";
 import { applySymbol, fetchBytes, layerLabel, symbolStyle } from "./vectorShared";
 
@@ -43,6 +44,8 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     ...(c.maxZoom != null ? { maxZoom: c.maxZoom } : {}),
   });
   const ctl = new AbortController();
+  const data = createLayerData();
+  const all = data.load();
   ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
   void (async () => {
     try {
@@ -53,17 +56,21 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
       if (ctl.signal.aborted) return;
       applySymbol(features, src.symbol);
       source.addFeatures(features);
+      all.done();
       ctx.clearStatus?.(inst.uid);
     } catch {
       if (ctl.signal.aborted) return;
+      all.failed(MISSING);
       ctx.status({ level: "error", text: `${title}: unavailable. ${MISSING}`, uid: inst.uid });
     }
   })();
   return {
     layer,
     update() {},
+    dataAt: data.dataAt,
     dispose() {
       ctl.abort();
+      data.dispose();
       ctx.clearStatus?.(inst.uid);
       source.dispose();
     },
