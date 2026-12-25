@@ -390,7 +390,10 @@ export class MpLayersPanel extends MpElement {
         cursor: default;
         color: var(--mp-fg-muted);
       }
+      /* A status word, unlike the badges with a date elsewhere. */
       .row .badge {
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
         grid-column: 2;
         grid-row: 1;
       }

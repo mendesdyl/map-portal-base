@@ -28,6 +28,11 @@ export class MpStatus extends MpElement {
   private show(l: StatusEntry[]): void {
     // "No data for this date" messages are shown by mp-nodata-notice, above the date bar.
     this.entries = l.filter((e) => !e.noData);
+    // One that waits for an answer, unlike "Loading …": the shell makes room for it when there is little.
+    this.toggleAttribute(
+      "asks",
+      this.entries.some((e) => e.level === "error" || e.action),
+    );
     // Info messages fade on their own; errors stay until dismissed.
     for (const e of l) {
       if (e.level === "info" && !e.action && !this.timers.has(e.id)) {
@@ -102,11 +107,25 @@ export class MpStatus extends MpElement {
         padding-block: 2px;
         white-space: nowrap;
       }
-      .msg.error {
+      .msg:has(.icon-btn) {
         padding-inline-end: 7px;
+      }
+      /* With a button: all on one line, or the text above and the buttons below it. */
+      .msg:has(.act) {
+        flex-wrap: wrap;
+        justify-content: space-between;
+        row-gap: 4px;
       }
       .msg.error::before {
         border: max(1px, var(--mp-edge-w)) solid var(--mp-error);
+      }
+      @container (max-width: 720px) and (max-height: 420px) {
+        .list {
+          max-block-size: 100%;
+          overflow: auto;
+          scrollbar-width: thin;
+          scrollbar-color: var(--mp-fg-muted) transparent;
+        }
       }
       .icon-btn {
         inline-size: 32px;

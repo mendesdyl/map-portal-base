@@ -1,5 +1,5 @@
 // Layers the tests add to the demo config: a second daily layer with values (no backup service), an hourly one,
-// a dated KML overlay and tiles without a date. `openApp()` adds them to every page.
+// a dated KML overlay and tiles without a date. `openApp()` adds them to every page. RECENT is only on the pages that add it.
 const GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best";
 
 const values = (layer: string, time: string) => ({
@@ -87,5 +87,19 @@ export const COASTLINES = {
     tileSize: 256,
     minZoom: 0,
     maxZoom: 9,
+  },
+};
+
+/** A layer that takes a window, and of that only the last hours: of a window of days it shows less than it is asked. */
+export const RECENT = {
+  ...LEVEL,
+  id: "recent",
+  legacyId: undefined,
+  title: "Sea level, the last hours",
+  shortTitle: "Sea level, hours",
+  source: {
+    ...LEVEL.source,
+    url: `${GIBS}/Test_Recent/{start}_{end}/{z}/{y}/{x}.png`,
+    time: { step: "PT10M", window: { minute: { min: 60, max: 1440 } } },
   },
 };

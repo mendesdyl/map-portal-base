@@ -355,6 +355,11 @@ export class MpActiveSection extends UserDataElement {
         line-height: 1.3;
         overflow-wrap: anywhere;
       }
+      /* "24 hours to 2026-12-14 12:00 UTC" on one line. */
+      .title .badge {
+        margin-inline: -3px;
+        font-size: 10.5px;
+      }
       .latest {
         display: flex;
         flex-wrap: wrap;

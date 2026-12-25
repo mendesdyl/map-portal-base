@@ -987,7 +987,7 @@ export class MpApp extends MpElement implements Shell {
           grid-area: body / rail / tools / end;
           align-self: start;
           inline-size: auto;
-          max-block-size: 100%;
+          max-block-size: calc(100% - var(--mp-gap));
           margin: var(--mp-gap) 0 0;
         }
         :host([drawer]) mp-status {
@@ -1003,10 +1003,19 @@ export class MpApp extends MpElement implements Shell {
           margin: 0;
         }
       }
-      /* Small both ways, as at 400% zoom: the open date bar takes the row of the map tools and the legend. */
+      /* Low and narrow: the date bar and a message share what there is, and scroll inside when they need more. */
+      @container (max-width: 720px) and (max-height: 420px) {
+        mp-status,
+        mp-datebar:not([collapsed]) {
+          min-block-size: 0;
+        }
+      }
+      /* Small both ways, as at 400% zoom: the open date bar, or a message with a button, takes the row of the map
+         tools and the legend. */
       @container (max-width: 720px) and (max-height: 320px) {
         .cluster,
-        .head:has(~ .bottombar mp-datebar:not([collapsed])) mp-map-tools,
+        .head:has(~ mp-status[asks], ~ .bottombar mp-datebar:not([collapsed])) mp-map-tools,
+        mp-status[asks] ~ .bottombar mp-legend,
         mp-datebar:not([collapsed]) ~ mp-legend {
           display: none;
         }

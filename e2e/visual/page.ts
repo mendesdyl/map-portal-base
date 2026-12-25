@@ -190,13 +190,41 @@ export const controls = (page: Page): Promise<Control[]> =>
     return out;
   });
 
+/** Surfaces that scroll themselves: their glass would scroll away from under what is on it. */
+export const scrollingGlass = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const walk = (root: ParentNode) => {
+      for (const el of root.querySelectorAll<HTMLElement>("*")) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+        if (!el.matches(".glass") || getComputedStyle(el).overflowY === "visible") continue;
+        if (el.scrollHeight > el.clientHeight + 1) out.push(el.className);
+      }
+    };
+    walk(document);
+    return out;
+  });
+
+/** What is left of an element's box inside everything around it that scrolls. */
+const inView = (el: Element): Box => {
+  const own = el.getBoundingClientRect();
+  let { left, top, right, bottom } = own;
+  for (let n: Node | null = el.parentNode; n; n = n.parentNode ?? (n as ShadowRoot).host ?? null) {
+    if (!(n instanceof Element) || getComputedStyle(n).overflowY === "visible") continue;
+    const b = n.getBoundingClientRect();
+    [left, right] = [Math.max(left, b.left), Math.min(right, b.right)];
+    [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+};
+
 /** What floats on the map, by selector: each one's box, if it is on screen. */
 export const boxes = async (page: Page, selectors: readonly string[]): Promise<Record<string, Box>> => {
   const out: Record<string, Box> = {};
   for (const selector of selectors) {
     const all = await page.locator(selector).all();
     for (const [i, el] of all.entries()) {
-      const box = (await el.isVisible()) ? await el.boundingBox() : null;
+      const box = (await el.isVisible()) ? await el.evaluate(inView) : null;
       if (box && box.width > 1 && box.height > 1)
         out[all.length > 1 ? `${selector} (${i + 1})` : selector] = box;
     }

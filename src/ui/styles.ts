@@ -109,14 +109,13 @@ const controlStyles = css`
   .badge {
     display: inline-block;
     padding: 0 7px;
-    border-radius: var(--mp-r-round);
+    border: 1px solid var(--mp-well-line);
+    border-radius: 9px;
     font-size: 11px;
     font-weight: 600;
-    line-height: 18px;
+    line-height: 16px;
     background: var(--mp-well);
     color: var(--mp-fg-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
   }
   .badge.test {
     background: var(--mp-warn-bg);

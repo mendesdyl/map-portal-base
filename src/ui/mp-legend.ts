@@ -250,8 +250,10 @@ export class MpLegend extends MpElement {
                       }}
                     >
                       <span class="dot" aria-hidden="true" ?data-hidden=${!inst.visible}></span>
-                      <span class="label">${cfg.shortTitle ?? cfg.title}</span>
-                      ${badge ? html`<span class="badge">${badge}</span>` : nothing}
+                      <span class="names">
+                        <span class="label">${cfg.shortTitle ?? cfg.title}</span>
+                        ${badge ? html`<span class="badge">${badge}</span>` : nothing}
+                      </span>
                     </button>
                     ${this.removeButton(inst.uid, cfg.title)}
                   </div>
@@ -462,6 +464,14 @@ export class MpLegend extends MpElement {
         min-block-size: 34px;
         padding: 4px 4px 4px 10px;
         font-size: 13px;
+        min-inline-size: 0;
+      }
+      /* A badge that does not fit beside the name goes under it. */
+      .names {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 6px;
         min-inline-size: 0;
       }
       .label {

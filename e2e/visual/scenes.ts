@@ -2,7 +2,16 @@
 import { expect, type Page } from "@playwright/test";
 import type { LookConfig } from "../../src/core/types";
 import type { AppContext } from "../../src/index";
-import { editConfig, expandLegend, mockCoverage, prepare, waitForRender } from "../helpers";
+import { RECENT } from "../fixtures/layers";
+import {
+  editConfig,
+  editLayers,
+  expandLegend,
+  mockCoverage,
+  openFrom,
+  prepare,
+  waitForRender,
+} from "../helpers";
 import { makePng } from "../png";
 
 const CORS = { "access-control-allow-origin": "*" };
@@ -57,12 +66,18 @@ export interface Scene {
   box?: [width: number, height: number];
   /** Address fields for the layers. */
   layers?: string;
+  /** The window, as the address has it. */
+  when?: string;
   /** Text that differs from the demo's: a notice, for one. */
   notices?: object[];
 }
 
-export async function openScene(page: Page, { look = "base", box, layers = "", notices }: Scene = {}) {
+export async function openScene(
+  page: Page,
+  { look = "base", box, layers = "", when = "2026-12-10", notices }: Scene = {},
+) {
   await prepare(page);
+  await editLayers(page, "gridded", (all) => all.push({ ...RECENT }));
   await mockCoverage(page.context());
   shown.set(page, shown.get(page) ?? "busy");
   // Everything that draws a map is the backdrop, or clear: the data layers stay in the list and the legend.
@@ -79,9 +94,7 @@ export async function openScene(page: Page, { look = "base", box, layers = "", n
   if (notices) await page.route("**/config/notices.json", (r) => r.fulfill({ json: { notices } }));
   await page.emulateMedia({ reducedMotion: "reduce" }); // everything is measured where it comes to rest
   await page.clock.install({ time: new Date("2026-12-14T12:00:00Z") });
-  await page.goto(
-    `/e2e/pages/look.html?v=-68,23,3&d=2026-12-10${layers}${box ? `#box=${box.join("x")}` : ""}`,
-  );
+  await page.goto(`/e2e/pages/look.html?v=-68,23,3&d=${when}${layers}${box ? `#box=${box.join("x")}` : ""}`);
   await page.waitForFunction(() => Boolean((window as unknown as Partial<Window_>).__mp));
   await waitForRender(page);
 }
@@ -173,6 +186,23 @@ const NOTICE = {
   links: [{ text: "Read more", url: "https://docs.example/work" }],
   dismissible: true,
 };
+/**
+ * The date bar with all that it can hold (hours and minutes, the length of the window, its first day), a layer that
+ * says that it shows less than it is asked for, and the badge of that layer on its card and in the legend.
+ */
+export const WINDOW = {
+  layers: "&l=level&l=geocolor-east&l=recent",
+  when: "2026-12-14,3d",
+  show: async (page: Page) => {
+    const bar = page.locator("mp-datebar");
+    const pill = bar.locator(".pill");
+    if (await pill.isVisible()) await pill.click();
+    await openFrom(page);
+    for (const label of ["Hour (UTC)", "Minute (UTC)", "Length", "From"])
+      await expect(bar.getByLabel(label, { exact: true })).toBeVisible();
+    await expect(page.locator("mp-status .msg", { hasText: " shows 24 hours, not 3 days." })).toBeVisible();
+  },
+} satisfies Scene & { show(page: Page): Promise<void> };
 const FIRST_VISIT = () => localStorage.removeItem("mp.tour.v1");
 
 export interface View extends Scene {
@@ -218,6 +248,27 @@ export const VIEWS: Record<string, View> = {
       zoom: ".ol-zoom",
       coordinates: "mp-readout",
       credits: "mp-attribution",
+    },
+  },
+  window: {
+    ...WINDOW,
+    show: async (page) => {
+      await openPanel(page, "Layers");
+      await page
+        .locator("mp-active-section")
+        .getByRole("button", { name: /^On the map/ })
+        .click();
+      await expandLegend(page);
+      await WINDOW.show(page);
+      for (const where of ["mp-active-section", "mp-legend"])
+        await expect(page.locator(`${where} .badge`).first()).toHaveText("24 hours to 2026-12-14 12:00 UTC");
+      await page.locator("mp-app .drawer h2").hover(); // and not a day, which would show it
+    },
+    surfaces: {
+      card: "mp-active-section",
+      "date-bar": "mp-datebar .bar",
+      legend: "mp-legend section.legend",
+      status: "mp-status",
     },
   },
   toolkit: {

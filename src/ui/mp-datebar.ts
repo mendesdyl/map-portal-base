@@ -339,7 +339,7 @@ export class MpDatebar extends MpElement {
     const options = this.lengths();
     if (!options.length) return nothing;
     const value = lengthValue(this.state.when);
-    return html`<span class="time">
+    return html`<span class="length">
       <label for="length">Length</label>
       <select
         id="length"
@@ -364,7 +364,6 @@ export class MpDatebar extends MpElement {
     // Rolling window centred on the selection, never past the latest selectable date.
     const days = stripWindow(end, latest, resolveUi(config.app).dateStripDays);
     const atMax = neighbour(s, config, 1, this.available) === null;
-    const length = this.lengthControl();
     if (this.collapsed) {
       const text = pillText(when, withTime);
       return html`<button
@@ -377,98 +376,99 @@ export class MpDatebar extends MpElement {
       </button>`;
     }
     return html`
-      <div
-        class="bar glass ${withTime || length !== nothing ? "" : "no-time"}"
-        role="group"
-        aria-label="Date"
-      >
-        <button
-          class="icon-btn"
-          aria-label="Previous date"
-          title="Previous ([)"
-          @click=${() => this.step(-1)}
-        >
-          ${icon("chevronLeft")}
-        </button>
-        <label class="visually-hidden" for="date">Date (UTC)</label>
-        <input id="date" type="date" .value=${end} max=${latest} @change=${this.onDate} />
-        ${withTime ? this.timeControls() : nothing} ${length}
-        <button
-          class="icon-btn"
-          aria-label="Next date"
-          title="Next (])"
-          ?disabled=${atMax}
-          aria-disabled=${atMax ? "true" : "false"}
-          @click=${() => this.step(1)}
-        >
-          ${icon("chevronRight")}
-        </button>
-        <button
-          class="btn today"
-          ?disabled=${!withTime && end === latest}
-          title=${withTime ? "Today, at the newest time" : "Today"}
-          @click=${() => this.show((st) => newestWindow(st, config, this.ctx.latest))}
-        >
-          Today
-        </button>
-        <button
-          class=${`icon-btn to-toggle ${fromHiddenWithValue(this.fromOpen, when) ? "has-value" : ""}`}
-          aria-label=${fromToggleLabel(this.fromOpen, when)}
-          title=${fromToggleLabel(this.fromOpen, when)}
-          aria-expanded=${this.fromOpen}
-          aria-controls="from-control"
-          @click=${this.toggleFrom}
-        >
-          ${icon("calendar")}
-        </button>
-        <span class="to" id="from-control" ?hidden=${!this.fromOpen}>
-          <label for="from">From</label>
-          <input
-            id="from"
-            type="date"
-            title="First day (UTC), optional: used by downloads and by layers that show several days. Empty = a single day."
-            .value=${fromValue(when)}
-            min=${addDays(end, 1 - MAX_DAYS)}
-            max=${end}
-            @change=${this.onFrom}
-          />
+      <div class="bar glass ${withTime ? "" : "no-time"}" role="group" aria-label="Date">
+        <div class="fields">
           <button
-            class="icon-btn to-clear"
-            aria-label="Clear the From date"
-            title="Clear the From date"
-            @click=${this.clearFrom}
+            class="icon-btn"
+            aria-label="Previous date"
+            title="Previous ([)"
+            @click=${() => this.step(-1)}
           >
-            ${icon("close")}
+            ${icon("chevronLeft")}
           </button>
-        </span>
-        <ol class="strip" aria-label="Days around the selected date">
-          ${days.map((d) => {
-            const sel = d === end;
-            const inRange = !sel && hasDay(when, d);
-            const date = parseIsoDate(d);
-            return html`<li>
-              <button
-                class=${`day ${sel ? "sel" : ""} ${inRange ? "in-range" : ""}`}
-                aria-pressed=${sel}
-                aria-current=${sel ? "date" : nothing}
-                title=${fmtLong.format(date)}
-                @click=${() => this.show((st) => moveEnd(st.when, d))}
-              >
-                <span class="wd" aria-hidden="true">${fmtWeekday.format(date)}</span>
-                <span aria-hidden="true">${fmtDay.format(date)}</span>
-                <span class="visually-hidden">${fmtLong.format(date)}</span>
-              </button>
-            </li>`;
-          })}
-        </ol>
-        <button
-          class="icon-btn collapse"
-          aria-label="Hide date bar"
-          title="Hide date bar"
-          @click=${() => this.setCollapsed(true)}
-        >
-          ${icon("expandMore")}
-        </button>
+          <label class="visually-hidden" for="date">Date (UTC)</label>
+          <input id="date" type="date" .value=${end} max=${latest} @change=${this.onDate} />
+          ${withTime ? this.timeControls() : nothing}
+          <button
+            class="icon-btn"
+            aria-label="Next date"
+            title="Next (])"
+            ?disabled=${atMax}
+            aria-disabled=${atMax ? "true" : "false"}
+            @click=${() => this.step(1)}
+          >
+            ${icon("chevronRight")}
+          </button>
+          <button
+            class="btn today"
+            ?disabled=${!withTime && end === latest}
+            title=${withTime ? "Today, at the newest time" : "Today"}
+            @click=${() => this.show((st) => newestWindow(st, config, this.ctx.latest))}
+          >
+            Today
+          </button>
+          ${this.lengthControl()}
+          <button
+            class=${`icon-btn to-toggle ${fromHiddenWithValue(this.fromOpen, when) ? "has-value" : ""}`}
+            aria-label=${fromToggleLabel(this.fromOpen, when)}
+            title=${fromToggleLabel(this.fromOpen, when)}
+            aria-expanded=${this.fromOpen}
+            aria-controls="from-control"
+            @click=${this.toggleFrom}
+          >
+            ${icon("calendar")}
+          </button>
+          <span class="to" id="from-control" ?hidden=${!this.fromOpen}>
+            <label for="from">From</label>
+            <input
+              id="from"
+              type="date"
+              title="First day (UTC), optional: used by downloads and by layers that show several days. Empty = a single day."
+              .value=${fromValue(when)}
+              min=${addDays(end, 1 - MAX_DAYS)}
+              max=${end}
+              @change=${this.onFrom}
+            />
+            <button
+              class="icon-btn to-clear"
+              aria-label="Clear the From date"
+              title="Clear the From date"
+              @click=${this.clearFrom}
+            >
+              ${icon("close")}
+            </button>
+          </span>
+          <div class="end">
+            <ol class="strip" aria-label="Days around the selected date">
+              ${days.map((d) => {
+                const sel = d === end;
+                const inRange = !sel && hasDay(when, d);
+                const date = parseIsoDate(d);
+                return html`<li>
+                  <button
+                    class=${`day ${sel ? "sel" : ""} ${inRange ? "in-range" : ""}`}
+                    aria-pressed=${sel}
+                    aria-current=${sel ? "date" : nothing}
+                    title=${fmtLong.format(date)}
+                    @click=${() => this.show((st) => moveEnd(st.when, d))}
+                  >
+                    <span class="wd" aria-hidden="true">${fmtWeekday.format(date)}</span>
+                    <span aria-hidden="true">${fmtDay.format(date)}</span>
+                    <span class="visually-hidden">${fmtLong.format(date)}</span>
+                  </button>
+                </li>`;
+              })}
+            </ol>
+            <button
+              class="icon-btn collapse"
+              aria-label="Hide date bar"
+              title="Hide date bar"
+              @click=${() => this.setCollapsed(true)}
+            >
+              ${icon("expandMore")}
+            </button>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -478,22 +478,34 @@ export class MpDatebar extends MpElement {
     css`
       .bar {
         display: flex;
+        border-radius: var(--mp-r-panel);
+        max-inline-size: 100%;
+        pointer-events: auto;
+      }
+      .fields {
+        display: flex;
         align-items: center;
         gap: 4px;
         flex-wrap: wrap;
         justify-content: center;
         padding: 7px 9px;
-        border-radius: var(--mp-r-panel);
-        max-inline-size: 100%;
-        pointer-events: auto;
+        border-radius: inherit;
       }
-      .time {
+      .time,
+      .length,
+      .to {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 5px;
         white-space: nowrap;
       }
-      .time label,
+      .length {
+        margin-inline-start: 6px;
+      }
+      .to label {
+        margin-inline-end: 3px;
+      }
+      :is(.time, .length, .to) label,
       .utc {
         font-size: 12px;
         color: var(--mp-fg-muted);
@@ -541,16 +553,6 @@ export class MpDatebar extends MpElement {
       .pill:focus-visible {
         border-radius: var(--mp-r-round);
       }
-      .to {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        white-space: nowrap;
-      }
-      .to label {
-        font-size: 12px;
-        color: var(--mp-fg-muted);
-      }
       .to-clear {
         inline-size: 32px;
         block-size: 32px;
@@ -558,6 +560,12 @@ export class MpDatebar extends MpElement {
       input[type="date"] {
         font-weight: 600;
         font-variant-numeric: tabular-nums;
+      }
+      /* The days and the hide button stay on one row. */
+      .end {
+        display: flex;
+        align-items: center;
+        gap: 4px;
       }
       .strip {
         display: flex;
@@ -597,6 +605,16 @@ export class MpDatebar extends MpElement {
         background: var(--mp-accent);
         color: var(--mp-on-accent);
       }
+      @container (max-width: 720px) and (max-height: 420px) {
+        .bar {
+          max-block-size: 100%;
+        }
+        .fields {
+          overflow: auto;
+          scrollbar-width: thin;
+          scrollbar-color: var(--mp-fg-muted) transparent;
+        }
+      }
       /* Small both ways, as at 400% zoom: the date and its arrows do without the row of days. */
       @container (max-width: 720px) and (max-height: 320px) {
         .strip {
@@ -607,7 +625,7 @@ export class MpDatebar extends MpElement {
         .pill {
           min-block-size: 44px;
         }
-        .bar {
+        .fields {
           gap: 2px 3px;
           padding: 6px;
         }
@@ -626,8 +644,11 @@ export class MpDatebar extends MpElement {
         input[type="date"] {
           min-block-size: 40px;
         }
-        /* Row 1: date, arrows, calendar; row 2: time and hide; row 3: To (with its clear button); row 4: the days
-           (plus hide when there is no time row). */
+        .end {
+          display: contents;
+        }
+        /* First the date with its arrows, Today, the length and the calendar, on two rows when they need them; then a
+           row for the time and hide; From with its clear button; the days (plus hide when there is no time row). */
         .to {
           flex: 1 1 100%;
           justify-content: center;
