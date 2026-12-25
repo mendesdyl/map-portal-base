@@ -189,6 +189,54 @@ describe("what the popup says about each service", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it.each<["features" | "value", Answer<unknown>, Answer<unknown>]>([
+    ["features", named("111"), named("222")],
+    ["value", answerOf([{ value: 111 }]), answerOf([{ value: 222 }])],
+  ])("a late answer to an earlier click is dropped: %s", async (gives, old, own) => {
+    // The popup is open from the start: it is for a value, and for a feature beside the late one.
+    const { provider, asked, of } = byHand();
+    const { popup, text } = await popupWith(
+      (api) => {
+        api.identify({ ...provider, gives } as FeatureProvider);
+        api.identify({
+          id: "drawn",
+          gives: "features",
+          applies: (cfg) => cfg.id === "drawn",
+          identify: () => named("Beside"),
+        });
+      },
+      [layer("a"), ...(gives === "value" ? [] : [layer("drawn", { source: { type: "other" } as never })])],
+    );
+    const before = await text();
+    const first = of("a");
+    void popup.open({ ...at, lonLat: [30, 40] });
+    expect(await text()).toBe(before);
+    expect(asked.map((r) => r.signal.aborted)).toEqual([true, false]);
+    first.give(old);
+    expect(await text()).toBe(before); // still waiting for the second click's answer
+    of("a").give(own);
+    await text();
+    popup.shadowRoot!.querySelector<HTMLElement>('[aria-label="Previous item"]')?.click();
+    expect(await text()).toContain("222");
+    expect(await text()).not.toContain("111");
+  });
+
+  it("an earlier click's answer does not open the popup, nor change one that has its answer", async () => {
+    const { provider, of } = byHand();
+    const { popup, text } = await popupWith((api) => api.identify(provider), [layer("a"), layer("b")]);
+    const first = { a: of("a"), b: of("b") };
+    void popup.open({ ...at, lonLat: [30, 40] });
+    first.a.give(named("Old"));
+    expect(await text()).toBe("");
+    of("a").give(named("New"));
+    of("b").give({ kind: "none" });
+    const now = await text();
+    expect(now).toContain("New");
+    first.b.give(named("Old"));
+    await vi.advanceTimersByTimeAsync(LIMIT_MS);
+    expect(await text()).toBe(now);
+  });
+
   it("does not say there is nothing where the layer has another answer", async () => {
     const { provider, of } = byHand();
     const value: ValueProvider = {
