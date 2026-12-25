@@ -63,10 +63,16 @@ it("keeps a picture for every layer that asks for it", async () => {
 });
 
 it("keeps a picture that was asked for with a key to the layer that has the key", async () => {
-  const [one, two] = [layerOf("closed", "first"), layerOf("closed", "second")];
+  const [one, two, three] = [
+    layerOf("closed", "first"),
+    layerOf("closed", "second"),
+    layerOf("closed", "first"),
+  ];
   await one.tile();
   await one.tile();
   await two.tile();
+  await three.tile();
   expect(one.fetched).toEqual(["https://open.test/closed?key=first"]);
   expect(two.fetched).toEqual(["https://open.test/closed?key=second"]);
+  expect(three.fetched).toEqual(one.fetched);
 });

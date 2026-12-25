@@ -16,7 +16,7 @@ import { createRegistry, type PortalApi } from "../registry";
 import { MpPointPopup } from "./mp-point-popup";
 
 const WAIT_MS = 3000;
-const LIMIT_MS = 15_000;
+const LIMIT_MS = 9000;
 const at: PointEvent = { lonLat: [10, 20], source: "click", pixel: [5, 5], resolution: 1000 };
 const layer = (id: string, over: Partial<LayerConfig> = {}): LayerConfig =>
   ({
@@ -66,7 +66,11 @@ async function popupWith(
   const root = document.createElement("div");
   document.body.append(root);
   const config = {
-    app: { hosts: {}, ui: { featurePopup: { queryWaitMs: WAIT_MS } } } as unknown as AppConfig,
+    app: {
+      hosts: {},
+      fallback: { failures: 3, timeoutMs: LIMIT_MS },
+      ui: { featurePopup: { queryWaitMs: WAIT_MS } },
+    } as unknown as AppConfig,
     layers: new Map(layers.map((l) => [l.id, l])),
     services: new Map(services.map((s) => [s.id, s])),
   } as unknown as Config;
@@ -127,7 +131,7 @@ describe("what the popup says about each service", () => {
     );
     await vi.advanceTimersByTimeAsync(LIMIT_MS);
     expect(await text()).toBe(
-      "Nothing here: B | A: the service did not answer (nothing within 15 s) | " +
+      "Nothing here: B | A: the service did not answer (nothing within 9 s) | " +
         "C: the service did not answer (HTTP 503) | DRAWN Alpha",
     );
   });
@@ -141,7 +145,7 @@ describe("what the popup says about each service", () => {
     expect(await text()).toContain("Checking B… | Nothing here: C");
     expect(await text()).toContain("A Alpha");
     await vi.advanceTimersByTimeAsync(LIMIT_MS);
-    expect(await text()).toContain("B: the service did not answer (nothing within 15 s)");
+    expect(await text()).toContain("B: the service did not answer (nothing within 9 s)");
   });
 
   it("opens after the wait when no service has answered, and says how it ends", async () => {
@@ -176,7 +180,7 @@ describe("what the popup says about each service", () => {
     const { popup, text } = await popupWith((api) => api.identify(silent), [layer("a")]);
     expect(await text()).toContain("Loading…");
     await vi.advanceTimersByTimeAsync(LIMIT_MS);
-    expect(await text()).toContain("the service did not answer (nothing within 15 s)");
+    expect(await text()).toContain("the service did not answer (nothing within 9 s)");
     void popup.open(at);
     await vi.advanceTimersByTimeAsync(10);
     expect(vi.getTimerCount()).toBeGreaterThan(0);

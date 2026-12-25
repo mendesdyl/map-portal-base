@@ -6,6 +6,7 @@ import imagery from "../../public/config/layers/imagery.json";
 import reference from "../../public/config/layers/reference.json";
 import schema from "../../schemas/layers.schema.json";
 import type { LayerConfig } from "../core/types";
+import { effectivePopup } from "../services/featurePopup";
 import { createRegistry } from "../ui/registry";
 import { layerTools } from "./layerTools";
 import { standardPanels } from "./standardPanels";
@@ -20,6 +21,14 @@ describe("standardSources", () => {
     for (const type of types) expect(r.factory(type), type).toBeTypeOf("function");
     for (const l of layers)
       for (const { source } of [l, ...(l.fallbacks ?? [])]) expect(types, l.id).toContain(source.type);
+  });
+  it("lets the user click the features it draws: they show their name and description", () => {
+    const r = createRegistry([standardSources()]);
+    const popup = (type: string) => effectivePopup({}, r.traits(type));
+    for (const type of ["kml", "snapshot-points", "snapshot-vector"])
+      expect(popup(type), type).toEqual({ title: ["{name}", "{@id}"], description: "html" });
+    for (const type of ["arcgis-featureserver", "arcgis-mapserver", "arcgis-image", "gibs-wmts", "xyz-time"])
+      expect(popup(type), type).toBeNull();
   });
   it("omit leaves out everything about a type, so a portal can bring its own", () => {
     const own = () => ({ layer: {} as never, update() {} });
