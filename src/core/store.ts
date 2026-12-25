@@ -8,10 +8,15 @@ export interface Store<S> {
   /**
    * Replace the state with the result of fn. No-op (no notification) when fn returns the same object. An update that
    * a listener makes counts at once, and everybody hears of it after the one it answers: nobody ends on an old state.
+   * What a listener throws comes out of the update that started it, once everybody has heard everything. Listeners
+   * that keep correcting each other are stopped, also with an error.
    */
   update(fn: (s: S) => S): void;
   subscribe(listener: Listener<S>): () => void;
 }
+
+/** After this many changes for one update its listeners are not answering any more but correcting each other. */
+const MAX_CHANGES = 100;
 
 export function createStore<S>(initial: S): Store<S> {
   let state = initial;
@@ -28,13 +33,32 @@ export function createStore<S>(initial: S): Store<S> {
       untold.push([next, prev]);
       if (telling) return;
       telling = true;
-      try {
-        for (let change = untold.shift(); change; change = untold.shift())
-          for (const l of [...listeners]) l(...change);
-      } finally {
-        telling = false;
-        untold.length = 0;
+      const errors: unknown[] = [];
+      let told = 0;
+      for (let change = untold.shift(); change; change = untold.shift()) {
+        if (++told > MAX_CHANGES) {
+          untold.length = 0;
+          errors.unshift(
+            new Error(
+              `Stopped after ${MAX_CHANGES} changes: listeners of the store keep changing it in turn.`,
+            ),
+          );
+          break;
+        }
+        for (const l of [...listeners]) {
+          try {
+            l(...change);
+          } catch (e) {
+            errors.push(e);
+          }
+        }
       }
+      telling = false;
+      if (errors.length > 1) {
+        const texts = errors.map((e) => (e instanceof Error ? e.message : String(e)));
+        throw new AggregateError(errors, `${errors.length} errors in listeners: ${texts.join("; ")}`);
+      }
+      if (errors.length) throw errors[0];
     },
     subscribe(listener) {
       listeners.add(listener);

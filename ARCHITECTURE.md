@@ -123,6 +123,8 @@ A live reader is named with `--reader <name>`; a layer that names another one in
 `src/core/store.ts` is a small typed pub/sub over an immutable `AppState` (types in `src/core/types.ts`,
 defaults in `src/core/initialState.ts`). State changes are pure functions in `src/core/actions.ts`
 (add or toggle a layer, set the window of time, update a style) applied with `store.update(...)`. Components never mutate state.
+A listener may update the store too: everybody hears of that change after the one it answers. An error in a listener keeps nothing from
+the others and is thrown at the end; more than 100 changes in a row, as when two listeners keep correcting each other, end in an error.
 
 The URL is the serialization of the state. `src/url/codec.ts` encodes and decodes the query string
 (`?v=lon,lat,zoom&d=window&bm=basemap&l=layer:field=value`). Per-layer fields (opacity, palette, range, pinned window)
