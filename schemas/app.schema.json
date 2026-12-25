@@ -378,7 +378,7 @@
         },
         "windows": {
           "type": "object",
-          "description": "Movable windows by id (\"toolkitchart\", \"palette\"). Sizes are CSS px. A user's dragged position and size are remembered for the session.",
+          "description": "Movable windows by id (\"palette\"). Sizes are CSS px. A user's dragged position and size are remembered for the session.",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,

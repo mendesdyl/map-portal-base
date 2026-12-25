@@ -550,7 +550,6 @@
               "idField": { "type": "string" },
               "lonField": { "type": "string" },
               "latField": { "type": "string" },
-              "labelField": { "type": "string" },
               "origin": {
                 "$ref": "#/$defs/url"
               },

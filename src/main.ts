@@ -28,8 +28,6 @@ import "./ui/panels/index";
 import type { CwApp } from "./ui/cw-app";
 import type { AppContext } from "./ui/context";
 import type { ServiceConfig } from "./core/types";
-import { bindToolkit } from "./ui/tools/toolkitState";
-import { bindToolkitChart } from "./ui/tools/bindToolkitChart";
 import { mountOverlays } from "./ui/overlays";
 
 async function start(): Promise<void> {
@@ -88,8 +86,6 @@ async function start(): Promise<void> {
   });
   const ctx: AppContext = { config, store, map, status, snapshots, latest, coverage, active, slots, keys };
   const app = document.querySelector<CwApp>("cw-app");
-  bindToolkit(ctx);
-  bindToolkitChart(ctx);
   if (app) app.ctx = ctx;
   // Notices banner (with the first-visit tour prompt) and the guided tour load only when needed.
   mountOverlays(ctx, app);

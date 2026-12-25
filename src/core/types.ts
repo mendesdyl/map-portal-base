@@ -414,7 +414,6 @@ export interface SnapshotPointsSource {
   idField?: string;
   lonField?: string;
   latField?: string;
-  labelField?: string;
   origin?: string;
   symbol?: VectorSymbol;
   classes?: PointClasses;
@@ -624,52 +623,15 @@ export interface ToolkitLayerRef {
   note?: string;
 }
 
-export interface ToolkitGraph {
-  id: string;
-  label: string;
-  /** Which rows of a series the graph draws. */
-  rows: "annual" | "monthly";
-  /** Chart title; {name} and the other record fields, and {month}, are filled in. */
-  title: string;
-  /** Offer a month selector and keep only that month's rows. */
-  pickMonth?: boolean;
-  /** Offer a linear-regression trend line. */
-  trend?: boolean;
-  /** Join the points with a line (default true). */
-  lines?: boolean;
-}
-
-export interface ToolkitSeries {
-  /** Snapshot file: `series[id] = { annual, monthly }`, with `columns` naming each row's cells. */
-  file: string;
-  origin?: string;
-  valueColumn: string;
-  errorColumn?: string;
-  axisLabel: string;
-  valueLabel: string;
-  unit?: string;
-  yMin?: number;
-  yMax?: number;
-  graphs: ToolkitGraph[];
-}
-
 export interface ToolkitModule {
   id: string;
-  /** services: layers to add; links: directory links; info: text and links; points: a point layer with graphs. */
-  type: "services" | "links" | "info" | "points";
+  /** services: layers to add; links: directory links; info: text and links. */
+  type: "services" | "links" | "info";
   title: string;
   summary?: string;
   paragraphs?: string[];
   links?: ToolkitLink[];
   layers?: ToolkitLayerRef[];
-  // points modules
-  layer?: string;
-  noun?: string;
-  labelTemplate?: string;
-  listTemplate?: string;
-  satellite?: { paragraphs: string[]; layers: ToolkitLayerRef[] };
-  extent?: { url: string; stroke?: string; strokeWidth?: number };
-  series?: ToolkitSeries;
 }
 
 export interface ToolkitConfig {

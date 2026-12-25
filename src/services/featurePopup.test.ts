@@ -18,7 +18,9 @@ const f = (props: Record<string, unknown>, id: string | null = null) => ({ id, p
 describe("effectivePopup", () => {
   const kml = { type: "kml", url: "u", format: "kml" } as const;
   const wms = { type: "arcgis-mapserver", url: "u" } as const;
-  it("gives KML and snapshot vectors their name and description by default", () => {
+  it("gives KML and shipped vector and point files their name and description by default", () => {
+    const pts = { type: "snapshot-points", file: "a.json", records: "r" } as const;
+    expect(effectivePopup({ source: pts })).toEqual(effectivePopup({ source: kml }));
     expect(effectivePopup({ source: kml })).toEqual({ title: ["{name}", "{@id}"], description: "html" });
     expect(effectivePopup({ source: kml, popup: { description: false } })?.description).toBe(false);
     expect(effectivePopup({ source: kml, popup: { title: ["{x}"] } })?.title).toEqual(["{x}"]);

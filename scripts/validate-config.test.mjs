@@ -50,30 +50,20 @@ describe("crossChecks", () => {
 });
 
 describe("toolkitChecks", () => {
-  const sources = new Map([
-    ["a", { type: "arcgis-mapserver" }],
-    ["pts", { type: "snapshot-points" }],
-  ]);
+  const sources = new Map([["a", { type: "arcgis-mapserver" }]]);
   const app = { toolkitFile: "toolkit.json" };
   const ok = () => ({
-    modules: [
-      { id: "w", type: "services", layers: [{ layer: "a" }] },
-      { id: "p", type: "points", layer: "pts", series: { graphs: [{ id: "g1" }, { id: "g2" }] } },
-    ],
+    modules: [{ id: "w", type: "services", layers: [{ layer: "a" }] }],
   });
   it("accepts a consistent file", () => {
     expect(toolkitChecks(app, ok(), sources)).toEqual([]);
   });
-  it("catches unknown layers, wrong layer type, duplicates and a missing file", () => {
+  it("catches unknown layers, duplicates and a missing file", () => {
     const d = ok();
     d.modules[0].layers.push({ layer: "nope" });
-    d.modules[1].layer = "a";
-    d.modules[1].series.graphs[1].id = "g1";
     d.modules.push({ id: "w", type: "links" });
     expect(toolkitChecks(app, d, sources)).toEqual([
       'toolkit.json module "w": unknown layer "nope"',
-      'toolkit.json module "p": layer "a" is not a snapshot-points layer',
-      'toolkit.json module "p": duplicate graph id "g1"',
       'toolkit.json: duplicate module id "w"',
     ]);
     expect(toolkitChecks(app, undefined, sources)).toEqual(["app.json toolkitFile: toolkit.json not found"]);

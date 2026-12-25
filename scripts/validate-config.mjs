@@ -232,8 +232,7 @@ export function userDataChecks(app, ud) {
 }
 
 /**
- * Toolkit modules: the file app.json names exists, module ids are unique, every layer a module names exists,
- * a points module's layer is a snapshot-points layer, and graph ids are unique within a module.
+ * Toolkit modules: the file app.json names exists, module ids are unique and every layer a module names exists.
  * @param {Map<string, { type: string }>} layerSources layer id -> source
  */
 export function toolkitChecks(app, toolkit, layerSources) {
@@ -249,21 +248,8 @@ export function toolkitChecks(app, toolkit, layerSources) {
     const where = `${file} module "${m.id}"`;
     if (seen.has(m.id)) errors.push(`${file}: duplicate module id "${m.id}"`);
     seen.add(m.id);
-    const refs = [
-      ...(m.layers ?? []).map((r) => r.layer),
-      ...(m.satellite?.layers ?? []).map((r) => r.layer),
-      ...(m.layer ? [m.layer] : []),
-    ];
-    for (const id of refs) if (!layerSources.has(id)) errors.push(`${where}: unknown layer "${id}"`);
-    if (m.type === "points") {
-      if (m.layer && layerSources.get(m.layer) && layerSources.get(m.layer).type !== "snapshot-points")
-        errors.push(`${where}: layer "${m.layer}" is not a snapshot-points layer`);
-      const gids = new Set();
-      for (const g of m.series?.graphs ?? []) {
-        if (gids.has(g.id)) errors.push(`${where}: duplicate graph id "${g.id}"`);
-        gids.add(g.id);
-      }
-    }
+    for (const { layer } of m.layers ?? [])
+      if (!layerSources.has(layer)) errors.push(`${where}: unknown layer "${layer}"`);
   }
   return errors;
 }

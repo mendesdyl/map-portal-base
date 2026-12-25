@@ -60,7 +60,7 @@ export const DEFAULT_LIVE_MAX_AGE_HOURS = 72;
 export const DEFAULT_TOLERANCE_PX = 8;
 export const DEFAULT_MAX_RECORDS = 5;
 
-const isVectorFile = (t: string) => t === "kml" || t === "snapshot-vector";
+const isVectorFile = (t: string) => t === "kml" || t === "snapshot-vector" || t === "snapshot-points";
 
 /** The popup settings that apply to a layer, or null when a click on it shows nothing. */
 export function effectivePopup(cfg: Pick<LayerConfig, "popup" | "source">): PopupConfig | null {

@@ -1,7 +1,6 @@
 // Vector features under a click, for the point popup. Reads what is already on the map (KML placemarks,
 // GeoJSON snapshots, ArcGIS FeatureServer features): no refetch. Layers are found by the `uid` layerSync sets.
-// Skipped: layers that claim their own clicks (My data) and pickable record layers (toolkit EPA/SDD), which
-// keep their own behaviour.
+// Skipped: layers that claim their own clicks (My data).
 import Feature, { type FeatureLike } from "ol/Feature";
 import type { Geometry } from "ol/geom";
 import type OlMap from "ol/Map";
@@ -60,7 +59,6 @@ export function featureHitsAt(map: OlMap, pixel: number[], enabled: (uid: string
       layerFilter: (l) =>
         l.getVisible() &&
         l.get("claimsClicks") !== true &&
-        !l.get("pickLayerId") &&
         typeof l.get("uid") === "string" &&
         enabled(l.get("uid") as string),
     },

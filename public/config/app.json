@@ -34,14 +34,6 @@
       "queryWaitMs": 3000
     },
     "windows": {
-      "toolkitchart": {
-        "width": 640,
-        "height": 480,
-        "minWidth": 340,
-        "minHeight": 300,
-        "phoneHeight": "70vh",
-        "anchor": "right"
-      },
       "palette": {
         "width": 480,
         "height": 600,

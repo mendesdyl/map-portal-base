@@ -2,9 +2,10 @@
 // its colour bar; only one entry is open at a time (accordion, see legendAccordion.ts).
 import { html, css, nothing, type PropertyValues } from "lit";
 import { CwElement } from "./base";
-import type { AppState, LayerConfig, LayerInstance } from "../core/types";
+import type { AppState, LayerConfig, LayerInstance, PointClasses } from "../core/types";
 import { removeLayers, selectLayer } from "../core/actions";
 import { legendCaption, legendUrl } from "../services/legend";
+import { classRange } from "../services/pointClasses";
 import { userDataTools } from "../map/userData";
 import type { UserLayer } from "../services/userDataStore";
 import { resolveUi } from "../core/ui";
@@ -225,8 +226,9 @@ export class CwLegend extends CwElement {
                 const own = crop !== null || repainted || misleading || picture;
                 const url = open && !own ? legendUrl(drawn, inst, s, this.ctx.config.app) : null;
                 const file = open ? legendCaption(drawn, inst, s) : null;
+                const classes = drawn.source.type === "snapshot-points" ? drawn.source.classes : undefined;
                 // A stand-in that draws its own colours has no scale we can show.
-                const noScale = open && !own && !url && drawn !== cfg;
+                const noScale = open && !own && !url && !classes && drawn !== cfg;
                 const units = cfg.style?.units;
                 const panelId = `leg-${inst.uid}`;
                 return html`<li class=${sel ? "sel" : ""}>
@@ -251,6 +253,7 @@ export class CwLegend extends CwElement {
                   </div>
                   <div id=${panelId} ?hidden=${!open}>
                     ${own ? this.ownScale(cfg, inst, crop) : nothing}
+                    ${open && classes ? this.classRows(classes) : nothing}
                     ${
                       noScale
                         ? html`<p class="muted no-scale">
@@ -318,6 +321,23 @@ export class CwLegend extends CwElement {
         ${TIP_TEXT}
       </div>
     </section>`;
+  }
+
+  /** The colour classes of a point layer, one row each. */
+  private classRows(c: PointClasses) {
+    const row = (color: string, label: string, range = "") =>
+      html`<li>
+        <span class="swatch" style=${`background:${color}`} aria-hidden="true"></span>
+        <span>${label}</span>
+        ${range ? html`<span class="muted">${range}</span>` : nothing}
+      </li>`;
+    return html`<figure class="classes">
+      ${c.title ? html`<figcaption>${c.title}</figcaption>` : nothing}
+      <ul>
+        ${c.breaks.map((b) => row(b.color, b.label, classRange(b, c.unit)))}
+        ${c.missing ? row(c.missing.color, c.missing.label) : nothing}
+      </ul>
+    </figure>`;
   }
 
   /** Our own colour bar (cropped to `crop` if set), in place of the server's legend image. */
@@ -389,6 +409,25 @@ export class CwLegend extends CwElement {
       }
       li.sel {
         border-color: var(--cw-accent);
+      }
+      .classes ul {
+        justify-items: start;
+        overflow: visible;
+      }
+      .classes li {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 0;
+        font-size: 12px;
+      }
+      .swatch {
+        inline-size: 12px;
+        block-size: 12px;
+        flex: none;
+        border: 1px solid var(--cw-border);
+        border-radius: 50%;
+        forced-color-adjust: none;
       }
       .chip {
         display: flex;
