@@ -9,19 +9,25 @@ interface UsgsSeries {
 
 /**
  * Readings from a USGS `nwis/iv` JSON answer (the newest value of each series with one). A site without any has
- * an empty list of series.
+ * an empty list of series. Throws when there are series and none of them can be read.
  */
 export function parseUsgsIv(json: unknown): Reading[] {
   const series = (json as { value?: { timeSeries?: unknown } } | null)?.value?.timeSeries;
   if (!Array.isArray(series)) throw new Error("no time series in the answer");
   const out: Reading[] = [];
+  let unreadable = 0;
   for (const ts of series as UsgsSeries[]) {
     const nodata = Number(ts.variable?.noDataValue);
-    const values = ts.values?.[0]?.value ?? [];
-    const last = values[values.length - 1];
+    const values = ts.values?.[0]?.value;
+    if (Array.isArray(values) && !values.length) continue;
+    const last = values?.[values.length - 1];
     const value = Number(last?.value);
     const time = Date.parse(String(last?.dateTime ?? ""));
-    if (!last || !Number.isFinite(value) || value === nodata || !Number.isFinite(time)) continue;
+    if (last && value === nodata) continue;
+    if (!last || !Number.isFinite(value) || !Number.isFinite(time)) {
+      unreadable++;
+      continue;
+    }
     const name = String(ts.variable?.variableName ?? "");
     out.push({
       label: name.split(",")[0]?.trim() ?? "",
@@ -30,6 +36,7 @@ export function parseUsgsIv(json: unknown): Reading[] {
       time,
     });
   }
+  if (unreadable && !out.length) throw new Error("the readings in the answer cannot be read");
   return out;
 }
 
@@ -46,11 +53,13 @@ export function parseCoopsLatest(json: unknown, units: string): Reading[] {
   if (/^\s*No data was found/i.test(message)) return []; // a station that has nothing, not a failure
   if (error) throw new Error(message || "an error without a message");
   if (!Array.isArray(data)) throw new Error("no data in the answer");
+  if (!data.length) return [];
   const last = data[data.length - 1];
+  if (typeof last?.v === "string" && last.v.trim() === "") return []; // it measured nothing then
   const value = Number(last?.v);
   const time = Date.parse(`${String(last?.t ?? "").replace(" ", "T")}Z`);
-  if (!last || String(last.v ?? "").trim() === "" || !Number.isFinite(value) || !Number.isFinite(time))
-    return [];
+  if (!Number.isFinite(value) || !Number.isFinite(time))
+    throw new Error("the reading in the answer cannot be read");
   return [{ label: "", value, units, time }];
 }
 

@@ -23,8 +23,9 @@ export const MISSING = "The data file of this layer is missing.";
  */
 export async function snapshotMissing(snapshots: SnapshotClient, file: string): Promise<string | null> {
   const index = await snapshots.index();
-  if (!index?.files) return null;
-  return Object.hasOwn(index.files, file) ? null : MISSING;
+  const files: unknown = index?.files;
+  if (!files || typeof files !== "object" || Array.isArray(files)) return null;
+  return Object.hasOwn(files, file) ? null : MISSING;
 }
 
 export const snapshotVectorAvailability: Readonly<AvailabilityProvider> = {

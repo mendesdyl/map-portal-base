@@ -33,7 +33,22 @@ describe("parseColormap", () => {
     expect(map.classOf(200, 200, 200)).toBeNull();
     expect(map.classOf(0, 0, 0)).toBeNull();
   });
-  it("rejects other text", () => {
+  it("knows the colours that stand for no value from those of another map", () => {
+    const map = parseColormap(SST);
+    expect(map.noValue(0, 0, 0)).toBe(true);
+    expect(map.noValue(45, 0, 28)).toBe(false); // has a value
+    expect(map.noValue(200, 200, 200)).toBe(false); // not in the map
+    const cloud = CHL.replace(
+      "</Entries>",
+      `<ColorMapEntry rgb="250,250,250" value="Cloud" ref="9"/></Entries>`,
+    );
+    expect(parseColormap(cloud).classOf(250, 250, 250)).toBeNull();
+    expect(parseColormap(cloud).noValue(250, 250, 250)).toBe(true);
+  });
+  it("rejects other text, and a map that was cut off", () => {
     expect(() => parseColormap("<html/>")).toThrow();
+    expect(() => parseColormap("<ColorMaps><ColorMap></ColorMap></ColorMaps>")).toThrow();
+    for (const xml of [SST, CHL])
+      expect(() => parseColormap(xml.slice(0, xml.lastIndexOf("</")))).toThrow("Not a whole");
   });
 });

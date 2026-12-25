@@ -3,6 +3,7 @@
 // `loadDescription` fetches, sanitises every piece of
 // markup with services/sanitizeHtml and keeps successful answers for the session.
 import type { ServiceDescription } from "../core/types";
+import { reportedError } from "./errorReport";
 import { plainTextHtml, sanitizeHtml } from "./sanitizeHtml";
 
 export interface ParsedDescription {
@@ -26,14 +27,26 @@ function extentOf(v: unknown[]): [number, number, number, number] | undefined {
   return n.length === 4 && n.every(Number.isFinite) ? (n as [number, number, number, number]) : undefined;
 }
 
+/** An answer for programs, not words for people. */
+function isData(text: string): boolean {
+  if (/^\s*<\?xml/i.test(text) || reportedError(text)) return true;
+  if (!/^\s*[{[]/.test(text)) return false;
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Worldview's metadata text. Its server answers 200 with a whole "Page not found" page for a wrong path,
- * so anything that is a full document rather than a fragment is rejected. Relative link and image
- * addresses are resolved against `base`.
+ * so anything that is a full document rather than a fragment is rejected, and so are JSON and an XML report.
+ * Relative link and image addresses are resolved against `base`.
  */
 export function parseWorldviewHtml(text: string, base: string): ParsedDescription {
-  if (!text.trim() || /<!doctype|<html[\s>]|<title>|page not found/i.test(text))
-    throw new Error("not a description");
+  if (!text.trim() || /<!doctype|<html[\s>]|<title>|page not found/i.test(text) || isData(text))
+    throw new Error(reportedError(text) ?? "not a description");
   const html = text.replace(
     /\b(href|src)\s*=\s*(["'])(.*?)\2/gi,
     (all, attr: string, q: string, value: string) => {

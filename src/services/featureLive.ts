@@ -2,6 +2,7 @@
 // fetch, so the service must allow browsers to read it. How an answer is read depends on the service: a
 // feature registers a reader, and the layer's `popup.live.parser` names it. A failure is said, never dropped.
 import { answerOf, failed, type Answer } from "../core/answer";
+import { readList } from "./errorReport";
 import type { LiveRequest } from "./featurePopup";
 import { formatUtc } from "./featurePopup";
 import { REQUEST_LIMIT_MS, whyNoAnswer, within } from "./request";
@@ -56,7 +57,11 @@ export async function fetchLive(
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     });
-    return answerOf(liveLines(read(json, req), req, now));
+    const readable = (r: unknown) => {
+      const { value, time } = Object(r) as Partial<Reading>;
+      return Number.isFinite(value) && Number.isFinite(time) ? (r as Reading) : null;
+    };
+    return answerOf(liveLines(readList(read(json, req), readable, "readings"), req, now));
   } catch (e) {
     return failed(whyNoAnswer(e));
   }
