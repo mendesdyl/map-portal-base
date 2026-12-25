@@ -66,6 +66,16 @@ test.describe("layer catalogue", () => {
     await expect(pick).toHaveAttribute("title", "Service gone (test)");
   });
 
+  test("a layer in the address that nothing here can draw says so on the page", async ({ page }) => {
+    await prepare(page);
+    await editLayer(page, "reference", "time-zones", (l) => {
+      l["source"] = { type: "unheard-of" };
+    });
+    await openApp(page, "?l=time-zones");
+    // Said while the portal started, before the element that shows messages was there.
+    await expect(page.locator("mp-status")).toContainText('Time zones: no renderer for "unheard-of" yet');
+  });
+
   test("layer drawer has no serious accessibility violations with the full tree open", async ({ page }) => {
     await openApp(page);
     await page.keyboard.press("l");

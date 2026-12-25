@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Whole portals, two on one page: each with its own config, features and state, and each one gone for good
 // after dispose().
+import VectorLayer from "ol/layer/Vector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pinsFeature } from "./fixtures/pinsFeature";
 import { layerTools, standardPanels, standardSources, startPortal, type Feature, type Portal } from "./index";
@@ -54,17 +55,28 @@ function site(title: string, layers: LayerConfig[], app: object = {}) {
 let sites: Record<string, Record<string, unknown>>;
 let portals: Portal[];
 let asked: string[];
+/** Paths that get no answer until `release` is called with them. */
+let held: Set<string>;
+let release: (path: string) => void;
+/** The signals the requests were sent with. */
+let signals: Map<string, AbortSignal | null | undefined>;
 
 beforeEach(() => {
   portals = [];
   asked = [];
+  held = new Set();
+  signals = new Map();
+  const waiting = new Map<string, () => void>();
+  release = (path) => waiting.get(path)?.();
   sites = {
     one: site("One", [pins("a"), pins("a2")]),
     two: site("Two", [pins("b", {}, { broken: true })]),
   };
-  vi.stubGlobal("fetch", async (input: string | URL) => {
+  vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     asked.push(url.pathname);
+    signals.set(url.pathname, init?.signal);
+    if (held.has(url.pathname)) await new Promise<void>((done) => waiting.set(url.pathname, done));
     const [, name = "", ...rest] = url.pathname.split("/");
     const body = sites[name]?.[rest.join("/")];
     return body === undefined ? new Response("", { status: 404 }) : Response.json(body);
@@ -196,6 +208,25 @@ describe("two portals on one page", () => {
     localStorage.setItem("mp.serviceKeys.v1", JSON.stringify({ keyed: "from-another-tab" }));
     window.dispatchEvent(new StorageEvent("storage", { key: "mp.serviceKeys.v1" }));
     expect(heard).toEqual(["one"]);
+    // And the second hears its own, by the name it has there.
+    localStorage.setItem("second:mp.serviceKeys.v1", JSON.stringify({ keyed: "for-the-second" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "second:mp.serviceKeys.v1" }));
+    expect(heard).toEqual(["one", "two"]);
+    expect(two.ctx.keys.get("keyed")).toBe("for-the-second");
+  });
+
+  it("show tooltips with ids that do not clash", async () => {
+    const { one, two } = await startTwo();
+    const ids = [one, two].map(({ mount }) => {
+      const units = document.createElement("span");
+      units.dataset["tip"] = "meters";
+      mount.querySelector(".mp-portal")!.append(units);
+      units.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }));
+      const bubble = mount.querySelector('[role="tooltip"]')!;
+      expect(bubble.textContent).toBe("meters");
+      return bubble.id;
+    });
+    expect(new Set(ids).size).toBe(2);
   });
 
   it("only the one that owns the address reads and writes it", async () => {
@@ -280,6 +311,15 @@ describe("a source type that a feature brings", () => {
       ["error", expect.stringContaining('"unheard-of"')],
     ]);
   });
+
+  it("shows on the page what was said while the portal started", async () => {
+    sites["one"] = site("One", [pins("odd", {}, { type: "unheard-of" })]);
+    window.history.replaceState(null, "", "/?l=odd");
+    const { mount } = await start("one");
+    const status = shellRoot(mount).querySelector("mp-status")!;
+    await (status as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    expect(status.shadowRoot!.querySelector('[role="status"]')!.textContent).toContain('"unheard-of"');
+  });
 });
 
 describe("map tools", () => {
@@ -330,6 +370,89 @@ describe("starting", () => {
     await expect(start("missing", { mount })).rejects.toThrow("HTTP 404");
     expect([...mount.children]).toEqual([p]);
     await start("one", { mount }); // the id and the address are free
+  });
+
+  it("refuses a mount that is not there, or not in the page", async () => {
+    const nowhere = { configUrl: "https://sites.test/one/config/", features: standard() };
+    await expect(startPortal({ ...nowhere, mount: null as never })).rejects.toThrow("mount");
+    const loose = document.createElement("div");
+    await expect(startPortal({ ...nowhere, mount: loose })).rejects.toThrow("not in the page");
+    expect(loose.childElementCount).toBe(0);
+    expect(asked).toEqual([]);
+  });
+
+  it("can be called off with a signal, which frees the mount, the id and the address at once", async () => {
+    held.add("/one/config/app.json"); // never arrives
+    const mount = newMount();
+    const abort = new AbortController();
+    const starting = start("one", { mount, signal: abort.signal });
+    expect(mount.querySelector(".mp-portal")).not.toBeNull();
+    const why = new Error("the user went elsewhere");
+    abort.abort(why);
+    expect(mount.childElementCount).toBe(0);
+    await expect(starting).rejects.toBe(why);
+    expect(signals.get("/one/config/app.json")?.aborted).toBe(true);
+    held.clear();
+    const again = await start("one", { mount });
+    expect(again.ctx.config.app.title).toBe("One");
+  });
+
+  it("starts nothing when the signal has aborted already, and the signal still works later", async () => {
+    const mount = newMount();
+    await expect(start("one", { mount, signal: AbortSignal.abort("no") })).rejects.toBe("no");
+    expect([mount.childElementCount, asked]).toEqual([0, []]);
+    const abort = new AbortController();
+    const { portal } = await start("one", { mount, signal: abort.signal });
+    abort.abort();
+    expect(mount.childElementCount).toBe(0);
+    expect(portal.ctx.scope.signal.aborted).toBe(true);
+    portal.dispose(); // already gone
+  });
+
+  it("stops when the page took its element away, and leaves the address to the next one", async () => {
+    held.add("/one/config/app.json");
+    window.history.replaceState(null, "", "/?l=a");
+    const mount = newMount();
+    const first = start("one", { mount });
+    const seen = expect(first).rejects.toThrow("left the page");
+    mount.remove();
+    sites["other"] = site("Other", [pins("b")]);
+    const { ctx } = await start("other");
+    const search = window.location.search;
+    release("/one/config/app.json");
+    await seen;
+    expect(window.location.search).toBe(search);
+    expect(mount.childElementCount).toBe(0);
+    expect(ctx.scope.signal.aborted).toBe(false);
+  });
+
+  it("gives up on a config that never arrives, and says which file", async () => {
+    vi.useFakeTimers();
+    try {
+      held.add("/one/config/palettes.json");
+      const mount = newMount();
+      const seen = expect(start("one", { mount })).rejects.toThrow(
+        /config\/palettes\.json: no answer within 15 s/,
+      );
+      await vi.advanceTimersByTimeAsync(15_000);
+      await seen;
+      expect(mount.childElementCount).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts without the snapshots when those never arrive", async () => {
+    vi.useFakeTimers();
+    try {
+      held.add("/one/snapshots/latest.json").add("/one/snapshots/coverage.json");
+      const starting = start("one");
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect((await starting).ctx.config.app.title).toBe("One");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("looks for the snapshots beside the config folder", async () => {
@@ -411,5 +534,124 @@ describe("dispose", () => {
     expect(window.location.search).toBe(search);
     expect(document.querySelector("[data-mp-portal]")).toBeNull();
     portal.dispose(); // a second time does nothing
+  });
+
+  /** A feature with a panel and a source type that say when they are taken away. */
+  const noisy = (said: (what: string, portal: Portal["ctx"]["scope"]) => void, broken = false): Feature => ({
+    id: "noisy",
+    setup(api) {
+      let scope: Portal["ctx"]["scope"];
+      api.panel({
+        id: "noisy",
+        label: "Noisy",
+        icon: "help",
+        tag: "x-noisy",
+        order: 1,
+        count: {
+          mode: "badge",
+          get: () => 0,
+          subscribe: (_fn, ctx) => {
+            scope = ctx.scope;
+            return () => said("shell", scope);
+          },
+        },
+      });
+      api.source("noisy", () => ({
+        layer: new VectorLayer(),
+        update() {},
+        dispose() {
+          said("layer", scope);
+          if (broken) throw new Error("stuck");
+        },
+      }));
+    },
+  });
+  const noisySite = () => {
+    sites["one"] = site("One", [pins("x", {}, { type: "noisy" }), pins("y", {}, { type: "noisy" })]);
+    window.history.replaceState(null, "", "/?l=x&l=y");
+  };
+
+  it("takes the shell away before the layers, while the portal is still whole", async () => {
+    noisySite();
+    const said: [string, boolean, boolean][] = [];
+    const feature = noisy((what, { root, signal }) => said.push([what, root.isConnected, signal.aborted]));
+    const { portal } = await start("one", { features: [...standard(), feature] });
+    portal.dispose();
+    expect(said).toEqual([
+      ["shell", true, false],
+      ["layer", true, false],
+      ["layer", true, false],
+    ]);
+  });
+
+  it("takes everything away also when a part cannot clean up, then says so", async () => {
+    noisySite();
+    const said: string[] = [];
+    const { mount, portal, ctx } = await start("one", {
+      features: [...standard(), noisy((what) => said.push(what), true)],
+    });
+    let error: unknown;
+    try {
+      portal.dispose();
+    } catch (e) {
+      error = e;
+    }
+    expect((error as AggregateError).errors.map(String)).toEqual(["Error: stuck", "Error: stuck"]);
+    expect(said).toEqual(["shell", "layer", "layer"]);
+    expect(mount.childElementCount).toBe(0);
+    expect(ctx.scope.signal.aborted).toBe(true);
+    expect(ctx.map.map.getTargetElement()).toBeFalsy();
+    expect(() => portal.dispose()).not.toThrow();
+    await start("one", { mount, features: standard() }); // everything is free again
+  });
+
+  it("lets nothing react to the state or the keys any more", async () => {
+    const tiles = (id: string) => ({ id, title: id, url: `https://t.test/${id}/{z}/{x}/{y}`, maxZoom: 3 });
+    sites["one"] = site("One", [pins("k", { service: "keyed" })], {
+      basemaps: [tiles("light"), tiles("dark")],
+      defaultBasemap: "light",
+    });
+    window.history.replaceState(null, "", "/?l=k");
+    const { portal, ctx } = await start("one");
+    const basemap = ctx.map.map.getLayers().item(0) as import("ol/layer/Tile").default;
+    const setSource = vi.spyOn(basemap, "setSource");
+    const layers = ctx.store.get().layers;
+    // What still holds on to the keys must not matter: only the portal's own parts are looked at.
+    const listeners = vi.spyOn(ctx.keys, "dispose").mockImplementation(() => {});
+    portal.dispose();
+    listeners.mockRestore();
+    ctx.store.update((s) => ({ ...s, basemap: "dark" }));
+    expect(setSource).not.toHaveBeenCalled();
+    ctx.keys.set(ctx.config.services!.get("keyed")!, "a-new-key");
+    expect(ctx.store.get().layers).toBe(layers);
+    ctx.keys.dispose();
+  });
+
+  it("opens nothing afterwards, also when its code arrives late", async () => {
+    sites["one"] = site("One", [pins("a")], { noticesFile: "notices.json", tourFile: "tour.json" });
+    sites["one"]["config/notices.json"] = {
+      notices: [{ id: "n", severity: "info", title: "T", text: "x", dismissible: true }],
+    };
+    sites["one"]["config/tour.json"] = {
+      prompt: {},
+      steps: [{ id: "s", title: "S", text: "x", target: [] }],
+    };
+    window.history.replaceState(null, "", "/?l=a");
+    const { portal, ctx } = await start("one");
+    const { root } = ctx.scope;
+    ctx.tour.start(); // these load their code first
+    portal.dispose();
+    const [{ openKeyDialog }, { showPaletteWindow }] = await Promise.all([
+      import("./ui/tools/mp-key-dialog"),
+      import("./ui/tools/mp-palette-window"),
+      import("./ui/mp-notices"),
+      import("./ui/mp-tour"),
+    ]);
+    openKeyDialog(ctx, ctx.config.services!.get("keyed")!);
+    showPaletteWindow(ctx, ctx.store.get().layers[0]!, ctx.config.layers.get("a")!);
+    await new Promise((done) => setTimeout(done));
+    expect([...root.children].map((el) => el.tagName)).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/MP-(NOTICES|TOUR|KEY-DIALOG|PALETTE-WINDOW)/)]),
+    );
   });
 });

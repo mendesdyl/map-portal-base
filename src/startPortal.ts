@@ -1,7 +1,8 @@
 // Starts one portal in one element: loads its config, builds its state, and puts the map and the shell in it.
 // Everything a portal has hangs on what is made here, so several can live on a page and each can be removed.
 import "./theme.css";
-import { loadConfig } from "./core/config";
+import { runAll } from "./core/cleanup";
+import { fetchJson, loadConfig } from "./core/config";
 import { defaultState } from "./core/initialState";
 import { createStore } from "./core/store";
 import type { ServiceConfig } from "./core/types";
@@ -20,6 +21,7 @@ import {
   watchSubDailyTime,
 } from "./services/latestDates";
 import { createNoticeState } from "./services/noticeState";
+import { REQUEST_LIMIT_MS, within } from "./services/request";
 import { createScope, PORTAL_ATTRIBUTE } from "./services/scope";
 import { createServiceKeys, SERVICE_KEYS_ENTRY } from "./services/serviceKeys";
 import { createSlotIndex } from "./services/slots";
@@ -36,7 +38,10 @@ import { startTips } from "./ui/tooltip";
 import { hasDate } from "./url/codec";
 
 export interface PortalOptions {
-  /** The element the portal goes in. It fills it, so give it a size. What is in it already stays. */
+  /**
+   * The element the portal goes in. It must be in the page (not in a shadow root, where the portal's styles do
+   * not reach). The portal fills it, so give it a size. What is in it already stays.
+   */
   mount: HTMLElement;
   /** Address of the folder with app.json. Snapshots are looked up from the folder above it. */
   configUrl: string;
@@ -49,12 +54,20 @@ export interface PortalOptions {
   id?: string;
   /** Read the state from the page's address and keep it there. Only one portal on a page can. Default true. */
   urlSync?: boolean;
+  /**
+   * Aborting takes the portal away at once, like `dispose()`: while it starts, which then rejects with the
+   * reason of the signal, and afterwards.
+   */
+  signal?: AbortSignal;
 }
 
 export interface Portal {
   /** The portal's parts, as its features see them. */
   readonly ctx: AppContext;
-  /** Takes the portal off the page and stops everything it does. A second call does nothing. */
+  /**
+   * Takes the portal off the page and stops everything it does. A second call does nothing. When a part cannot
+   * clean up, the rest still goes, and then this throws an AggregateError with what went wrong.
+   */
   dispose(): void;
 }
 
@@ -62,7 +75,11 @@ const URL_ATTRIBUTE = "data-mp-url";
 
 /** The portal's element with its map in it. Fails when another portal has the id or the address. */
 function createRoot({ mount, id = "", urlSync = true }: PortalOptions) {
+  // From plain JavaScript, or a `querySelector(…)!` that found nothing.
+  if (!(mount as HTMLElement | null))
+    throw new Error("mount is missing: give the element the portal goes in");
   const page = mount.ownerDocument;
+  if (!page.contains(mount)) throw new Error("the mount element is not in the page");
   if (!/^[\w-]*$/.test(id))
     throw new Error(`the portal id "${id}" may only have letters, digits, "-" and "_"`);
   if (page.querySelector(`[${PORTAL_ATTRIBUTE}="${id}"]`))
@@ -83,16 +100,34 @@ function createRoot({ mount, id = "", urlSync = true }: PortalOptions) {
   return { root, mapEl };
 }
 
+/** A config file, within the time any service gets. */
+async function getConfigFile(url: string, signal: AbortSignal): Promise<unknown> {
+  try {
+    return await within(REQUEST_LIMIT_MS, signal, (s) => fetchJson(url, s));
+  } catch (e) {
+    if ((e as Error | undefined)?.name !== "TimeoutError") throw e;
+    throw new Error(`Failed to load ${url}: ${(e as Error).message}`, { cause: e });
+  }
+}
+
 export async function startPortal(options: PortalOptions): Promise<Portal> {
-  const { mount, id = "", urlSync = true } = options;
+  const { mount, id = "", urlSync = true, signal } = options;
+  signal?.throwIfAborted();
   const registry = createRegistry(options.features); // first: a mistake here must not leave half a portal
   const { root, mapEl } = createRoot(options);
   const abort = new AbortController();
   /** Undone last to first, so nothing is taken away from under something that still uses it. */
   const undo: (() => void)[] = [() => root.remove(), () => abort.abort()];
-  const dispose = () => {
-    for (let fn = undo.pop(); fn; fn = undo.pop()) fn();
+  const dispose = () => runAll(undo.splice(0).reverse());
+  /** For when nobody is there to catch what `dispose()` throws, or something more important is on its way. */
+  const stop = () => {
+    try {
+      dispose();
+    } catch (e) {
+      console.error(e);
+    }
   };
+  signal?.addEventListener("abort", stop, { once: true, signal: abort.signal });
   mount.append(root);
 
   try {
@@ -106,15 +141,25 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
           coverage: ReturnType<typeof loadCoverage>;
         }
       | undefined;
-    const config = await loadConfig(configUrl, undefined, (app) => {
-      const snapshots = createSnapshotClient(new URL("..", configUrl).href, app.snapshotsPath);
-      const latest = loadLatestDates(snapshots);
-      early = { snapshots, latest, coverage: loadCoverage(snapshots, latest) };
+    const get = (url: string) => getConfigFile(url, abort.signal);
+    const config = await loadConfig(configUrl, get, (app) => {
+      const snapshots = createSnapshotClient(new URL("..", configUrl).href, app.snapshotsPath, (url) =>
+        fetch(url, { signal: abort.signal }),
+      );
+      // The portal can do without these, so it does not wait for them longer than for a service.
+      const soon = <T>(work: Promise<T | null>) =>
+        within(REQUEST_LIMIT_MS, abort.signal, () => work).catch(() => null);
+      const latest = loadLatestDates({ latest: () => soon(snapshots.latest()) });
+      const coverage = loadCoverage({ json: (file) => soon(snapshots.json(file)) }, latest);
+      early = { snapshots, latest, coverage };
     });
     if (!early) throw new Error("config loaded without app.json");
     const { snapshots } = early;
     const latest = await early.latest;
     const coverage = await early.coverage;
+    // The page may have moved on meanwhile. From here on nothing waits, so one look is enough.
+    if (!root.isConnected)
+      throw new Error("the portal's element left the page while the portal was starting");
 
     // Theme: "system" leaves CSS to follow prefers-color-scheme (live); dark/light force one.
     const ui = resolveUi(config.app);
@@ -203,7 +248,7 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     undo.push(mountOverlays(ctx, app));
     return { ctx, dispose };
   } catch (e) {
-    dispose();
-    throw e;
+    stop();
+    throw signal?.aborted ? signal.reason : e;
   }
 }

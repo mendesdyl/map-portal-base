@@ -16,8 +16,8 @@ import type { NoticesConfig } from "./notices";
 
 export type Fetcher = (url: string) => Promise<unknown>;
 
-export const fetchJson: Fetcher = async (url) => {
-  const res = await fetch(url);
+export const fetchJson = async (url: string, signal?: AbortSignal): Promise<unknown> => {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) throw new Error(`Failed to load ${url}: HTTP ${res.status}`);
   return res.json();
 };
@@ -34,7 +34,7 @@ interface LayerFile {
  */
 export async function loadConfig(
   folderUrl: string,
-  get: Fetcher = fetchJson,
+  get: Fetcher = (url) => fetchJson(url),
   onApp?: (app: AppConfig) => void,
 ): Promise<Config> {
   const root = folderUrl.replace(/\/?$/, "/");

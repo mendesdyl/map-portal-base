@@ -5,6 +5,7 @@ import LayerGroup from "ol/layer/Group";
 import { defaults as defaultControls, ScaleLine } from "ol/control";
 import { defaults as defaultInteractions } from "ol/interaction/defaults";
 import { fromLonLat, toLonLat } from "ol/proj";
+import { runAll } from "../core/cleanup";
 import type { Store } from "../core/store";
 import type { AppState, Config } from "../core/types";
 import { setView } from "../core/actions";
@@ -97,13 +98,15 @@ export function createMap(
       return () => cursorFns.delete(fn);
     },
     destroy() {
-      unsubView();
-      unsubLayers();
-      unsubBasemap();
-      cursorFns.clear();
-      view.cancelAnimations();
-      map.setTarget(undefined); // before dispose(): this is what takes OL's own listeners off the page
-      map.dispose();
+      runAll([
+        unsubView,
+        unsubLayers,
+        unsubBasemap,
+        () => cursorFns.clear(),
+        () => view.cancelAnimations(),
+        () => map.setTarget(undefined), // before dispose(): this takes OL's own listeners off the page
+        () => map.dispose(),
+      ]);
     },
   };
 }

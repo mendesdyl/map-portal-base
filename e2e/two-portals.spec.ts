@@ -142,6 +142,29 @@ test.describe("two portals side by side", () => {
     expect(await inPortal(page, 0, (c) => c.store.get().layers.length)).toBe(layers);
   });
 
+  test("keys go to the portal that was last pressed, also on plain content", async ({ page }) => {
+    const { one, two } = await openTwo(page);
+    const open = async () => [
+      await inPortal(page, 0, (c) => c.shell.open),
+      await inPortal(page, 1, (c) => c.shell.open),
+    ];
+    const press = async (el: Locator) => {
+      const box = (await el.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    for (const n of [0, 1]) await inPortal(page, n, (c) => c.shell.openPanel(null));
+    await one.locator("#map").focus();
+    await press(two.locator("mp-readout")); // coordinates: nothing there takes the focus
+    await page.keyboard.press("?");
+    await expect.poll(open).toEqual([null, "help"]);
+    await press(two.locator("mp-help-panel p").first());
+    await page.keyboard.press("Escape");
+    await expect.poll(open).toEqual([null, null]);
+    await press(one.locator("mp-readout"));
+    await page.keyboard.press("l");
+    await expect.poll(open).toEqual(["layers", null]);
+  });
+
   test("a click asks that portal's services, and one that fails says so", async ({ page }) => {
     const { one, two } = await openTwo(page);
     await inPortal(page, 1, (c) => c.shell.openPanel(null));

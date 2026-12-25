@@ -3,11 +3,11 @@
 import { covers, nextIndex } from "../core/sourceChain";
 import type { FallbackPolicy, IsoDate, LayerConfig } from "../core/types";
 import type { SourceStatus } from "../services/activeSources";
+import { REQUEST_LIMIT_MS } from "../services/request";
 import type { StatusMessage } from "../services/status";
 import type { TileHealth } from "./registry";
 
 export const DEFAULT_FAILURES = 3;
-export const DEFAULT_TIMEOUT_MS = 15_000;
 /** How long enough refusals wait for the tiles that are still on their way. */
 export const HEAR_OUT_MS = 2000;
 /** How long a layer keeps skipping its own source before asking it again. */
@@ -216,7 +216,7 @@ export class ChainRun {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.moveOn("silent");
-    }, this.o.policy?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    }, this.o.policy?.timeoutMs ?? REQUEST_LIMIT_MS);
   }
 
   private disarm(): void {
@@ -238,7 +238,7 @@ export class ChainRun {
     else
       this.hearingOut ??= setTimeout(
         () => this.moveOn(),
-        Math.min(HEAR_OUT_MS, this.o.policy?.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+        Math.min(HEAR_OUT_MS, this.o.policy?.timeoutMs ?? REQUEST_LIMIT_MS),
       );
   }
 

@@ -2,6 +2,7 @@
 // handles, and applies opacity/visibility/z-index uniformly. A layer with fallbacks is driven by a
 // ChainRun (fallback.ts), which may replace its handle with one for another service.
 import type LayerGroup from "ol/layer/Group";
+import { runAll } from "../core/cleanup";
 import { chainLength, layerVia, serviceOf } from "../core/sourceChain";
 import type { Store } from "../core/store";
 import type { AppState, Config, LayerConfig, LayerInstance } from "../core/types";
@@ -190,10 +191,8 @@ export function syncLayers(
   });
   return () => {
     unsubscribe();
-    for (const entry of entries.values()) {
-      entry.run?.dispose();
-      remove(entry);
-    }
+    const gone = [...entries.values()];
     entries.clear();
+    runAll(gone.flatMap((entry) => [() => entry.run?.dispose(), () => remove(entry)]));
   };
 }
