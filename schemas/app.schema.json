@@ -100,9 +100,6 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 22
-          },
-          "thumbnail": {
-            "type": "string"
           }
         }
       }

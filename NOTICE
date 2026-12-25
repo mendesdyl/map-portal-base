@@ -16,6 +16,13 @@ This product includes software developed by others:
   https://github.com/cure53/DOMPurify
 - Material Icons (Apache-2.0), https://github.com/google/material-design-icons
   (SVG paths in src/ui/icons.ts)
+- cmocean colour maps (MIT), Copyright 2015 Kristen M. Thyng,
+  https://github.com/matplotlib/cmocean (colours in public/config/palettes.json)
+- Turbo colour map (Apache-2.0), Copyright 2019 Google LLC, by Anton Mikhailov
+  (colours in public/config/palettes.json)
+
+This is not an official product of NOAA, NASA or Esri, and is not affiliated
+with or endorsed by any of them.
 
 Map data and imagery are not covered by this product's licence. The layers and
 basemaps of the demo configuration come from NASA GIBS and Esri under their own

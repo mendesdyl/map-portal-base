@@ -20,11 +20,19 @@ function files(path) {
 const isFixture = (path) => rel(path).includes("/fixtures/");
 
 /** Provider names. "firms" is not in "confirms" or "affirms". */
-const PROVIDERS = /noaa|coastwatch|(?<!con|af)firms|erddap|thredds|copernicus/i;
+const PROVIDERS = /noaa|coastwatch|(?<!con|af)firms|erddap|thredds|copernicus|cmems|nesdis/i;
 
 describe("provider names", () => {
   it("knows a provider's name when it sees one", () => {
-    for (const text of ["VIIRS_NOAA20", "CoastWatch", "FIRMS", "/erddap/", "thredds-wms", "Copernicus"])
+    for (const text of [
+      "VIIRS_NOAA20",
+      "CoastWatch",
+      "FIRMS",
+      "/erddap/",
+      "thredds-wms",
+      "Copernicus",
+      "CMEMS",
+    ])
       expect(PROVIDERS.test(text), text).toBe(true);
     for (const text of ["it confirms the choice", "Affirms", "no aapt"])
       expect(PROVIDERS.test(text), text).toBe(false);
@@ -103,7 +111,9 @@ describe("core, time and url are pure", () => {
     walk((node, where) => {
       if (!ts.isIdentifier(node) || EVERYWHERE.has(node.text)) return;
       // A member of something allowed (`url.searchParams`) is fine; what counts is where a chain starts.
-      if (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) return;
+      // `globalThis.document` starts at the DOM all the same.
+      const member = ts.isPropertyAccessExpression(node.parent) && node.parent.name === node;
+      if (member && node.parent.expression.getText() !== "globalThis") return;
       const declared = checker.getSymbolAtLocation(node)?.declarations ?? [];
       if (
         declared.length &&

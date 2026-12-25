@@ -22,7 +22,6 @@ export interface BasemapConfig {
   maxZoom: number;
   /** Optional transparent labels overlay drawn above data layers. */
   labelsUrl?: string;
-  thumbnail?: string;
 }
 
 export interface HostPolicy {

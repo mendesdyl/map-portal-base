@@ -2,7 +2,9 @@
 
 A static map portal for dated satellite imagery and map layers. Everything a site shows (layers, palettes, basemaps, text) is JSON; the code names no data provider. It has no backend: build it and serve the files.
 
-This repository is a starting point for other map sites. The configuration in it is a small demo of public NASA GIBS and Esri layers. It is not affiliated with or endorsed by either.
+This repository is a starting point for other map sites. The configuration in it is a small demo of public NASA GIBS and Esri layers.
+
+This is not an official product of NOAA, NASA or Esri. It is not affiliated with or endorsed by any of them.
 
 ## What it does
 

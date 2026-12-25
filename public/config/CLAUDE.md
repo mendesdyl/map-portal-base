@@ -45,7 +45,7 @@ Shapes are in `src/core/types.ts` and `schemas/layers.schema.json`.
 - `snapshot-vector` and `snapshot-points` name a file under `public/snapshots/`; if it is missing the layer list disables the layer with a reason.
   `snapshot-points` may carry `classes`, whose labels also make the legend.
 - `attribution`: shown in the map's "Source:" line, in draw order after the basemap's, de-duplicated. Keep it short; no trailing full stop.
-- `popup` (and `app.json` `ui.featurePopup`): `kml` and `snapshot-vector` layers show `{name}`/`{@id}` and their sanitised description with no config; other families show nothing until `popup` is set; `popup: false` turns a layer off. Keys: `title` (templates, first non-blank wins), `fields` (`format`, `units`, `split`), `description` (`html`|`fields`|`text`|false), `hide`, `links` (a template that is a single `{field}` is used unencoded), `linksField`, `skip`, `query` (arcgis-mapserver: `layer`, `tolerancePx`, `maxRecords`), `live` (`usgs-iv`|`coops-latest`). Services read by `query`/`live` need their host in `hosts` with `cors: true`.
+- `popup` (and `app.json` `ui.featurePopup`): `kml`, `snapshot-vector` and `snapshot-points` layers show `{name}`/`{@id}` and their sanitised description with no config; other families show nothing until `popup` is set; `popup: false` turns a layer off. Keys: `title` (templates, first non-blank wins), `fields` (`format`, `units`, `split`), `description` (`html`|`fields`|`text`|false), `hide`, `links` (a template that is a single `{field}` is used unencoded), `linksField`, `skip`, `query` (arcgis-mapserver: `layer`, `tolerancePx`, `maxRecords`), `live` (`usgs-iv`|`coops-latest`). Services read by `query`/`live` need their host in `hosts` with `cors: true`.
 
 ## Other files
 

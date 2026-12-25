@@ -11,7 +11,6 @@ import {
   clampDate,
   clampDateTime,
   nowTimeUtc,
-  shortDateLabel,
   stripWindow,
 } from "./dates";
 
@@ -126,13 +125,5 @@ describe("stripWindow", () => {
     expect(stripWindow("2026-12-10", T, 3)).toEqual(["2026-12-09", "2026-12-10", "2026-12-11"]);
     expect(stripWindow("2026-12-10", T, 7)).toHaveLength(7);
     expect(stripWindow("2026-12-14", T, 7)[0]).toBe("2026-12-08");
-  });
-});
-
-describe("shortDateLabel", () => {
-  it("drops the year when it matches the reference date's", () => {
-    expect(shortDateLabel("2026-12-11", "2026-12-13")).toBe("Dec 11");
-    expect(shortDateLabel("2024-12-11", "2026-12-13")).toBe("Dec 11, 2024");
-    expect(shortDateLabel("2026-01-05")).toBe("Jan 5, 2026");
   });
 });

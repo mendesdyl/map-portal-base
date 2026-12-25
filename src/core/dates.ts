@@ -22,19 +22,6 @@ export function parseIsoDate(s: IsoDate, time: IsoTime | null = null): Date {
   return new Date(`${s}T${time ?? "00:00"}:00Z`);
 }
 
-const SHORT = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
-const SHORT_YEAR = new Intl.DateTimeFormat("en", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-/** "Dec 11", or "Dec 11, 2024" when the year differs from `ref`'s (or there is no `ref`). */
-export function shortDateLabel(date: IsoDate, ref?: IsoDate): string {
-  return (ref?.slice(0, 4) === date.slice(0, 4) ? SHORT : SHORT_YEAR).format(parseIsoDate(date));
-}
-
 export function addDays(s: IsoDate, n: number): IsoDate {
   const d = parseIsoDate(s);
   d.setUTCDate(d.getUTCDate() + n);
