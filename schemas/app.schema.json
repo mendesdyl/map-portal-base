@@ -212,10 +212,6 @@
       "type": "string",
       "pattern": "^[^/]+\\.json$"
     },
-    "l2searchFile": {
-      "type": "string",
-      "pattern": "^[^/]+\\.json$"
-    },
     "userDataFile": {
       "type": "string",
       "pattern": "^[^/]+\\.json$"
@@ -428,7 +424,7 @@
         },
         "windows": {
           "type": "object",
-          "description": "Movable windows by id (\"timeseries\", \"l2results\", \"toolkitchart\", \"palette\"). Sizes are CSS px. A user's dragged position and size are remembered for the session.",
+          "description": "Movable windows by id (\"timeseries\", \"toolkitchart\", \"palette\"). Sizes are CSS px. A user's dragged position and size are remembered for the session.",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,

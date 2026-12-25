@@ -43,13 +43,6 @@
       "module": "userData"
     },
     {
-      "id": "l2-button",
-      "title": "Level-1/2 search",
-      "text": "Search swath files by drawing an area on the map. Shortcut: S.",
-      "target": ["cw-app", "button[data-panel='l2search']"],
-      "module": "l2search"
-    },
-    {
       "id": "cart-button",
       "title": "Download cart",
       "text": "Collect data downloads here and open them together. The number shows what is waiting. Shortcut: C.",

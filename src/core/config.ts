@@ -3,7 +3,6 @@
 import type {
   AppConfig,
   Config,
-  L2SearchConfig,
   ToolkitConfig,
   LayerConfig,
   UserDataConfig,
@@ -46,7 +45,6 @@ export async function loadConfig(
     onApp?.(app);
     return Promise.all([
       Promise.all(app.layerFiles.map((f) => get(root + f) as Promise<LayerFile>)),
-      opt<L2SearchConfig>(app.l2searchFile),
       opt<ToolkitConfig>(app.toolkitFile),
       opt<UserDataConfig>(app.userDataFile),
       opt<TourConfig>(app.tourFile),
@@ -55,13 +53,14 @@ export async function loadConfig(
       opt<ServicesConfig>(app.servicesFile),
     ]);
   });
-  const [app, tree, palettes, [files, l2search, toolkit, userData, tour, notices, units, services]] =
-    await Promise.all([
+  const [app, tree, palettes, [files, toolkit, userData, tour, notices, units, services]] = await Promise.all(
+    [
       appP,
       get(`${root}layertree.json`) as Promise<{ groups: LayerTreeNode[] }>,
       get(`${root}palettes.json`) as Promise<{ palettes: PaletteConfig[] }>,
       rest,
-    ]);
+    ],
+  );
   const config = buildConfig(
     app,
     files.flatMap((f) => f.layers),
@@ -70,7 +69,6 @@ export async function loadConfig(
   );
   return {
     ...config,
-    ...(l2search ? { l2search } : {}),
     ...(toolkit ? { toolkit } : {}),
     ...(userData ? { userData } : {}),
     ...(tour ? { tour } : {}),

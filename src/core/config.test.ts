@@ -36,16 +36,6 @@ describe("config", () => {
     expect([...cfg.layers.keys()]).toEqual(["x"]);
     expect(legacyIndex(cfg).get("oldX")).toBe("x");
   });
-  it("loads the L1/L2 search options when app.json names a file", async () => {
-    const l2 = { cgi: { search: "https://x/s", footprint: "https://x/k" }, pageSize: 5, spacecraft: [] };
-    const files: Record<string, unknown> = {
-      "/b/config/app.json": { ...app, l2searchFile: "l2search.json", layerFiles: [] },
-      "/b/config/layertree.json": { groups: [] },
-      "/b/config/palettes.json": { palettes: [] },
-      "/b/config/l2search.json": l2,
-    };
-    expect((await loadConfig("/b", async (u) => files[u])).l2search).toEqual(l2);
-  });
   it("loads the tour and notices when app.json names files", async () => {
     const tour = { prompt: { text: "t", button: "b", dismiss: "d" }, steps: [] };
     const notices = { notices: [] };
@@ -74,7 +64,6 @@ describe("config", () => {
     const full = {
       ...app,
       layerFiles: ["layers/a.json", "layers/b.json"],
-      l2searchFile: "l2.json",
       toolkitFile: "tk.json",
       userDataFile: "ud.json",
       tourFile: "tour.json",
@@ -86,7 +75,6 @@ describe("config", () => {
       "/b/config/palettes.json": { palettes: [] },
       "/b/config/layers/a.json": { layers: [layer("a")] },
       "/b/config/layers/b.json": { layers: [layer("b")] },
-      "/b/config/l2.json": { l2: 1 },
       "/b/config/tk.json": { tk: 1 },
       "/b/config/ud.json": { ud: 1 },
       "/b/config/tour.json": { tour: 1 },
@@ -109,8 +97,8 @@ describe("config", () => {
     release["/b/config/app.json"]!();
     await new Promise((r) => setTimeout(r, 0));
     expect(seen).toEqual([full]);
-    // Second wave: all seven remaining files requested while tree and palettes are still pending.
-    expect(started.length).toBe(10);
+    // Second wave: all six remaining files requested while tree and palettes are still pending.
+    expect(started.length).toBe(9);
     for (const u of Object.keys(release)) release[u]!();
     const c = await p;
     expect([...c.layers.keys()]).toEqual(["a", "b"]);

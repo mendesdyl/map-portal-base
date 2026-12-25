@@ -57,14 +57,6 @@
         "phoneHeight": "70vh",
         "anchor": "right"
       },
-      "l2results": {
-        "width": 720,
-        "height": 560,
-        "minWidth": 360,
-        "minHeight": 280,
-        "phoneHeight": "65vh",
-        "anchor": "center"
-      },
       "toolkitchart": {
         "width": 640,
         "height": 480,
@@ -345,11 +337,9 @@
     "layers/toolkit.json"
   ],
   "modules": {
-    "l2search": true,
     "toolkit": true,
     "userData": true
   },
-  "l2searchFile": "l2search.json",
   "toolkitFile": "toolkit.json",
   "userDataFile": "userdata.json",
   "tourFile": "tour.json",

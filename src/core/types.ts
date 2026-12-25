@@ -191,8 +191,6 @@ export interface AppConfig {
   /** Layer config files under config/, loaded in order and merged. */
   layerFiles: string[];
   modules: Record<string, boolean>;
-  /** Spacecraft/product options of the L1/L2 search (file under config/); absent = no options. */
-  l2searchFile?: string;
   /** Toolkit modules (file under config/); absent = no toolkit. */
   toolkitFile?: string;
   /** Icons, colours and limits of the My data panel (file under config/). */
@@ -636,31 +634,6 @@ export interface PaletteConfig {
   hostStops?: Record<string, string[]>;
 }
 
-/** One selectable product of a spacecraft; sensor/satellite/product go to cwn_L2.cgi as they are. */
-export interface L2Product {
-  id: string;
-  label: string;
-  sensor: string;
-  satellite: string;
-  product: string;
-  /** Extra `region=` parameter (Sentinel-2 uses MGRS). */
-  region?: string;
-}
-
-export interface L2Spacecraft {
-  id: string;
-  label: string;
-  group?: string;
-  products: L2Product[];
-}
-
-/** config/l2search.json */
-export interface L2SearchConfig {
-  cgi: { search: string; footprint: string };
-  pageSize: number;
-  spacecraft: L2Spacecraft[];
-}
-
 // ---------- toolkit.json ----------
 
 export interface ToolkitLink {
@@ -762,8 +735,6 @@ export interface Config {
   tour?: TourConfig;
   /** Notices; undefined when app.json names no `noticesFile`. */
   notices?: NoticesConfig;
-  /** L1/L2 search options; undefined when app.json names no `l2searchFile`. */
-  l2search?: L2SearchConfig;
   layers: Map<string, LayerConfig>;
   tree: LayerTreeNode[];
   palettes: PaletteConfig[];
@@ -807,7 +778,7 @@ export interface AppState {
   date: IsoDate;
   /** Optional time of day for sub-daily layers (GOES 10-minute steps). */
   time: IsoTime | null;
-  /** End of a date range (time series, L2 search). null = single date. */
+  /** End of a date range (time series, downloads). null = single date. */
   dateEnd: IsoDate | null;
   basemap: string;
   /** Bottom → top draw order. */

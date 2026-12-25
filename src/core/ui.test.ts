@@ -152,8 +152,8 @@ describe("resolveWindow", () => {
     );
   });
   it("resolveUi lists every configured window", () => {
-    const ui = resolveUi({ ui: { windows: { l2results: { width: 700 } } } });
-    expect(ui.windows.l2results?.width).toBe(700);
+    const ui = resolveUi({ ui: { windows: { palette: { width: 700 } } } });
+    expect(ui.windows.palette?.width).toBe(700);
   });
 });
 

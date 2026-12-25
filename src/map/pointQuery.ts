@@ -1,6 +1,6 @@
 // Map side of "value at a point": a click (or Enter on the focused map, which asks about the map centre),
 // a one-shot "pick a point" mode for the time-series tool, and the markers that show the chosen points.
-// A click is ignored while a drawing tool is active (an L2 search shape, the download-extent rectangle).
+// A click is ignored while a drawing tool is active (the download-extent rectangle).
 import type OlMap from "ol/Map";
 import Feature from "ol/Feature";
 import Draw from "ol/interaction/Draw";

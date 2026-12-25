@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   crossChecks,
-  l2searchChecks,
   serviceChecks,
   toolkitChecks,
   uniqueIdChecks,
@@ -46,30 +45,6 @@ describe("crossChecks", () => {
       'app.json featuredLayers: unknown layer "missing"',
       'layertree.json g: unknown layer "ghost"',
       'layers/a.json x: palette "nopal" not in palettes.json',
-    ]);
-  });
-});
-
-describe("l2searchChecks", () => {
-  const l2 = () => ({
-    spacecraft: [
-      { id: "a", products: [{ id: "p1" }, { id: "p2" }] },
-      { id: "b", products: [{ id: "p3" }] },
-    ],
-  });
-  it("accepts unique ids", () => {
-    expect(l2searchChecks({ l2searchFile: "l2search.json" }, l2())).toEqual([]);
-  });
-  it("catches duplicates and a missing file", () => {
-    const d = l2();
-    d.spacecraft[1].id = "a";
-    d.spacecraft[1].products[0].id = "p1";
-    expect(l2searchChecks({ l2searchFile: "l2search.json" }, d)).toEqual([
-      'l2search.json: duplicate spacecraft id "a"',
-      'l2search.json: duplicate product id "p1"',
-    ]);
-    expect(l2searchChecks({ l2searchFile: "l2search.json" }, undefined)).toEqual([
-      "app.json l2searchFile: l2search.json not found",
     ]);
   });
 });

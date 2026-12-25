@@ -32,16 +32,6 @@ registerPanel({
   load: () => import("./cw-toolkit-panel"),
 });
 registerPanel({
-  id: "l2search",
-  label: "Level-1/2 search",
-  icon: "footprint",
-  tag: "cw-l2-panel",
-  order: 35,
-  module: "l2search",
-  key: "s",
-  load: () => import("./cw-l2-panel"),
-});
-registerPanel({
   id: "cart",
   label: "Download cart",
   icon: "cart",
