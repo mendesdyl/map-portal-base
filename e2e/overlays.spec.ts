@@ -11,7 +11,7 @@ const KML = (n: number) =>
 
 const features = (page: Page) =>
   page.evaluate(() => {
-    const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+    const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
     let n = 0;
     map.getAllLayers().forEach((l) => {
       const s = (l as unknown as { getSource(): { getFeatures?(): unknown[] } }).getSource();
@@ -46,7 +46,7 @@ test.describe("dated KML overlays", () => {
 
     await page.getByRole("button", { name: "Previous date" }).click();
     await expect.poll(() => features(page)).toBe(0);
-    await expect(page.locator("cw-nodata-notice")).toContainText("has no data for 8 Dec 2026.");
+    await expect(page.locator("mp-nodata-notice")).toContainText("has no data for 8 Dec 2026.");
   });
 });
 
@@ -71,7 +71,7 @@ test.describe("reference layers", () => {
     const q = new URL(own()[0]!).searchParams;
     expect(q.get("f")).toBe("image");
     expect(q.get("time")).toBeNull(); // it has no dates
-    await expect(page.locator("cw-nodata-notice .notice")).toHaveCount(0);
+    await expect(page.locator("mp-nodata-notice .notice")).toHaveCount(0);
   });
 
   test("an ArcGIS feature layer loads the features in view", async ({ page }) => {
@@ -109,7 +109,7 @@ test.describe("snapshot-backed layers", () => {
     await openApp(page, "?v=-68,32,4&d=2026-12-10&l=level");
     const rail = page.getByRole("button", { name: "Layers", exact: true });
     if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("antennas");
     const box = panel.getByRole("button", { name: /^Show Deep Space Network antennas on map$/ });
     await expect(box).toBeDisabled();

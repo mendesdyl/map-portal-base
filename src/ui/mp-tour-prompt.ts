@@ -1,12 +1,12 @@
 // First-visit invitation: "New here? Take a quick tour". Shown until it is dismissed or the tour
 // has been started once (flag in localStorage). Text comes from tour.json.
 import { html, css } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { icon } from "./icons";
 import { TOUR_SEEN_EVENT, markTourSeen, startTour, tourSeen } from "../services/tourState";
 
-export class CwTourPrompt extends CwElement {
-  static override properties = { ...CwElement.properties, shown: { state: true } };
+export class MpTourPrompt extends MpElement {
+  static override properties = { ...MpElement.properties, shown: { state: true } };
   declare shown: boolean;
 
   constructor() {
@@ -47,7 +47,7 @@ export class CwTourPrompt extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
@@ -57,10 +57,10 @@ export class CwTourPrompt extends CwElement {
         align-items: center;
         gap: 8px;
         padding: 6px 6px 6px 12px;
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
       }
       .msg {
         flex: 1 1 auto;
@@ -69,4 +69,4 @@ export class CwTourPrompt extends CwElement {
   ];
 }
 
-customElements.define("cw-tour-prompt", CwTourPrompt);
+customElements.define("mp-tour-prompt", MpTourPrompt);

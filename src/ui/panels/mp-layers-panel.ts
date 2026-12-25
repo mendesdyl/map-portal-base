@@ -1,6 +1,6 @@
 // Layer catalogue: search box over a collapsible tree built from layertree.json.
 import { html, css, nothing, type TemplateResult } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { AppState, LayerConfig, LayerInstance, LayerTreeNode } from "../../core/types";
 import { toggleLayer } from "../../core/actions";
 import { ancestorsOf } from "../../core/layerTree";
@@ -12,13 +12,13 @@ import { layerToolsStyles, renderLayerTools, renderViaBadge } from "../layerCard
 import { registerPanel } from "../panels";
 import { hasInfo, openInfo } from "../tools/infoDialog";
 import { renderVersionTag, versionTagStyles } from "../versionTag";
-import "../cw-date-tag";
-import "../tools/cw-palette-bar";
-import "./cw-active-section";
+import "../mp-date-tag";
+import "../tools/mp-palette-bar";
+import "./mp-active-section";
 
-export class CwLayersPanel extends CwElement {
+export class MpLayersPanel extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     query: { state: true },
     unavailable: { state: true },
   };
@@ -71,7 +71,7 @@ export class CwLayersPanel extends CwElement {
       .find((el) => el.dataset.layer === target.id)
       ?.closest("li");
     if (!row) return;
-    const bar = row.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>("cw-palette-bar");
+    const bar = row.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>("mp-palette-bar");
     void (bar?.updateComplete ?? Promise.resolve()).then(() =>
       requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" })),
     );
@@ -156,10 +156,10 @@ export class CwLayersPanel extends CwElement {
         }}
       >
         ${renderVersionTag(layerVia(cfg, source?.index ?? 0))}
-        <cw-date-tag .ctx=${this.ctx} .layer=${cfg}></cw-date-tag>
+        <mp-date-tag .ctx=${this.ctx} .layer=${cfg}></mp-date-tag>
         ${inst ? renderViaBadge(this.ctx, inst, cfg) : nothing}
       </div>
-      ${on ? html`<cw-palette-bar .ctx=${this.ctx} .layerId=${cfg.id}></cw-palette-bar>` : nothing}
+      ${on ? html`<mp-palette-bar .ctx=${this.ctx} .layerId=${cfg.id}></mp-palette-bar>` : nothing}
       ${
         // The row's own (i) button already opens the layer description, so the tool row leaves it out.
         inst ? renderLayerTools(this.ctx, inst, cfg, { omit: hasInfo(cfg) ? ["info"] : [] }) : nothing
@@ -219,12 +219,12 @@ export class CwLayersPanel extends CwElement {
             ? html`<div class="tree">${config.tree.map((n) => this.node(n, insts, 0))}</div>`
             : html`<p class="muted hint">No layers configured.</p>`
       }
-      <cw-active-section .ctx=${this.ctx}></cw-active-section>
+      <mp-active-section .ctx=${this.ctx}></mp-active-section>
     `;
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
@@ -237,12 +237,12 @@ export class CwLayersPanel extends CwElement {
         align-items: center;
         gap: 8px;
         padding: 8px 12px;
-        background: var(--cw-surface);
-        border-block-end: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border-block-end: 1px solid var(--mp-border);
         z-index: 1;
       }
       .search svg {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .search input {
         flex: 1;
@@ -261,7 +261,7 @@ export class CwLayersPanel extends CwElement {
         padding-inline-start: 8px;
       }
       details {
-        border-block-end: 1px solid var(--cw-border-soft);
+        border-block-end: 1px solid var(--mp-border-soft);
       }
       details details {
         border: 0;
@@ -284,7 +284,7 @@ export class CwLayersPanel extends CwElement {
         content: "";
         inline-size: 6px;
         block-size: 6px;
-        border: solid var(--cw-fg-muted);
+        border: solid var(--mp-fg-muted);
         border-width: 0 2px 2px 0;
         transform: rotate(-45deg);
         transition: transform 100ms;
@@ -293,15 +293,15 @@ export class CwLayersPanel extends CwElement {
         transform: rotate(45deg);
       }
       summary:hover {
-        background: var(--cw-hover);
+        background: var(--mp-hover);
       }
       .count {
         margin-inline-start: auto;
         min-inline-size: 20px;
         padding: 0 6px;
         border-radius: 999px;
-        background: var(--cw-accent);
-        color: var(--cw-on-accent);
+        background: var(--mp-accent);
+        color: var(--mp-on-accent);
         font-size: 11px;
         text-align: center;
       }
@@ -318,11 +318,11 @@ export class CwLayersPanel extends CwElement {
         scroll-margin-block-end: 8px;
       }
       .row:hover {
-        background: var(--cw-hover);
+        background: var(--mp-hover);
       }
       .row.on,
       .row.on:hover {
-        background: var(--cw-accent-bg);
+        background: var(--mp-accent-bg);
       }
       /* The view toggle: eye plus name in one button, so the whole of it is the click target; the
          (i) button and the colour bar are separate controls beside and below it. */
@@ -348,17 +348,17 @@ export class CwLayersPanel extends CwElement {
         flex: none;
         inline-size: 18px;
         block-size: 18px;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .row.on .pick svg.icon {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
       }
       .row.on .pick .name {
         font-weight: 600;
       }
       .row .pick:disabled {
         cursor: default;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .row .badge {
         grid-column: 2;
@@ -378,7 +378,7 @@ export class CwLayersPanel extends CwElement {
       }
       /* Red enough to notice, no louder than the others; the date tag and the label say it in words. */
       .row .info.no-data {
-        color: var(--cw-error);
+        color: var(--mp-error);
       }
       /* Under the name, lined up with it (eye 18px + 8px gap). Takes no room when empty. */
       .row .meta {
@@ -399,7 +399,7 @@ export class CwLayersPanel extends CwElement {
       }
       /* The colour bar and the tool row take full-width lines of their own below; a hidden bar
          leaves no gap. */
-      .row cw-palette-bar,
+      .row mp-palette-bar,
       .row .layer-tools {
         grid-column: 1 / -1;
       }
@@ -439,5 +439,5 @@ function countActive(n: LayerTreeNode, active: ReadonlyMap<string, unknown>): nu
   );
 }
 
-customElements.define("cw-layers-panel", CwLayersPanel);
-registerPanel({ id: "layers", label: "Layers", icon: "layers", tag: "cw-layers-panel", order: 10, key: "l" });
+customElements.define("mp-layers-panel", MpLayersPanel);
+registerPanel({ id: "layers", label: "Layers", icon: "layers", tag: "mp-layers-panel", order: 10, key: "l" });

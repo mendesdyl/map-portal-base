@@ -76,7 +76,7 @@ export async function openApp(page: Page, query = ""): Promise<void> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`/${query}`);
-  await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+  await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
   await waitForRender(page);
   expect(errors, "uncaught page errors").toEqual([]);
 }
@@ -86,7 +86,7 @@ export async function waitForRender(page: Page, timeout = 20_000): Promise<void>
   await page.evaluate(
     (ms) =>
       new Promise<void>((resolve, reject) => {
-        const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+        const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
         const t = setTimeout(() => reject(new Error("map did not finish rendering")), ms);
         map.once("rendercomplete", () => {
           clearTimeout(t);
@@ -122,7 +122,7 @@ export async function paintedFraction(page: Page): Promise<number> {
 
 export async function state(page: Page) {
   return page.evaluate(() =>
-    (window as unknown as { __cw: { store: { get(): unknown } } }).__cw.store.get(),
+    (window as unknown as { __mp: { store: { get(): unknown } } }).__mp.store.get(),
   ) as Promise<{
     date: string;
     dateEnd: string | null;
@@ -135,14 +135,14 @@ export async function state(page: Page) {
 
 /** Show the date bar's To control (the calendar button) if it is hidden; returns the To input. */
 export async function openTo(page: Page) {
-  const toggle = page.locator("cw-datebar .to-toggle");
+  const toggle = page.locator("mp-datebar .to-toggle");
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   return page.getByLabel("To", { exact: true });
 }
 
 /** Expand the legend if it is collapsed (it loads collapsed, see app.json ui.legend.startCollapsed). Returns the legend locator. */
 export async function expandLegend(page: Page) {
-  const legend = page.locator("cw-legend");
+  const legend = page.locator("mp-legend");
   const toggle = legend.getByRole("button", { name: /^Legend/ }).first();
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -162,7 +162,7 @@ export async function setLayer(scope: Locator | Page, title: string, on: boolean
 }
 
 /** The "On the map" section at the bottom of the Layers panel. */
-export const onTheMap = (page: Page) => page.locator("cw-active-section");
+export const onTheMap = (page: Page) => page.locator("mp-active-section");
 
 /**
  * Make sure the "On the map" section is open (via the Active layers rail button when the drawer is

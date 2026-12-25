@@ -1,11 +1,11 @@
 // Base for components that show the user's own layers: re-renders when that store changes (it is not part
-// of AppState, so CwElement's own subscription does not see it).
-import { CwElement } from "../base";
+// of AppState, so MpElement's own subscription does not see it).
+import { MpElement } from "../base";
 import type { AppState } from "../../core/types";
 import { userDataTools, type UserDataTools } from "../../map/userData";
 import type { UserLayer } from "../../services/userDataStore";
 
-export abstract class UserDataElement extends CwElement {
+export abstract class UserDataElement extends MpElement {
   private offUser: (() => void) | null = null;
 
   protected get tools(): UserDataTools | undefined {

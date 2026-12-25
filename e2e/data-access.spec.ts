@@ -31,7 +31,7 @@ async function bbox(menu: Locator): Promise<[number, number, number, number]> {
 async function openActive(page: Page) {
   const btn = page.getByRole("button", { name: "Active layers" });
   if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();
-  return page.locator("cw-active-section");
+  return page.locator("mp-active-section");
 }
 
 test.beforeEach(async ({ page }) => {
@@ -120,8 +120,8 @@ test.describe("data access: download menu", () => {
     await expect(menu.getByLabel("World picture URL")).toContainText("TIME=2026-12-10");
     await page.evaluate(() =>
       (
-        window as unknown as { __cw: { store: { update(f: (s: { date: string }) => object): void } } }
-      ).__cw.store.update((s) => ({ ...s, date: "2026-12-09" })),
+        window as unknown as { __mp: { store: { update(f: (s: { date: string }) => object): void } } }
+      ).__mp.store.update((s) => ({ ...s, date: "2026-12-09" })),
     );
     await expect(menu.getByLabel("World picture URL")).toContainText("TIME=2026-12-09");
   });
@@ -144,7 +144,7 @@ test.describe("data access: download menu", () => {
       page.evaluate(() =>
         (
           window as unknown as {
-            __cw: {
+            __mp: {
               map: {
                 map: {
                   getLayers(): {
@@ -154,7 +154,7 @@ test.describe("data access: download menu", () => {
               };
             };
           }
-        ).__cw.map.map
+        ).__mp.map.map
           .getLayers()
           .getArray()
           .filter((l) => l.get("role") === "download-extent")
@@ -188,7 +188,7 @@ test.describe("data access: download menu", () => {
     const menu = page.getByRole("dialog", { name: `Download ${SST}` });
     await menu.getByLabel("Drawn rectangle").check();
     await menu.getByRole("button", { name: "Draw on map" }).click();
-    await expect(page.locator("cw-data-menu .menu")).toBeHidden(); // the sheet steps aside while drawing
+    await expect(page.locator("mp-data-menu .menu")).toBeHidden(); // the sheet steps aside while drawing
     const map = page.locator("#map");
     const b = (await map.boundingBox())!;
     const x0 = b.x + b.width * 0.55;
@@ -236,9 +236,9 @@ test.describe("data access: cart", () => {
     const railButton = page.getByRole("button", { name: /^Download cart, 2 items$/ });
     await expect(railButton).toBeVisible();
     await expect(railButton).toContainText("2");
-    await expect(page.locator("cw-app .rail-badge")).toHaveText("2");
+    await expect(page.locator("mp-app .rail-badge")).toHaveText("2");
     await railButton.click();
-    const panel = page.locator("cw-cart-panel");
+    const panel = page.locator("mp-cart-panel");
     await expect(panel.getByRole("heading", { name: "2 items in the cart" })).toBeVisible();
     await expect(panel.getByRole("listitem")).toHaveCount(2);
     await expect(panel.getByRole("listitem").first()).toContainText(`${SST}, 2026-12-10, World picture`);
@@ -257,8 +257,8 @@ test.describe("data access: cart", () => {
 
     // Survives a reload within the session.
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
-    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("cw.cart") ?? "[]").length)).toBe(2);
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("mp.cart") ?? "[]").length)).toBe(2);
     await expect(page.getByRole("button", { name: /^Download cart, 2 items$/ })).toBeVisible();
 
     await page.getByRole("button", { name: /^Download cart/ }).click();
@@ -277,8 +277,8 @@ test.describe("data access: cart", () => {
       await page.evaluate(
         (d) =>
           (
-            window as unknown as { __cw: { store: { update(f: (s: { date: string }) => object): void } } }
-          ).__cw.store.update((s) => ({ ...s, date: d })),
+            window as unknown as { __mp: { store: { update(f: (s: { date: string }) => object): void } } }
+          ).__mp.store.update((s) => ({ ...s, date: d })),
         date,
       );
       await active.getByRole("button", { name: `Add to download cart: ${SST}` }).click();
@@ -287,7 +287,7 @@ test.describe("data access: cart", () => {
     await addTo("2026-12-09");
     await addTo("2026-12-10");
     await page.getByRole("button", { name: /^Download cart/ }).click();
-    const panel = page.locator("cw-cart-panel");
+    const panel = page.locator("mp-cart-panel");
     await panel.getByRole("button", { name: "Download all" }).click();
     await expect(panel.getByRole("status")).toContainText("Started 3 download", { timeout: 5000 });
     const c = (await clicks(page)).filter((x) => x.href.includes("wms.cgi"));

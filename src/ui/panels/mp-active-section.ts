@@ -4,14 +4,14 @@
 // the shared tool row (Edit palette, study layer, info, download, cart).
 // The open state is a browser preference (localStorage), never the URL; the config sets the default.
 import { html, css, nothing, type PropertyValues } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { AppState } from "../../core/types";
 import { clearLayers, moveLayer, removeLayers, selectLayer, updateLayer } from "../../core/actions";
 import { resolveUi } from "../../core/ui";
 import { formatLatest } from "../../services/latestDates";
 import { layerVia } from "../../core/sourceChain";
 import { renderVersionTag, versionTagStyles } from "../versionTag";
-import "../cw-date-tag";
+import "../mp-date-tag";
 import { icon } from "../icons";
 import { layerToolsStyles, renderLayerTools, renderViaBadge } from "../layerCardTools";
 import { startDrag } from "../tools/dragReorder";
@@ -26,10 +26,10 @@ import {
 } from "./activeSectionLogic";
 import "../tools/studyLayer";
 import "../tools/infoDialog";
-import "../tools/cw-palette-bar";
-import "../tools/cw-userdata-active";
+import "../tools/mp-palette-bar";
+import "../tools/mp-userdata-active";
 
-/** Detail of the window event `cw-reveal` the shell sends when a rail button asks to show a section. */
+/** Detail of the window event `mp-reveal` the shell sends when a rail button asks to show a section. */
 export interface RevealDetail {
   panel: string;
   section: string;
@@ -39,8 +39,8 @@ export interface RevealDetail {
 
 const REMOVE_TIP = "Remove this layer from the viewer";
 
-export class CwActiveSection extends UserDataElement {
-  static override properties = { ...CwElement.properties, expanded: { state: true } };
+export class MpActiveSection extends UserDataElement {
+  static override properties = { ...MpElement.properties, expanded: { state: true } };
   declare expanded: boolean;
   private initialised = false;
 
@@ -70,12 +70,12 @@ export class CwActiveSection extends UserDataElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    window.addEventListener("cw-reveal", this.onReveal as EventListener);
+    window.addEventListener("mp-reveal", this.onReveal as EventListener);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    window.removeEventListener("cw-reveal", this.onReveal as EventListener);
+    window.removeEventListener("mp-reveal", this.onReveal as EventListener);
   }
 
   protected override watchesSources(): boolean {
@@ -198,15 +198,15 @@ export class CwActiveSection extends UserDataElement {
       </div>
       <div class="latest">
         ${renderVersionTag(layerVia(cfg, this.ctx.active.get(inst.uid).index))}
-        <cw-date-tag
+        <mp-date-tag
           .ctx=${this.ctx}
           .layer=${cfg}
           .date=${inst.date}
           .fallbackText=${lt ? `Latest: ${formatLatest(lt)}` : undefined}
-        ></cw-date-tag>
+        ></mp-date-tag>
         ${renderViaBadge(this.ctx, inst, cfg)}
       </div>
-      <cw-palette-bar .ctx=${this.ctx} .layerId=${inst.id} .uid=${inst.uid}></cw-palette-bar>
+      <mp-palette-bar .ctx=${this.ctx} .layerId=${inst.id} .uid=${inst.uid}></mp-palette-bar>
       <div class="foot">
         ${renderLayerTools(this.ctx, inst, cfg)}
         <div class="opacity">
@@ -265,12 +265,12 @@ export class CwActiveSection extends UserDataElement {
               </ol>`
             : nothing
         }
-        <cw-userdata-active .ctx=${this.ctx}></cw-userdata-active>
+        <mp-userdata-active .ctx=${this.ctx}></mp-userdata-active>
       </div>`;
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     layerToolsStyles,
     versionTagStyles,
     css`
@@ -281,8 +281,8 @@ export class CwActiveSection extends UserDataElement {
         z-index: 2;
         /* The Layers panel pads its own bottom; keep the footer flush with the scroller's edge. */
         margin-block-end: -16px;
-        background: var(--cw-surface-2);
-        border-block-start: 1px solid var(--cw-border);
+        background: var(--mp-surface-2);
+        border-block-start: 1px solid var(--mp-border);
         box-shadow: 0 -4px 8px -4px rgb(0 0 0 / 0.18);
       }
       :host([hidden]) {
@@ -306,7 +306,7 @@ export class CwActiveSection extends UserDataElement {
         text-align: start;
       }
       .toggle svg {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .btn.small {
         font-size: 12px;
@@ -316,8 +316,8 @@ export class CwActiveSection extends UserDataElement {
         overflow: auto;
         overscroll-behavior: contain;
         scrollbar-width: thin;
-        scrollbar-color: var(--cw-fg-muted) transparent;
-        border-block-start: 1px solid var(--cw-border-soft);
+        scrollbar-color: var(--mp-fg-muted) transparent;
+        border-block-start: 1px solid var(--mp-border-soft);
       }
       .list[hidden] {
         display: none;
@@ -330,23 +330,23 @@ export class CwActiveSection extends UserDataElement {
         gap: 6px;
       }
       li {
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 10px;
         padding: 2px 4px 4px;
-        background: var(--cw-surface);
+        background: var(--mp-surface);
         min-inline-size: 0;
       }
       li.sel {
-        border-color: var(--cw-accent);
+        border-color: var(--mp-accent);
       }
       li[data-dragging] {
         opacity: 0.5;
       }
       li[data-drop="before"] {
-        box-shadow: 0 -3px 0 var(--cw-accent);
+        box-shadow: 0 -3px 0 var(--mp-accent);
       }
       li[data-drop="after"] {
-        box-shadow: 0 3px 0 var(--cw-accent);
+        box-shadow: 0 3px 0 var(--mp-accent);
       }
       .handle {
         touch-action: none;
@@ -391,8 +391,8 @@ export class CwActiveSection extends UserDataElement {
       .latest > .via {
         margin-block-end: 4px;
       }
-      cw-palette-bar {
-        --cw-palette-bar-inset: 8px;
+      mp-palette-bar {
+        --mp-palette-bar-inset: 8px;
       }
       .foot {
         display: flex;
@@ -421,4 +421,4 @@ export class CwActiveSection extends UserDataElement {
   ];
 }
 
-customElements.define("cw-active-section", CwActiveSection);
+customElements.define("mp-active-section", MpActiveSection);

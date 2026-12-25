@@ -101,7 +101,7 @@ async function clickMapCentre(page: Page) {
 
 const highlights = (page: Page) =>
   page.evaluate(() => {
-    const map = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map.map;
+    const map = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map.map;
     const layer = map
       .getLayers()
       .getArray()

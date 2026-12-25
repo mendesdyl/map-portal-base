@@ -1,11 +1,11 @@
 // Status messages, announced politely to screen readers.
 import { html, css } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import type { StatusEntry } from "../services/status";
 import { icon } from "./icons";
 
-export class CwStatus extends CwElement {
-  static override properties = { ...CwElement.properties, entries: { state: true } };
+export class MpStatus extends MpElement {
+  static override properties = { ...MpElement.properties, entries: { state: true } };
   declare entries: StatusEntry[];
   private off: (() => void) | null = null;
   private timers = new Map<number, number>();
@@ -22,7 +22,7 @@ export class CwStatus extends CwElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.off = this.ctx.status.subscribe((l) => {
-      // "No data for this date" messages are shown by cw-nodata-notice, above the date bar.
+      // "No data for this date" messages are shown by mp-nodata-notice, above the date bar.
       this.entries = l.filter((e) => !e.noData);
       // Info messages fade on their own; errors stay until dismissed.
       for (const e of l) {
@@ -71,14 +71,14 @@ export class CwStatus extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
-      /* Centred in the free map area: the shell sets --cw-status-top and --cw-status-start (past the
+      /* Centred in the free map area: the shell sets --mp-status-top and --mp-status-start (past the
          icon groups and the drawer when it is open); the end leaves room for the zoom buttons. */
       :host {
         position: absolute;
-        inset-block-start: var(--cw-status-top, 8px);
-        inset-inline: var(--cw-status-start, 0) 56px;
+        inset-block-start: var(--mp-status-top, 8px);
+        inset-inline: var(--mp-status-start, 0) 56px;
         display: flex;
         justify-content: center;
         pointer-events: none;
@@ -95,9 +95,9 @@ export class CwStatus extends CwElement {
         gap: 8px;
         padding: 4px 12px;
         border-radius: 8px;
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
-        box-shadow: var(--cw-shadow);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
+        box-shadow: var(--mp-shadow);
         font-size: 13px;
       }
       .act {
@@ -105,7 +105,7 @@ export class CwStatus extends CwElement {
         white-space: nowrap;
       }
       .msg.error {
-        border-color: var(--cw-error);
+        border-color: var(--mp-error);
         padding-inline-end: 4px;
       }
       .icon-btn {
@@ -115,7 +115,7 @@ export class CwStatus extends CwElement {
       .spinner {
         inline-size: 12px;
         block-size: 12px;
-        border: 2px solid var(--cw-fg-muted);
+        border: 2px solid var(--mp-fg-muted);
         border-block-start-color: transparent;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
@@ -134,4 +134,4 @@ export class CwStatus extends CwElement {
   ];
 }
 
-customElements.define("cw-status", CwStatus);
+customElements.define("mp-status", MpStatus);

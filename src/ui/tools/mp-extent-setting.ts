@@ -1,7 +1,7 @@
 // Download extent: global, the current map view, or a rectangle drawn on the map (or typed in).
 // Shown in the download menu and the cart panel; both edit the same setting.
 import { html, css, nothing } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { AppState, Extent4326 } from "../../core/types";
 import { GLOBAL_EXTENT, extentLabel, formatCoord, type ExtentMode } from "../../services/dataAccess";
 import type { DownloadSettings } from "../../services/downloadSettings";
@@ -21,9 +21,9 @@ const LIMITS: [number, number][] = [
   [-90, 90],
 ];
 
-export class CwExtentSetting extends CwElement {
+export class MpExtentSetting extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     drawing: { state: true },
     settings: { state: true },
     problem: { state: true },
@@ -71,11 +71,11 @@ export class CwExtentSetting extends CwElement {
       return;
     }
     this.drawing = true;
-    this.dispatchEvent(new CustomEvent("cw-draw-start", { bubbles: true, composed: true }));
+    this.dispatchEvent(new CustomEvent("mp-draw-start", { bubbles: true, composed: true }));
     const restore = hideDrawerForDrawing();
     const finish = () => {
       this.drawing = false;
-      this.dispatchEvent(new CustomEvent("cw-draw-end", { bubbles: true, composed: true }));
+      this.dispatchEvent(new CustomEvent("mp-draw-end", { bubbles: true, composed: true }));
       restore();
     };
     tools.draw((box) => {
@@ -179,13 +179,13 @@ export class CwExtentSetting extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
       }
       fieldset {
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 10px;
         margin: 0;
         padding: 6px 10px 8px;
@@ -229,8 +229,8 @@ export class CwExtentSetting extends CwElement {
         margin-block-start: 8px;
       }
       .actions .btn[aria-pressed="true"] {
-        background: var(--cw-accent-bg);
-        border-color: var(--cw-accent);
+        background: var(--mp-accent-bg);
+        border-color: var(--mp-accent);
       }
       .actions .btn:disabled {
         opacity: 0.5;
@@ -242,10 +242,10 @@ export class CwExtentSetting extends CwElement {
         font-size: 12px;
       }
       .error {
-        color: var(--cw-error);
+        color: var(--mp-error);
       }
     `,
   ];
 }
 
-customElements.define("cw-extent-setting", CwExtentSetting);
+customElements.define("mp-extent-setting", MpExtentSetting);

@@ -2,7 +2,7 @@
 // for something the user drew, a button to remove it. Esc or the close button closes it.
 // On phones it is a bottom sheet. The point-value popup stays closed for these clicks (see map/pointQuery.ts).
 import { css, html, nothing } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { LonLat } from "../../core/types";
 import { pointQuery, type PointQuery } from "../../map/pointQuery";
 import { userDataTools, type UserHit } from "../../map/userData";
@@ -12,8 +12,8 @@ import { icon } from "../icons";
 /** Fields a drawn item carries for styling; not interesting to read. */
 const DRAWN_HIDDEN = new Set(["kind", "icon", "size", "color"]);
 
-export class CwUserDataPopup extends CwElement {
-  static override properties = { ...CwElement.properties, hits: { state: true } };
+export class MpUserDataPopup extends MpElement {
+  static override properties = { ...MpElement.properties, hits: { state: true } };
   declare hits: UserHit[];
   constructor() {
     super();
@@ -140,7 +140,7 @@ export class CwUserDataPopup extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         position: fixed;
@@ -157,9 +157,9 @@ export class CwUserDataPopup extends CwElement {
         max-block-size: calc(100vh - 16px);
         overflow: auto;
         background: light-dark(#ffffff, #111820);
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
         padding: 4px 12px 10px;
         font-size: 13px;
       }
@@ -175,7 +175,7 @@ export class CwUserDataPopup extends CwElement {
       }
       h4 {
         padding-block: 6px 2px;
-        border-block-start: 1px solid var(--cw-border-soft);
+        border-block-start: 1px solid var(--mp-border-soft);
       }
       dl {
         display: grid;
@@ -184,7 +184,7 @@ export class CwUserDataPopup extends CwElement {
         margin: 4px 0 8px;
       }
       dt {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         overflow-wrap: anywhere;
       }
       dd {
@@ -192,7 +192,7 @@ export class CwUserDataPopup extends CwElement {
         overflow-wrap: anywhere;
       }
       a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
         text-decoration: underline;
       }
       @media (max-width: 640px) {
@@ -208,4 +208,4 @@ export class CwUserDataPopup extends CwElement {
   ];
 }
 
-customElements.define("cw-userdata-popup", CwUserDataPopup);
+customElements.define("mp-userdata-popup", MpUserDataPopup);

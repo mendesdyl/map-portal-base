@@ -31,15 +31,15 @@ async function addFallback(page: Page) {
 
 const switchToFallback = (page: Page) =>
   page.evaluate(() => {
-    const cw = (window as unknown as { __cw: import("../src/ui/context").AppContext }).__cw;
-    cw.active.set(cw.store.get().layers[0]!.uid, { index: 1, status: "ok" });
+    const mp = (window as unknown as { __mp: import("../src/ui/context").AppContext }).__mp;
+    mp.active.set(mp.store.get().layers[0]!.uid, { index: 1, status: "ok" });
   });
 
 async function openDescription(page: Page) {
-  const rail = page.locator('cw-app [data-panel="layers"]');
+  const rail = page.locator('mp-app [data-panel="layers"]');
   if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click(); // phones start closed
   await page
-    .locator("cw-layers-panel")
+    .locator("mp-layers-panel")
     .getByRole("button", { name: `Layer description: ${TITLE}`, exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: TITLE });
@@ -61,7 +61,7 @@ test("shows the service in use, the layer's facts and no serious axe findings", 
   await expect(dialog.locator("[data-role=dates] li")).toHaveCount(2); // the layer's own service and its backup
   const overflow = await dialog.evaluate((d) => d.scrollWidth - d.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
-  const axe = await new AxeBuilder({ page }).include("cw-info-dialog").analyze();
+  const axe = await new AxeBuilder({ page }).include("mp-info-dialog").analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });
 

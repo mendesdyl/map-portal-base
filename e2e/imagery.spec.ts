@@ -14,7 +14,7 @@ test.describe("imagery layers", () => {
 
     // 404 tiles leave no error status and no page error.
     await waitForRender(page);
-    await expect(page.locator("cw-status")).not.toContainText(/error|no data|failed/i);
+    await expect(page.locator("mp-status")).not.toContainText(/error|no data|failed/i);
 
     urls.length = 0;
     await page.getByRole("button", { name: "Previous date" }).click();
@@ -40,7 +40,7 @@ test.describe("imagery layers", () => {
   test("imagery layers stack: each one turned on stays on, the newest on top", async ({ page }) => {
     await openApp(page, "?v=-68,23,3&d=2026-12-10&l=truecolor");
     await page.keyboard.press("l");
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("color");
     await setLayer(panel, "GeoColor, every 10 minutes (GOES-East)", true);
     await panel.getByRole("searchbox").fill("land");
@@ -80,7 +80,7 @@ test.describe("imagery layers", () => {
       )
       .toBe(true);
     await page.keyboard.press("l");
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("25 km");
     await expect(layerToggle(panel, "Sea surface temperature, daily 25 km (ended)")).toHaveAttribute(
       "title",

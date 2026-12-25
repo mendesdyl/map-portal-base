@@ -11,7 +11,7 @@
 // Esc or the close button closes it and gives focus back to the map. On phones it is a bottom sheet.
 import { css, html, nothing, type PropertyValues } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import { isCorsHost } from "../../core/config";
 import { resolveFeaturePopup } from "../../core/ui";
 import type { AppState, LayerConfig, LayerInstance, LonLat } from "../../core/types";
@@ -86,9 +86,9 @@ function serviceName(config: Parameters<typeof serviceOf>[0], cfg: LayerConfig):
   return url ? new URL(url).host : "";
 }
 
-export class CwPointPopup extends CwElement {
+export class MpPointPopup extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     point: { state: true },
     rows: { state: true },
     sections: { state: true },
@@ -576,7 +576,7 @@ export class CwPointPopup extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     unitStyles,
     css`
       :host {
@@ -594,9 +594,9 @@ export class CwPointPopup extends CwElement {
         max-block-size: calc(100vh - 16px);
         overflow: auto;
         background: light-dark(#ffffff, #111820);
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
         padding: 4px 12px 10px;
         font-size: 13px;
       }
@@ -622,7 +622,7 @@ export class CwPointPopup extends CwElement {
       }
       .stepper .count {
         font-size: 12px;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         white-space: nowrap;
         padding-inline: 2px;
       }
@@ -636,7 +636,7 @@ export class CwPointPopup extends CwElement {
       }
       .icon-btn.step[aria-disabled="true"]:hover {
         background: none;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       header .icon-btn {
         flex: none;
@@ -656,7 +656,7 @@ export class CwPointPopup extends CwElement {
         display: grid;
         gap: 2px;
         padding-block-start: 8px;
-        border-block-start: 1px solid var(--cw-border-soft);
+        border-block-start: 1px solid var(--mp-border-soft);
       }
       .name {
         font-weight: 600;
@@ -669,10 +669,10 @@ export class CwPointPopup extends CwElement {
         font-size: 15px;
       }
       .err {
-        color: var(--cw-error);
+        color: var(--mp-error);
       }
       .link {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
         display: inline-flex;
         align-items: center;
         gap: 4px;
@@ -688,7 +688,7 @@ export class CwPointPopup extends CwElement {
         padding-block: 6px;
       }
       .card + .card {
-        border-block-start: 1px solid var(--cw-border-soft);
+        border-block-start: 1px solid var(--mp-border-soft);
       }
       .ftitle {
         font-weight: 600;
@@ -702,7 +702,7 @@ export class CwPointPopup extends CwElement {
         font-size: 12px;
       }
       .fields dt {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .fields dd {
         margin: 0;
@@ -716,7 +716,7 @@ export class CwPointPopup extends CwElement {
         overflow: auto;
         font-size: 12px;
         overflow-wrap: anywhere;
-        border: 1px solid var(--cw-border-soft);
+        border: 1px solid var(--mp-border-soft);
         border-radius: 6px;
         padding: 4px 6px;
       }
@@ -732,14 +732,14 @@ export class CwPointPopup extends CwElement {
         vertical-align: top;
       }
       .desc tr:nth-child(even) {
-        background: var(--cw-surface-2);
+        background: var(--mp-surface-2);
       }
       .desc img {
         max-inline-size: 100%;
         block-size: auto;
       }
       .desc a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
       }
       @media (max-width: 640px) {
         .popup {
@@ -754,4 +754,4 @@ export class CwPointPopup extends CwElement {
   ];
 }
 
-customElements.define("cw-point-popup", CwPointPopup);
+customElements.define("mp-point-popup", MpPointPopup);

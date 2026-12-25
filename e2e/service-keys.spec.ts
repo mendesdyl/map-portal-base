@@ -61,7 +61,7 @@ async function fakeKeyedService(page: Page) {
 }
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Test Tile Service: your key" });
-const addKeyButtons = (page: Page) => page.locator("cw-status").getByRole("button", { name: "Add key" });
+const addKeyButtons = (page: Page) => page.locator("mp-status").getByRole("button", { name: "Add key" });
 
 test("asks once, keeps the key, sends it only to the allowed host, and forgets it on Remove", async ({
   page,
@@ -72,7 +72,7 @@ test("asks once, keeps the key, sends it only to the allowed host, and forgets i
   await openApp(page, "?l=test-keyed&l=test-other");
 
   // Without a key: a prompt, and not one tile request.
-  await expect(page.locator("cw-status")).toContainText("Test Tile Service needs your own key");
+  await expect(page.locator("mp-status")).toContainText("Test Tile Service needs your own key");
   expect(seen.keyed).toEqual([]);
   expect(seen.other).toEqual([]);
 
@@ -84,7 +84,7 @@ test("asks once, keeps the key, sends it only to the allowed host, and forgets i
   await expect(dialog(page)).toContainText(
     "Saved only in this browser on this device. It is sent only to keyed.example.test.",
   );
-  const scan = await new AxeBuilder({ page }).include("cw-key-dialog").analyze();
+  const scan = await new AxeBuilder({ page }).include("mp-key-dialog").analyze();
   expect(scan.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
   await page.screenshot({ path: test.info().outputPath("dialog.png") });
   await input.press("Enter");
@@ -117,7 +117,7 @@ test("asks once, keeps the key, sends it only to the allowed host, and forgets i
 
   // Help lists it masked; Remove clears it and the prompt comes back.
   await page.getByRole("button", { name: /^Help/ }).click();
-  const help = page.locator("cw-help-extras");
+  const help = page.locator("mp-help-extras");
   await expect(help).toContainText("Test Tile Service: key saved (••••4321)");
   await expect(help).not.toContainText(KEY);
   const change = help.getByRole("button", { name: "Change key for Test Tile Service" });
@@ -131,7 +131,7 @@ test("asks once, keeps the key, sends it only to the allowed host, and forgets i
   await dialog(page).getByRole("button", { name: "Remove" }).click();
   await expect(help).toContainText("Test Tile Service: no key saved");
   await expect(addKeyButtons(page)).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("cw.serviceKeys.v1"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("mp.serviceKeys.v1"))).toBeNull();
   expect(seen.keyed).toEqual([]);
   expect(logs.join("\n")).not.toContain(KEY);
 });
@@ -139,8 +139,8 @@ test("asks once, keeps the key, sends it only to the allowed host, and forgets i
 test("shows no key interface with the real config", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: /^Help/ }).click();
-  await expect(page.locator("cw-help-panel")).toContainText("Keyboard");
+  await expect(page.locator("mp-help-panel")).toContainText("Keyboard");
   await expect(page.getByText("Service keys")).toHaveCount(0);
   await expect(page.getByText("needs your own key")).toHaveCount(0);
-  await expect(page.locator("cw-key-dialog")).toHaveCount(0);
+  await expect(page.locator("mp-key-dialog")).toHaveCount(0);
 });

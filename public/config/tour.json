@@ -11,19 +11,19 @@
       "id": "layers-button",
       "title": "Layers",
       "text": "Browse every data layer, grouped by family. Tick a layer to show it on the map. Shortcut: L.",
-      "target": ["cw-app", "button[data-panel='layers']"]
+      "target": ["mp-app", "button[data-panel='layers']"]
     },
     {
       "id": "active-button",
       "title": "Active layers",
       "text": "The number is how many layers are on the map. The button opens the On the map list at the bottom of the Layers panel. Shortcut: A.",
-      "target": ["cw-app", "button[data-panel='active']"]
+      "target": ["mp-app", "button[data-panel='active']"]
     },
     {
       "id": "on-the-map",
       "title": "On the map",
       "text": "Your active layers, top of the map first. Drag a card, or press Alt+Up or Alt+Down, to change the draw order. Hide, fade or remove a layer, edit its palette, or add it to your study layers from its card.",
-      "target": ["cw-app", "cw-layers-panel", "cw-active-section"],
+      "target": ["mp-app", "mp-layers-panel", "mp-active-section"],
       "action": {
         "openPanel": "active"
       }
@@ -32,33 +32,33 @@
       "id": "toolkit-button",
       "title": "Toolkit",
       "text": "Themed sets of layers and links. Shortcut: T.",
-      "target": ["cw-app", "button[data-panel='toolkit']"],
+      "target": ["mp-app", "button[data-panel='toolkit']"],
       "module": "toolkit"
     },
     {
       "id": "userdata-button",
       "title": "My data",
       "text": "Drop a CSV, KML or GeoJSON file to see your own points on the map. They stay in your browser. Shortcut: M.",
-      "target": ["cw-app", "button[data-panel='userdata']"],
+      "target": ["mp-app", "button[data-panel='userdata']"],
       "module": "userData"
     },
     {
       "id": "cart-button",
       "title": "Download cart",
       "text": "Collect data downloads here and open them together. The number shows what is waiting. Shortcut: C.",
-      "target": ["cw-app", "button[data-panel='cart']"]
+      "target": ["mp-app", "button[data-panel='cart']"]
     },
     {
       "id": "basemaps-button",
       "title": "Basemaps",
       "text": "Change the map underneath the data. Shortcut: B.",
-      "target": ["cw-app", "button[data-panel='basemaps']"]
+      "target": ["mp-app", "button[data-panel='basemaps']"]
     },
     {
       "id": "layer-list",
       "title": "The layer list",
       "text": "Layers are grouped by family. Open a group to see its layers; a layer that is unavailable says why. Search finds a layer by name.",
-      "target": ["cw-app", "cw-layers-panel", "div.tree"],
+      "target": ["mp-app", "mp-layers-panel", "div.tree"],
       "action": {
         "openPanel": "layers"
       }
@@ -67,17 +67,17 @@
       "id": "layer-info",
       "title": "Layer description",
       "text": "The (i) button next to a layer opens its description: the service that draws it, units, dates and links.",
-      "target": ["cw-app", "cw-layers-panel", "button.info"],
+      "target": ["mp-app", "mp-layers-panel", "button.info"],
       "action": {
         "openPanel": "layers",
-        "click": ["cw-app", "cw-layers-panel", "details:not([open]):has(> ul) > summary"]
+        "click": ["mp-app", "mp-layers-panel", "details:not([open]):has(> ul) > summary"]
       }
     },
     {
       "id": "date-from",
       "title": "Date",
       "text": "Pick the date to show, or use the arrows. The shortcuts [ and ] step by the layers' own interval. Dates are UTC and never in the future.",
-      "target": ["cw-app", "cw-datebar", "#date"],
+      "target": ["mp-app", "mp-datebar", "#date"],
       "action": {
         "closePanel": true
       }
@@ -86,39 +86,39 @@
       "id": "date-time",
       "title": "Hour and minute",
       "text": "Layers that update during the day show a time too. Choose the hour and minute in UTC.",
-      "target": ["cw-app", "cw-datebar", ".time"]
+      "target": ["mp-app", "mp-datebar", ".time"]
     },
     {
       "id": "date-strip",
       "title": "Days around the date",
       "text": "Jump to a nearby day with one click.",
-      "target": ["cw-app", "cw-datebar", "ol.strip"]
+      "target": ["mp-app", "mp-datebar", "ol.strip"]
     },
     {
       "id": "date-today",
       "title": "Today",
       "text": "Go to the newest date (and time) that has data.",
-      "target": ["cw-app", "cw-datebar", "button.today"]
+      "target": ["mp-app", "mp-datebar", "button.today"]
     },
     {
       "id": "date-to",
       "title": "To date",
       "text": "The calendar button shows an optional To date, the end of a range that downloads use. Click it again to hide it (the date is kept); the clear button removes it and you are back to a single date.",
-      "target": ["cw-app", "cw-datebar", "button[aria-label*='To date']"],
-      "fallback": [["cw-app", "cw-datebar", "#end"]]
+      "target": ["mp-app", "mp-datebar", "button[aria-label*='To date']"],
+      "fallback": [["mp-app", "mp-datebar", "#end"]]
     },
     {
       "id": "legend",
       "title": "Legend",
       "text": "Shows the colour scale and units of the layers on the map. Open it again from here after closing.",
-      "target": ["cw-app", "cw-legend", "section.legend"],
-      "fallback": [["cw-app", "cw-legend", "button.toggle"]]
+      "target": ["mp-app", "mp-legend", "section.legend"],
+      "fallback": [["mp-app", "mp-legend", "button.toggle"]]
     },
     {
       "id": "readout",
       "title": "Cursor position and zoom",
       "text": "Longitude and latitude under the pointer, and the map's zoom level (z).",
-      "target": ["cw-app", "cw-readout", ".readout"]
+      "target": ["mp-app", "mp-readout", ".readout"]
     },
     {
       "id": "zoom",
@@ -130,13 +130,13 @@
       "id": "source",
       "title": "Source line",
       "text": "Credits for the basemap and every layer that is showing. Select it to read the whole line.",
-      "target": ["cw-app", "cw-attribution", "button.line"]
+      "target": ["mp-app", "mp-attribution", "button.line"]
     },
     {
       "id": "help-button",
       "title": "Help",
       "text": "Keyboard shortcuts, links, and this tour again, any time. Shortcut: ?",
-      "target": ["cw-app", "button[data-panel='help']"]
+      "target": ["mp-app", "button[data-panel='help']"]
     }
   ]
 }

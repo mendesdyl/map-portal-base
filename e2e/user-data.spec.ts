@@ -12,7 +12,7 @@ const QUERY = "?v=-68,38,5&d=2026-12-10";
 async function openPanel(page: Page) {
   const btn = page.getByRole("button", { name: "My data", exact: true });
   if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();
-  return page.locator("cw-userdata-panel");
+  return page.locator("mp-userdata-panel");
 }
 /** Phones close the drawer while drawing and reopen it afterwards: wait for that before touching it. */
 async function drawerBack(page: Page, isMobile: boolean) {
@@ -30,7 +30,7 @@ async function closePanel(page: Page) {
 /** Features in every user-data OL layer, by layer id. */
 async function userFeatures(page: Page): Promise<Record<string, number>> {
   return page.evaluate(() => {
-    const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+    const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
     const out: Record<string, number> = {};
     for (const l of map.getLayers().getArray()) {
       if (l.get("role") !== "user-data") continue;
@@ -47,13 +47,13 @@ async function clickMapAt(page: Page, lon: number, lat: number, opts: { dbl?: bo
   // Adding a layer zooms to it (animated): wait for the view to settle before aiming.
   await page.waitForFunction(
     () =>
-      !(window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map.map
+      !(window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map.map
         .getView()
         .getAnimating(),
   );
   const pt = await page.evaluate(
     ([lo, la]) => {
-      const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+      const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
       const R = 20037508.342789244;
       const x = ((lo as number) * R) / 180;
       const y = (Math.log(Math.tan(((90 + (la as number)) * Math.PI) / 360)) * R) / Math.PI;
@@ -94,7 +94,7 @@ test.describe("My data", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       if (!sessionStorage.getItem("ud-clean")) {
-        localStorage.removeItem("cw.userdata.v1");
+        localStorage.removeItem("mp.userdata.v1");
         sessionStorage.setItem("ud-clean", "1");
       }
     });
@@ -111,18 +111,18 @@ test.describe("My data", () => {
     await expect.poll(() => total(page)).toBe(2);
     await page.waitForFunction(
       () =>
-        !(window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map.map
+        !(window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map.map
           .getView()
           .getAnimating(),
     );
     // On a phone the drawer is a full-screen sheet: look at the map once it is closed.
     if (isMobile) await closePanel(page);
     const res = await page.evaluate(() => {
-      const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+      const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
       map.renderSync();
       const mr = (map.getTargetElement() as HTMLElement).getBoundingClientRect();
-      const root = document.querySelector("cw-app")?.shadowRoot as ShadowRoot;
-      const covers = [".drawer-pos", "cw-datebar", "cw-legend", "cw-readout"]
+      const root = document.querySelector("mp-app")?.shadowRoot as ShadowRoot;
+      const covers = [".drawer-pos", "mp-datebar", "mp-legend", "mp-readout"]
         .map((q) => root.querySelector(q) as HTMLElement | null)
         .filter((e): e is HTMLElement => !!e && !e.hidden)
         .map((e) => ({ name: e.className || e.tagName, r: e.getBoundingClientRect() }))
@@ -171,7 +171,7 @@ test.describe("My data", () => {
     await expect(panel.locator("[data-user-layer]")).toContainText("buoys");
     await closePanel(page);
     await page.getByRole("button", { name: /^Active layers/ }).click();
-    await expect(page.locator("cw-userdata-active")).toContainText("buoys");
+    await expect(page.locator("mp-userdata-active")).toContainText("buoys");
     await page.getByRole("button", { name: /^Active layers/ }).click();
 
     await clickMapAt(page, -68, 38);
@@ -198,8 +198,8 @@ test.describe("My data", () => {
     // Phones start with the legend collapsed.
     const toggle = page.getByRole("button", { name: /^Legend/ });
     if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
-    await expect(page.locator("cw-legend")).toContainText("lakes");
-    await expect(page.locator("cw-attribution")).toContainText("My data: lakes");
+    await expect(page.locator("mp-legend")).toContainText("lakes");
+    await expect(page.locator("mp-attribution")).toContainText("My data: lakes");
     await clickMapAt(page, -68, 38);
     const popup = page.getByRole("dialog", { name: "My data" });
     await expect(popup).toContainText("Lake One");
@@ -350,10 +350,10 @@ test.describe("My data", () => {
     expect(page.url()).not.toMatch(/buoys|userdata|csv/i);
 
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     await expect.poll(() => total(page)).toBe(2);
     const visible = await page.evaluate(() => {
-      const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+      const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
       return map
         .getLayers()
         .getArray()
@@ -366,7 +366,7 @@ test.describe("My data", () => {
     await again.getByRole("button", { name: "Remove buoys" }).click();
     await expect.poll(() => total(page)).toBe(0);
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     expect(await total(page)).toBe(0);
   });
 

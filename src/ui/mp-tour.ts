@@ -2,9 +2,9 @@
 // explanation. Steps come from tour.json; targets are shadow-DOM selector paths resolved by
 // core/tour.ts, so no component carries tour-specific attributes.
 import { html, css, nothing } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { listPanels } from "./panels";
-import type { CwApp } from "./cw-app";
+import type { MpApp } from "./mp-app";
 import {
   placePopover,
   planSteps,
@@ -55,9 +55,9 @@ function usable(node: TreeNode): boolean {
   return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < vw;
 }
 
-export class CwTour extends CwElement {
+export class MpTour extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     active: { state: true },
     idx: { state: true },
     spot: { state: true },
@@ -92,8 +92,8 @@ export class CwTour extends CwElement {
     return false;
   }
 
-  private get app(): CwApp | null {
-    return document.querySelector<CwApp>("cw-app");
+  private get app(): MpApp | null {
+    return document.querySelector<MpApp>("mp-app");
   }
 
   override connectedCallback(): void {
@@ -315,7 +315,7 @@ export class CwTour extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         position: fixed;
@@ -327,7 +327,7 @@ export class CwTour extends CwElement {
         position: fixed;
         border-radius: 8px;
         box-shadow:
-          0 0 0 3px var(--cw-focus),
+          0 0 0 3px var(--mp-focus),
           0 0 0 100vmax rgb(0 0 0 / 0.42);
         pointer-events: none;
       }
@@ -336,11 +336,11 @@ export class CwTour extends CwElement {
         inline-size: min(340px, calc(100vw - 16px));
         box-sizing: border-box;
         padding: 12px 14px;
-        background: var(--cw-bg);
-        color: var(--cw-fg);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-bg);
+        color: var(--mp-fg);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
         pointer-events: auto;
       }
       h2 {
@@ -359,7 +359,7 @@ export class CwTour extends CwElement {
         flex-wrap: wrap;
       }
       .count {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         font-variant-numeric: tabular-nums;
       }
       .btns {
@@ -386,4 +386,4 @@ export class CwTour extends CwElement {
   ];
 }
 
-customElements.define("cw-tour", CwTour);
+customElements.define("mp-tour", MpTour);

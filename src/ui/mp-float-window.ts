@@ -28,12 +28,12 @@ import {
 import { sharedStyles } from "./styles";
 
 const PHONE_QUERY = "(max-width: 640px)";
-const KEY = (id: string) => `cw.window.${id}`;
+const KEY = (id: string) => `mp.window.${id}`;
 let topZ = 40;
 
 type Gesture = { kind: "move" | "resize"; px: number; py: number; start: Rect };
 
-export class CwFloatWindow extends LitElement {
+export class MpFloatWindow extends LitElement {
   static override properties = {
     windowId: { attribute: "window-id" },
     heading: {},
@@ -95,10 +95,10 @@ export class CwFloatWindow extends LitElement {
         display: flex;
         flex-direction: column;
         background: light-dark(#ffffff, #111820);
-        color: var(--cw-fg);
-        border: 1px solid var(--cw-border);
+        color: var(--mp-fg);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
         overflow: hidden;
         font-size: 13px;
       }
@@ -114,8 +114,8 @@ export class CwFloatWindow extends LitElement {
         align-items: center;
         gap: 4px;
         padding: 2px 4px 2px 12px;
-        background: var(--cw-surface-2);
-        border-block-end: 1px solid var(--cw-border-soft);
+        background: var(--mp-surface-2);
+        border-block-end: 1px solid var(--mp-border-soft);
         cursor: grab;
         touch-action: none;
         user-select: none;
@@ -162,9 +162,9 @@ export class CwFloatWindow extends LitElement {
         background: linear-gradient(
           135deg,
           transparent 0 55%,
-          var(--cw-fg-muted) 55% 60%,
+          var(--mp-fg-muted) 55% 60%,
           transparent 60% 72%,
-          var(--cw-fg-muted) 72% 77%,
+          var(--mp-fg-muted) 72% 77%,
           transparent 77%
         );
       }
@@ -180,10 +180,10 @@ export class CwFloatWindow extends LitElement {
       }
       @media (prefers-reduced-motion: no-preference) {
         .win.sheet {
-          animation: cw-sheet-in 140ms ease-out;
+          animation: mp-sheet-in 140ms ease-out;
         }
       }
-      @keyframes cw-sheet-in {
+      @keyframes mp-sheet-in {
         from {
           transform: translateY(24px);
         }
@@ -221,9 +221,9 @@ export class CwFloatWindow extends LitElement {
     return this.spec.anchor === "drawer";
   }
 
-  /** The open drawer's box element, from the shell (`cw-app`), or null. */
+  /** The open drawer's box element, from the shell (`mp-app`), or null. */
   private drawerEl(): HTMLElement | null {
-    const app = document.querySelector("cw-app") as
+    const app = document.querySelector("mp-app") as
       (HTMLElement & { drawerElement?: () => HTMLElement | null }) | null;
     return app?.drawerElement?.() ?? null;
   }
@@ -446,4 +446,4 @@ export class CwFloatWindow extends LitElement {
   }
 }
 
-customElements.define("cw-float-window", CwFloatWindow);
+customElements.define("mp-float-window", MpFloatWindow);

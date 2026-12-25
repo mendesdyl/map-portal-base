@@ -6,7 +6,7 @@ const NAME = "Sea surface temperature, daily 1 km";
 
 async function clearLayers(page: Page) {
   await page.evaluate(() =>
-    (window as unknown as { __cw: { store: { update(f: (s: object) => object): void } } }).__cw.store.update(
+    (window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } }).__mp.store.update(
       (s) => ({ ...s, layers: [], selected: null }),
     ),
   );
@@ -15,7 +15,7 @@ async function clearLayers(page: Page) {
 /** Open Layers with the shortcut, add NAME through the search box, then clear the search. */
 async function addFromList(page: Page) {
   await page.keyboard.press("l");
-  const panel = page.locator("cw-layers-panel");
+  const panel = page.locator("mp-layers-panel");
   await panel.getByRole("searchbox").fill("daily 1 km");
   await setLayer(panel, NAME, true);
   await panel.getByRole("searchbox").fill("");
@@ -25,7 +25,7 @@ async function addFromList(page: Page) {
 
 async function removeViaLegend(page: Page) {
   await page.keyboard.press("Escape"); // the drawer covers the legend on phones
-  const legend = page.locator("cw-legend");
+  const legend = page.locator("mp-legend");
   const header = legend.getByRole("button", { name: /^Legend/ });
   if ((await header.first().getAttribute("aria-expanded")) === "false") await header.first().click();
   await legend.getByRole("button", { name: new RegExp(`^Remove ${NAME.replace(/[()]/g, "\\$&")}`) }).click();
@@ -37,7 +37,7 @@ test.describe("layer list stays in step with the legend", () => {
     await openApp(page);
     await clearLayers(page);
     const panel = await addFromList(page);
-    await page.locator('cw-app [data-panel="basemaps"]').click(); // Layers is detached from the DOM now
+    await page.locator('mp-app [data-panel="basemaps"]').click(); // Layers is detached from the DOM now
     await expect(panel).not.toBeAttached();
     await removeViaLegend(page);
     await page.keyboard.press("l");
@@ -61,7 +61,7 @@ test.describe("layer list stays in step with the legend", () => {
     await openApp(page);
     await clearLayers(page);
     const panel = await addFromList(page);
-    const legend = page.locator("cw-legend");
+    const legend = page.locator("mp-legend");
     const header = legend.getByRole("button", { name: /^Legend/ });
     if ((await header.first().getAttribute("aria-expanded")) === "false") await header.first().click();
     await legend.getByRole("button", { name: /^Remove Sea surface temperature/ }).click();
@@ -75,16 +75,16 @@ test.describe("layer list stays in step with the legend", () => {
     await openApp(page);
     await clearLayers(page);
     await addFromList(page);
-    await page.locator('cw-app [data-panel="active"]').click();
-    await expect(page.locator("cw-active-section")).toContainText(NAME);
-    await page.locator('cw-app [data-panel="layers"]').click();
+    await page.locator('mp-app [data-panel="active"]').click();
+    await expect(page.locator("mp-active-section")).toContainText(NAME);
+    await page.locator('mp-app [data-panel="layers"]').click();
     await removeViaLegend(page);
-    await expect(page.locator('cw-app [data-panel="active"]')).toHaveAttribute(
+    await expect(page.locator('mp-app [data-panel="active"]')).toHaveAttribute(
       "aria-label",
       "Active layers (0)",
     );
-    await page.locator('cw-app [data-panel="active"]').click();
-    await expect(page.locator("cw-active-section")).not.toContainText(NAME);
+    await page.locator('mp-app [data-panel="active"]').click();
+    await expect(page.locator("mp-active-section")).not.toContainText(NAME);
   });
 });
 
@@ -95,12 +95,12 @@ test.describe("(i) button in the layer list", () => {
     await openApp(page);
     await clearLayers(page);
     await page.keyboard.press("l");
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("daily 1 km");
     const btn = panel.getByRole("button", { name: `Layer description: ${NAME}`, exact: true });
     await expect(btn).toHaveAttribute("title", "Layer description");
     await btn.click();
-    const dialog = page.locator("cw-info-dialog dialog");
+    const dialog = page.locator("mp-info-dialog dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { level: 2 })).toContainText(NAME);
     expect((await state(page)).layers).toHaveLength(0);
@@ -108,25 +108,25 @@ test.describe("(i) button in the layer list", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(btn).toBeFocused();
-    await expect(page.locator('cw-app [data-panel="layers"]')).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator('mp-app [data-panel="layers"]')).toHaveAttribute("aria-expanded", "true");
   });
 
   test("is reachable by Tab and opens with Enter and Space", async ({ page, isMobile }) => {
     test.skip(isMobile, "keyboard flow");
     await openApp(page);
     await page.keyboard.press("l");
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("daily 1 km");
     await layerToggle(panel, NAME).focus();
     await page.keyboard.press("Tab");
     const btn = panel.getByRole("button", { name: `Layer description: ${NAME}`, exact: true });
     await expect(btn).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.locator("cw-info-dialog dialog")).toBeVisible();
+    await expect(page.locator("mp-info-dialog dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(btn).toBeFocused();
     await page.keyboard.press("Space");
-    await expect(page.locator("cw-info-dialog dialog")).toBeVisible();
+    await expect(page.locator("mp-info-dialog dialog")).toBeVisible();
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
   });
@@ -134,8 +134,8 @@ test.describe("(i) button in the layer list", () => {
   test("has a touch target of at least 40px on phones", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone only");
     await openApp(page);
-    await page.locator('cw-app [data-panel="layers"]').click();
-    const panel = page.locator("cw-layers-panel");
+    await page.locator('mp-app [data-panel="layers"]').click();
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("daily 1 km");
     const box = (await panel
       .getByRole("button", { name: `Layer description: ${NAME}`, exact: true })
@@ -192,7 +192,7 @@ async function patchLatest(page: Page, entries: Record<string, { start?: string;
 
 async function searchEnded(page: Page) {
   await page.keyboard.press("l");
-  const panel = page.locator("cw-layers-panel");
+  const panel = page.locator("mp-layers-panel");
   await panel.getByRole("searchbox").fill("daily 25 km");
   const row = panel.locator("li.row").filter({ has: layerToggle(page, ENDED) });
   await expect(row).toHaveCount(1);
@@ -204,7 +204,7 @@ test.describe("ended layers in the layer list", () => {
     await patchLatest(page, { "sst-oi": { start: "2012-07-09", latest: "2019-02-28" } });
     await openApp(page);
     const { panel, row } = await searchEnded(page);
-    const range = row.locator("cw-date-tag button.date-tag");
+    const range = row.locator("mp-date-tag button.date-tag");
     await expect(range).toHaveText("2012-07-09 to 2019-02-28");
     await expect(range).toHaveAccessibleName("Product ended. Dates with data: 2012-07-09 to 2019-02-28");
     await expect(panel.locator(".badge.ended")).toHaveCount(0);
@@ -215,11 +215,11 @@ test.describe("ended layers in the layer list", () => {
     // Muted text colour, not the error red.
     const [rangeColour, errorColour] = await row.evaluate((el) => {
       const probe = document.createElement("span");
-      probe.style.color = "var(--cw-error)";
+      probe.style.color = "var(--mp-error)";
       document.body.append(probe);
       const err = getComputedStyle(probe).color;
       probe.remove();
-      const tag = el.querySelector("cw-date-tag")!.shadowRoot!.querySelector(".date-tag")!;
+      const tag = el.querySelector("mp-date-tag")!.shadowRoot!.querySelector(".date-tag")!;
       return [getComputedStyle(tag).color, err];
     });
     expect(rangeColour).not.toBe(errorColour);
@@ -231,14 +231,14 @@ test.describe("ended layers in the layer list", () => {
     await patchLatest(page, { "sst-oi": { latest: "2019-02-28" } });
     await openApp(page);
     const { row } = await searchEnded(page);
-    await expect(row.locator("cw-date-tag button")).toHaveText("until 2019-02-28");
+    await expect(row.locator("mp-date-tag button")).toHaveText("until 2019-02-28");
   });
 
   test("the range comes from the status note or title when no snapshot knows the layer", async ({ page }) => {
     await patchLatest(page, { "sst-oi": null });
     await openApp(page);
     const { row } = await searchEnded(page);
-    await expect(row.locator("cw-date-tag button")).toHaveText("until 2020-04-04"); // its status note
+    await expect(row.locator("mp-date-tag button")).toHaveText("until 2020-04-04"); // its status note
   });
 });
 
@@ -247,11 +247,11 @@ test.describe("layer list scroll area", () => {
     await page.setViewportSize({ width: page.viewportSize()!.width, height: 440 }); // short: the list scrolls
     await openApp(page);
     await page.keyboard.press("l");
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("sea");
     const rows = panel.locator("li.row").filter({ has: page.locator(".info") });
     await expect(rows.first()).toBeVisible();
-    const scroller = page.locator("cw-app .drawer-body");
+    const scroller = page.locator("mp-app .drawer-body");
     const overflows = await scroller.evaluate((el) => el.scrollHeight > el.clientHeight);
     expect(overflows).toBe(true); // the case where a scrollbar could cover the button
     const clientRight = await scroller.evaluate((el) => el.getBoundingClientRect().left + el.clientWidth);
@@ -280,16 +280,16 @@ test.describe("drawer width cap", () => {
       await page.setViewportSize(vp);
       await openApp(page);
       await page.keyboard.press("l");
-      const box = (await page.locator("cw-app .drawer-pos").boundingBox())!;
+      const box = (await page.locator("mp-app .drawer-pos").boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual((vp.width * 2) / 3 + 1);
       for (const id of ["active", "toolkit", "userdata", "cart", "basemaps"]) {
-        const btn = page.locator(`cw-app [data-panel="${id}"]`);
+        const btn = page.locator(`mp-app [data-panel="${id}"]`);
         if (!(await btn.count())) continue;
         await btn.click();
-        const b = (await page.locator("cw-app .drawer-pos").boundingBox())!;
+        const b = (await page.locator("mp-app .drawer-pos").boundingBox())!;
         expect(b.x + b.width).toBeLessThanOrEqual((vp.width * 2) / 3 + 1);
         const overflow = await page
-          .locator("cw-app .drawer-body")
+          .locator("mp-app .drawer-body")
           .evaluate((el) => el.scrollWidth - el.clientWidth);
         expect(overflow).toBeLessThanOrEqual(1);
       }

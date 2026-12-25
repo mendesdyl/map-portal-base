@@ -3,9 +3,9 @@
 import { css, html, nothing } from "lit";
 import { icon } from "../icons";
 import { UserDataElement } from "./userDataBase";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 
-export class CwUserDataActive extends UserDataElement {
+export class MpUserDataActive extends UserDataElement {
   override render() {
     const layers = this.userLayers;
     const t = this.tools;
@@ -44,7 +44,7 @@ export class CwUserDataActive extends UserDataElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
@@ -57,7 +57,7 @@ export class CwUserDataActive extends UserDataElement {
         padding: 6px 8px;
         font-size: 12px;
         font-weight: 600;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       ul {
         list-style: none;
@@ -70,10 +70,10 @@ export class CwUserDataActive extends UserDataElement {
         display: flex;
         align-items: center;
         gap: 4px;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 10px;
         padding: 4px;
-        background: var(--cw-surface-2);
+        background: var(--mp-surface-2);
       }
       .title {
         flex: 1;
@@ -82,10 +82,10 @@ export class CwUserDataActive extends UserDataElement {
       }
       .warn {
         font-size: 11px;
-        color: var(--cw-warn);
+        color: var(--mp-warn);
       }
     `,
   ];
 }
 
-customElements.define("cw-userdata-active", CwUserDataActive);
+customElements.define("mp-userdata-active", MpUserDataActive);

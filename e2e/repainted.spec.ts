@@ -82,9 +82,9 @@ test("a GIBS-drawn layer uses our palette, repaints without refetching and answe
   await page.evaluate(() => {
     const { store } = (
       window as unknown as {
-        __cw: { store: { update(fn: (s: { layers: object[] }) => object): void } };
+        __mp: { store: { update(fn: (s: { layers: object[] }) => object): void } };
       }
-    ).__cw;
+    ).__mp;
     store.update((s) => ({ ...s, layers: s.layers.map((l) => ({ ...l, range: [290, 296] })) }));
   });
   await expect.poll(() => centre(page)).toEqual(expected([290, 296]));
@@ -93,7 +93,7 @@ test("a GIBS-drawn layer uses our palette, repaints without refetching and answe
 
   const box = (await page.locator("#map").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  const popup = page.locator("cw-point-popup");
+  const popup = page.locator("mp-point-popup");
   await expect(popup.getByText("about 293.2")).toBeVisible();
   await expect(popup.getByText("(293.15 to 293.3)")).toBeVisible();
   await expect(popup.getByText(/^From .*GIBS/)).toBeVisible();

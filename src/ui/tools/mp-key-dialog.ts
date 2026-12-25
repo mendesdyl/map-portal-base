@@ -6,7 +6,7 @@ import { maskKey, type ServiceKeys } from "../../services/serviceKeys";
 import { icon } from "../icons";
 import { sharedStyles } from "../styles";
 
-export class CwKeyDialog extends LitElement {
+export class MpKeyDialog extends LitElement {
   static override properties = {
     service: { attribute: false },
     keys: { attribute: false },
@@ -162,11 +162,11 @@ export class CwKeyDialog extends LitElement {
         inline-size: min(480px, calc(100vw - 24px));
         max-block-size: calc(100dvh - 24px);
         padding: 0;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        background: var(--cw-surface-2);
-        color: var(--cw-fg);
-        box-shadow: var(--cw-shadow);
+        background: var(--mp-surface-2);
+        color: var(--mp-fg);
+        box-shadow: var(--mp-shadow);
         overflow: auto;
         font-size: 14px;
         line-height: 1.5;
@@ -209,16 +209,16 @@ export class CwKeyDialog extends LitElement {
         min-inline-size: 0;
         min-block-size: 36px;
         padding: 6px 10px;
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
         border-radius: 8px;
       }
       .btn[aria-pressed="true"] {
-        background: var(--cw-accent-bg);
-        color: var(--cw-accent);
+        background: var(--mp-accent-bg);
+        color: var(--mp-accent);
       }
       .error {
-        color: var(--cw-error);
+        color: var(--mp-error);
       }
       .actions {
         display: flex;
@@ -226,7 +226,7 @@ export class CwKeyDialog extends LitElement {
         gap: 8px;
       }
       a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
       }
       @media (pointer: coarse), (max-width: 640px) {
         .btn,
@@ -242,7 +242,7 @@ export class CwKeyDialog extends LitElement {
   ];
 }
 
-customElements.define("cw-key-dialog", CwKeyDialog);
+customElements.define("mp-key-dialog", MpKeyDialog);
 
 /** The element that really has focus, looking into shadow roots. */
 function focused(): HTMLElement | null {
@@ -252,8 +252,8 @@ function focused(): HTMLElement | null {
 }
 
 export function openKeyDialog(keys: ServiceKeys, service: ServiceConfig): void {
-  document.querySelector("cw-key-dialog")?.remove();
-  const el = document.createElement("cw-key-dialog") as CwKeyDialog;
+  document.querySelector("mp-key-dialog")?.remove();
+  const el = document.createElement("mp-key-dialog") as MpKeyDialog;
   el.keys = keys;
   el.service = service;
   el.opener = focused();

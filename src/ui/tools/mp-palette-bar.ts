@@ -3,7 +3,7 @@
 // so the text is ours, readable in both themes, and follows the style editor live. Layers without a
 // `style` (imagery, KML, features) render nothing.
 import { html, css, nothing } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { AppState, LayerConfig, LayerInstance } from "../../core/types";
 import { activeCrop, effectiveStyle } from "../../core/layerStyle";
 import { buildPaletteBar, type PaletteBarModel } from "./paletteBar";
@@ -12,9 +12,9 @@ import { paletteFor } from "../../core/palettes";
 import { canStyle } from "./styleLogic";
 import { unitLabel, unitStyles } from "../tooltip";
 
-export class CwPaletteBar extends CwElement {
+export class MpPaletteBar extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     layerId: { attribute: false },
     uid: { attribute: false },
   };
@@ -99,7 +99,7 @@ export class CwPaletteBar extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     unitStyles,
     css`
       :host {
@@ -110,7 +110,7 @@ export class CwPaletteBar extends CwElement {
         display: none;
       }
       .wrap {
-        padding: 2px 8px 6px var(--cw-palette-bar-inset, 24px);
+        padding: 2px 8px 6px var(--mp-palette-bar-inset, 24px);
       }
       .barbtn {
         display: block;
@@ -119,12 +119,12 @@ export class CwPaletteBar extends CwElement {
         cursor: pointer;
       }
       .barbtn:hover .bar {
-        border-color: var(--cw-fg-muted);
+        border-color: var(--mp-fg-muted);
       }
       .bar {
         display: block;
         block-size: 14px;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 3px;
         box-sizing: border-box;
         forced-color-adjust: none;
@@ -135,7 +135,7 @@ export class CwPaletteBar extends CwElement {
         margin-block-start: 2px;
         font-size: 11px;
         line-height: 16px;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         font-variant-numeric: tabular-nums;
       }
       .labels span {
@@ -158,16 +158,16 @@ export class CwPaletteBar extends CwElement {
         inset-block-start: -4px;
         inset-inline-start: 50%;
         block-size: 3px;
-        border-inline-start: 1px solid var(--cw-fg-muted);
+        border-inline-start: 1px solid var(--mp-fg-muted);
       }
       .units {
         font-size: 11px;
         line-height: 14px;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         text-align: end;
       }
     `,
   ];
 }
 
-customElements.define("cw-palette-bar", CwPaletteBar);
+customElements.define("mp-palette-bar", MpPaletteBar);

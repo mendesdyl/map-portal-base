@@ -3,7 +3,7 @@
 // nowhere else. It never goes into the app state, the URL, a status message or a log: see redact().
 import type { ServiceConfig } from "../core/types";
 
-export const SERVICE_KEYS_ENTRY = "cw.serviceKeys.v1";
+export const SERVICE_KEYS_ENTRY = "mp.serviceKeys.v1";
 export const REDACTED = "[key]";
 
 export type KeyStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

@@ -35,9 +35,9 @@ test.describe("latest dates", () => {
     await openApp(page, `?l=${LAG}`);
     expect((await state(page)).date).toBe("2026-12-08");
     await page.getByRole("button", { name: "Active layers" }).click();
-    await expect(page.locator("cw-active-section").getByText("Latest: 8 Dec 2026")).toBeVisible();
+    await expect(page.locator("mp-active-section").getByText("Latest: 8 Dec 2026")).toBeVisible();
     await page.goto(`/?d=2026-12-12&l=${LAG}`);
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     expect((await state(page)).date).toBe("2026-12-12");
   });
 
@@ -50,12 +50,12 @@ test.describe("latest dates", () => {
     expect((await state(page)).date).toBe("2026-12-12");
     const rail = page.getByRole("button", { name: "Layers", exact: true });
     if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("sea level");
     await setLayer(panel, ALONE_TITLE, true);
-    const notice = page.locator("cw-nodata-notice");
+    const notice = page.locator("mp-nodata-notice");
     await expect(notice.getByRole("status")).toContainText(`${ALONE_TITLE} has no data for 12 Dec 2026.`);
-    await expect(page.locator("cw-status")).not.toContainText("newest data is");
+    await expect(page.locator("mp-status")).not.toContainText("newest data is");
     expect((await state(page)).date).toBe("2026-12-12"); // not moved automatically
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(axe.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
@@ -71,11 +71,11 @@ test.describe("latest dates", () => {
     await openApp(page, "?d=2026-12-12&l=truecolor");
     const rail = page.getByRole("button", { name: "Layers", exact: true });
     if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("daily 1 km");
     await setLayer(panel, LAG_TITLE, true);
     await waitForRender(page);
-    await expect(page.locator("cw-nodata-notice .notice")).toHaveCount(0);
+    await expect(page.locator("mp-nodata-notice .notice")).toHaveCount(0);
   });
 
   test("a missing snapshot changes nothing", async ({ page }) => {
@@ -83,7 +83,7 @@ test.describe("latest dates", () => {
     await openApp(page, `?l=${LAG}`);
     expect((await state(page)).date).toBe("2026-12-12");
     await page.getByRole("button", { name: "Active layers" }).click();
-    await expect(page.locator("cw-active-section").getByText(/Latest:/)).toHaveCount(0);
+    await expect(page.locator("mp-active-section").getByText(/Latest:/)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: /^Jump to / })).toHaveCount(0);
   });

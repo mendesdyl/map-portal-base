@@ -3,7 +3,7 @@
 // uploaded. The drop target is the map itself (see map/userData.ts) and this panel; the file picker is the
 // keyboard path for both. The panel holds only UI state; the layers live in services/userDataStore.ts.
 import { css, html, nothing, svg } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { MarkerChoice } from "../../map/userData";
 import { icon } from "../icons";
 import { hideDrawerForDrawing } from "../tools/dataAccessState";
@@ -17,9 +17,9 @@ interface Msg {
   text: string;
 }
 
-export class CwUserDataPanel extends UserDataElement {
+export class MpUserDataPanel extends UserDataElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     msg: { state: true },
     busy: { state: true },
     over: { state: true },
@@ -433,7 +433,7 @@ export class CwUserDataPanel extends UserDataElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
@@ -445,7 +445,7 @@ export class CwUserDataPanel extends UserDataElement {
         font-size: 13px;
       }
       .wrap.over {
-        outline: 3px dashed var(--cw-accent);
+        outline: 3px dashed var(--mp-accent);
         outline-offset: -3px;
       }
       .pad {
@@ -461,13 +461,13 @@ export class CwUserDataPanel extends UserDataElement {
       .privacy {
         padding: 8px 10px;
         border-radius: 8px;
-        background: var(--cw-accent-bg);
+        background: var(--mp-accent-bg);
       }
       .small {
         font-size: 12px;
       }
       .drop {
-        border: 2px dashed var(--cw-border);
+        border: 2px dashed var(--mp-border);
         border-radius: 10px;
         padding: 10px;
         margin-block-end: 10px;
@@ -485,8 +485,8 @@ export class CwUserDataPanel extends UserDataElement {
         min-inline-size: 0;
         padding: 6px 8px;
         border-radius: 8px;
-        border: 1px solid var(--cw-border);
-        background: var(--cw-surface);
+        border: 1px solid var(--mp-border);
+        background: var(--mp-surface);
       }
       .row {
         display: flex;
@@ -497,13 +497,13 @@ export class CwUserDataPanel extends UserDataElement {
         flex-wrap: wrap;
       }
       .ok {
-        color: var(--cw-fg);
+        color: var(--mp-fg);
       }
       .err {
-        color: var(--cw-error);
+        color: var(--mp-error);
       }
       .warn {
-        color: var(--cw-warn);
+        color: var(--mp-warn);
         display: block;
       }
       fieldset {
@@ -541,23 +541,23 @@ export class CwUserDataPanel extends UserDataElement {
         display: grid;
         place-items: center;
         block-size: 40px;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 8px;
-        background: var(--cw-surface-2);
-        color: var(--cw-fg);
+        background: var(--mp-surface-2);
+        color: var(--mp-fg);
       }
       .face svg {
         inline-size: 24px;
         block-size: 24px;
       }
       input:checked + .face {
-        border-color: var(--cw-accent);
-        box-shadow: 0 0 0 2px var(--cw-accent);
-        background: var(--cw-accent-bg);
+        border-color: var(--mp-accent);
+        box-shadow: 0 0 0 2px var(--mp-accent);
+        background: var(--mp-accent-bg);
       }
       input:focus-visible + .face,
       input:focus-visible + .chip {
-        outline: 2px solid var(--cw-focus);
+        outline: 2px solid var(--mp-focus);
         outline-offset: 2px;
       }
       .swatches {
@@ -574,13 +574,13 @@ export class CwUserDataPanel extends UserDataElement {
         inline-size: 32px;
         block-size: 32px;
         border-radius: 50%;
-        border: 2px solid var(--cw-border);
+        border: 2px solid var(--mp-border);
       }
       input:checked + .chip {
-        border-color: var(--cw-fg);
+        border-color: var(--mp-fg);
         box-shadow:
-          0 0 0 2px var(--cw-bg),
-          0 0 0 4px var(--cw-fg);
+          0 0 0 2px var(--mp-bg),
+          0 0 0 4px var(--mp-fg);
       }
       .size {
         display: flex;
@@ -600,9 +600,9 @@ export class CwUserDataPanel extends UserDataElement {
         font-variant-numeric: tabular-nums;
       }
       .btn[aria-pressed="true"] {
-        background: var(--cw-accent-bg);
-        border-color: var(--cw-accent);
-        color: var(--cw-accent);
+        background: var(--mp-accent-bg);
+        border-color: var(--mp-accent);
+        color: var(--mp-accent);
       }
       .btn:disabled {
         opacity: 0.5;
@@ -618,10 +618,10 @@ export class CwUserDataPanel extends UserDataElement {
         gap: 6px;
       }
       .layers > li {
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 10px;
         padding: 4px;
-        background: var(--cw-surface-2);
+        background: var(--mp-surface-2);
       }
       .lrow {
         display: flex;
@@ -657,4 +657,4 @@ export class CwUserDataPanel extends UserDataElement {
   ];
 }
 
-customElements.define("cw-userdata-panel", CwUserDataPanel);
+customElements.define("mp-userdata-panel", MpUserDataPanel);

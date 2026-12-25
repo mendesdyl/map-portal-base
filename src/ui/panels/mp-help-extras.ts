@@ -1,12 +1,12 @@
 // Help panel additions: the "Take the tour" button and the active critical notices (listed here
 // even after their banner was dismissed).
 import { html, css } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import { criticalNotices, safeLinks } from "../../core/notices";
 import { startTour } from "../../services/tourState";
 import { maskKey } from "../../services/serviceKeys";
 
-export class CwHelpExtras extends CwElement {
+export class MpHelpExtras extends MpElement {
   private offKeys: (() => void) | null = null;
 
   protected override watches(): boolean {
@@ -58,7 +58,7 @@ export class CwHelpExtras extends CwElement {
                       class="btn"
                       aria-label=${`${action} for ${name}`}
                       @click=${async () =>
-                        (await import("../tools/cw-key-dialog")).openKeyDialog(this.ctx.keys, s)}
+                        (await import("../tools/mp-key-dialog")).openKeyDialog(this.ctx.keys, s)}
                     >
                       ${action}
                     </button>
@@ -90,7 +90,7 @@ export class CwHelpExtras extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
@@ -101,7 +101,7 @@ export class CwHelpExtras extends CwElement {
         font-size: 13px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         margin: 16px 0 8px;
       }
       p {
@@ -112,7 +112,7 @@ export class CwHelpExtras extends CwElement {
         padding-inline-start: 18px;
       }
       a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
       }
       .keys li {
         margin-block-end: 8px;
@@ -129,4 +129,4 @@ export class CwHelpExtras extends CwElement {
   ];
 }
 
-customElements.define("cw-help-extras", CwHelpExtras);
+customElements.define("mp-help-extras", MpHelpExtras);

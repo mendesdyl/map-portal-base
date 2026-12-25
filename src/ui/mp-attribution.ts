@@ -1,16 +1,16 @@
 // "Source: …" line along the bottom of the map: the basemap's credit, then each visible layer's credit
 // in draw order. One truncated line; click or tap expands it (the full text is also the tooltip). A credit
-// with a link is a licence's condition: it always shows in full, and `--cw-attr-need` tells the controls
+// with a link is a licence's condition: it always shows in full, and `--mp-attr-need` tells the controls
 // above how much room it takes.
 import { html, css } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { formatSource, linkParts, sourceCredits } from "../core/credits";
 import { fallbackAt, serviceOf } from "../core/sourceChain";
 import type { AppState, LayerConfig, LayerInstance } from "../core/types";
 import { userDataTools } from "../map/userData";
 
-export class CwAttribution extends CwElement {
-  static override properties = { ...CwElement.properties, expanded: { state: true } };
+export class MpAttribution extends MpElement {
+  static override properties = { ...MpElement.properties, expanded: { state: true } };
   declare expanded: boolean;
 
   constructor() {
@@ -42,8 +42,8 @@ export class CwAttribution extends CwElement {
 
   private reserve(line: HTMLElement | null): void {
     const root = document.documentElement.style;
-    if (line) root.setProperty("--cw-attr-need", `${Math.ceil(line.getBoundingClientRect().height)}px`);
-    else root.removeProperty("--cw-attr-need");
+    if (line) root.setProperty("--mp-attr-need", `${Math.ceil(line.getBoundingClientRect().height)}px`);
+    else root.removeProperty("--mp-attr-need");
   }
 
   private offUser: (() => void) | null = null;
@@ -93,9 +93,9 @@ export class CwAttribution extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
-      /* Bottom-right, only as wide as the text, capped at the space available (cw-app places the host). */
+      /* Bottom-right, only as wide as the text, capped at the space available (mp-app places the host). */
       :host {
         display: block;
         max-inline-size: 100%;
@@ -108,14 +108,14 @@ export class CwAttribution extends CwElement {
         margin-inline-start: auto;
         padding: 0 8px;
         font-size: 11px;
-        line-height: calc(var(--cw-attr-line) - 1px);
+        line-height: calc(var(--mp-attr-line) - 1px);
         text-align: end;
-        color: var(--cw-fg);
-        background: var(--cw-glass);
+        color: var(--mp-fg);
+        background: var(--mp-glass);
         -webkit-backdrop-filter: blur(6px);
         backdrop-filter: blur(6px);
-        border-block-start: 1px solid var(--cw-border);
-        border-inline-start: 1px solid var(--cw-border);
+        border-block-start: 1px solid var(--mp-border);
+        border-inline-start: 1px solid var(--mp-border);
         border-start-start-radius: 8px;
         white-space: nowrap;
         overflow: hidden;
@@ -126,7 +126,7 @@ export class CwAttribution extends CwElement {
         white-space: normal;
         line-height: 1.4;
         padding-block: 3px;
-        min-block-size: var(--cw-attr-line);
+        min-block-size: var(--mp-attr-line);
         max-inline-size: min(100%, 44em);
       }
       /* Always there, so as few lines as the window allows. */
@@ -145,4 +145,4 @@ export class CwAttribution extends CwElement {
   ];
 }
 
-customElements.define("cw-attribution", CwAttribution);
+customElements.define("mp-attribution", MpAttribution);

@@ -98,13 +98,13 @@ export function linksFor(ctx: AppContext, inst: LayerInstance, cfg: LayerConfig)
  */
 export function hideDrawerForDrawing(): () => void {
   if (!window.matchMedia?.("(max-width: 640px)").matches) return () => {};
-  const app = document.querySelector("cw-app");
+  const app = document.querySelector("mp-app");
   const id = app?.shadowRoot?.querySelector<HTMLElement>('[data-panel][aria-expanded="true"]')?.dataset[
     "panel"
   ];
   if (!id) return () => {};
   const send = (panel: string | null) =>
-    app?.dispatchEvent(new CustomEvent("cw-open-panel", { detail: { id: panel } }));
+    app?.dispatchEvent(new CustomEvent("mp-open-panel", { detail: { id: panel } }));
   send(null);
   return () => send(id);
 }

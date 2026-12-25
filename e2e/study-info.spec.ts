@@ -10,13 +10,13 @@ const TITLE = "Sea surface temperature, daily 1 km";
 async function openActive(page: Page) {
   const rail = page.getByRole("button", { name: "Active layers" });
   if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
-  return page.locator("cw-active-section");
+  return page.locator("mp-active-section");
 }
 
 /** Layer uids ordered by map z-index, top first. */
 async function drawOrder(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+    const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
     return map
       .getAllLayers()
       .filter((l) => l.get("uid"))
@@ -44,7 +44,7 @@ test.describe("study layers", () => {
     expect((await state(page)).layers).toHaveLength(2);
     // The pinned instance loads from the URL.
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     expect((await state(page)).layers).toHaveLength(2);
   });
 
@@ -107,15 +107,15 @@ test.describe("info dialog", () => {
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press("Tab");
       expect(
-        await page.evaluate(() => document.activeElement === document.querySelector("cw-info-dialog")),
+        await page.evaluate(() => document.activeElement === document.querySelector("mp-info-dialog")),
       ).toBe(true);
     }
-    const box = (await page.locator("cw-info-dialog dialog").boundingBox())!;
+    const box = (await page.locator("mp-info-dialog dialog").boundingBox())!;
     const vp = page.viewportSize()!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
     expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
-    const axe = await new AxeBuilder({ page }).include("cw-info-dialog").analyze();
+    const axe = await new AxeBuilder({ page }).include("mp-info-dialog").analyze();
     expect(axe.violations).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

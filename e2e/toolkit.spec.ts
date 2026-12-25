@@ -4,7 +4,7 @@ import { expandLegend, openApp, prepare, state } from "./helpers";
 
 async function openToolkit(page: Page) {
   await page.getByRole("button", { name: "Toolkit", exact: true }).click();
-  const panel = page.locator("cw-toolkit-panel");
+  const panel = page.locator("mp-toolkit-panel");
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -22,8 +22,8 @@ test.describe("toolkit", () => {
     await expect(page).toHaveURL(/time-zones/);
     // It shows up in Active layers and in the Source line.
     await page.getByRole("button", { name: /^Active layers/ }).click();
-    await expect(page.locator("cw-active-section")).toContainText("Time zones");
-    await expect(page.locator("cw-attribution")).toContainText("Esri");
+    await expect(page.locator("mp-active-section")).toContainText("Time zones");
+    await expect(page.locator("mp-attribution")).toContainText("Esri");
     // Add a second one, and take the first off again.
     await page.getByRole("button", { name: "Toolkit", exact: true }).click();
     await panel.getByLabel("Cities of the world").check();
@@ -99,8 +99,8 @@ test.describe("points coloured by class (snapshot-points)", () => {
 
     await page.waitForFunction(() =>
       (
-        window as unknown as { __cw: { map: { dataGroup: import("ol/layer/Group").default } } }
-      ).__cw.map.dataGroup
+        window as unknown as { __mp: { map: { dataGroup: import("ol/layer/Group").default } } }
+      ).__mp.map.dataGroup
         .getLayers()
         .getArray()
         .some(

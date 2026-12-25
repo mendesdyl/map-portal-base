@@ -28,12 +28,12 @@ const failTiles = (page: Page) =>
       : route.fallback();
   });
 
-const notice = (page: Page) => page.locator("cw-nodata-notice");
+const notice = (page: Page) => page.locator("mp-nodata-notice");
 const settled = (page: Page) =>
   page.waitForFunction(() => {
     const el = document
-      .querySelector("cw-app")
-      ?.shadowRoot?.querySelector("cw-nodata-notice")
+      .querySelector("mp-app")
+      ?.shadowRoot?.querySelector("mp-nodata-notice")
       ?.shadowRoot?.querySelector(".notice");
     return Boolean(el) && el!.getAnimations().length === 0;
   });
@@ -58,10 +58,10 @@ test.describe("no-data notice", () => {
 
   test("a failed date shows one notice above the date bar; Jump moves to the last day", async ({ page }) => {
     await failOnNextDay(page);
-    await expect(page.locator("cw-status")).not.toContainText("No data for");
+    await expect(page.locator("mp-status")).not.toContainText("No data for");
     await expect(notice(page).locator(".notice")).toHaveCount(1);
     const n = await notice(page).locator(".notice").boundingBox();
-    const bar = await page.locator("cw-datebar").boundingBox();
+    const bar = await page.locator("mp-datebar").boundingBox();
     expect(n!.y + n!.height).toBeLessThanOrEqual(bar!.y + 1);
     expect(bar!.y - (n!.y + n!.height)).toBeLessThan(24);
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -105,12 +105,12 @@ test.describe("no-data notice", () => {
     await failTiles(page);
     const rail = page.getByRole("button", { name: "Layers", exact: true });
     if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("daily 1 km");
     await panel.getByRole("button", { name: `Show ${LAG_TITLE} on map`, exact: true }).click();
     await expect(notice(page).getByRole("status")).toContainText(`${LAG_TITLE} has no data for 12 Dec 2026.`);
     await expect(notice(page).locator(".notice", { hasText: LAG_TITLE })).toHaveCount(1);
-    await expect(page.locator("cw-status")).not.toContainText("has no data");
+    await expect(page.locator("mp-status")).not.toContainText("has no data");
     await notice(page)
       .getByRole("button", { name: /^Jump to 8 Dec 2026/ })
       .click();
@@ -120,11 +120,11 @@ test.describe("no-data notice", () => {
 
   test("stays just above the date bar when the bar is retracted to its pill", async ({ page }) => {
     await failOnNextDay(page);
-    await page.locator("cw-datebar").getByRole("button", { name: "Hide date bar" }).click();
-    await expect(page.locator("cw-datebar .pill")).toBeVisible();
+    await page.locator("mp-datebar").getByRole("button", { name: "Hide date bar" }).click();
+    await expect(page.locator("mp-datebar .pill")).toBeVisible();
     const gap = async () => {
       const n = await notice(page).locator(".notice").boundingBox();
-      const bar = await page.locator("cw-datebar").boundingBox();
+      const bar = await page.locator("mp-datebar").boundingBox();
       return bar!.y - (n!.y + n!.height);
     };
     await expect.poll(gap).toBeGreaterThanOrEqual(-1);
@@ -136,7 +136,7 @@ test.describe("no-data notice", () => {
       await page.setViewportSize({ width, height: 700 });
       await failOnNextDay(page);
       const n = await notice(page).locator(".notice").boundingBox();
-      const bar = await page.locator("cw-datebar").boundingBox();
+      const bar = await page.locator("mp-datebar").boundingBox();
       expect(n!.y + n!.height).toBeLessThanOrEqual(bar!.y + 1);
       expect(n!.x).toBeGreaterThanOrEqual(0);
       expect(n!.x + n!.width).toBeLessThanOrEqual(width);
@@ -155,7 +155,7 @@ test.describe("no-data notice", () => {
       await openApp(page, "?v=-68,23,3");
       const b = page.getByRole("button", { name: "Layers", exact: true });
       if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
-      const panel = page.locator("cw-layers-panel");
+      const panel = page.locator("mp-layers-panel");
       await panel.getByRole("searchbox").fill("25 km");
       const tag = panel.locator(".date-tag").first();
       await expect(tag).toBeVisible();

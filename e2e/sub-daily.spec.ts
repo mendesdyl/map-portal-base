@@ -6,7 +6,7 @@ const NOW = "2026-12-14T12:34:00Z";
 type S = { date: string; time: string | null };
 const st = (page: Page) =>
   page.evaluate(() =>
-    (window as unknown as { __cw: { store: { get(): unknown } } }).__cw.store.get(),
+    (window as unknown as { __mp: { store: { get(): unknown } } }).__mp.store.get(),
   ) as Promise<S>;
 const search = (page: Page) => new URL(page.url()).search;
 
@@ -121,7 +121,7 @@ const TEN_MIN = "GeoColor, every 10 minutes (GOES-East)";
 async function toggle(page: Page, title: string, on: boolean) {
   const layersBtn = page.getByRole("button", { name: "Layers", exact: true });
   if ((await layersBtn.getAttribute("aria-expanded")) !== "true") await layersBtn.click();
-  await page.locator("cw-layers-panel").getByRole("searchbox").fill(title);
+  await page.locator("mp-layers-panel").getByRole("searchbox").fill(title);
   await setLayer(page, title, on);
   await page.keyboard.press("Escape"); // the drawer covers the bar on phones
 }
@@ -130,7 +130,7 @@ test("a daily layer alone shows no time controls and no time in the URL", async 
   await openApp(page, "?l=sst-mur&d=2026-12-12T09:20Z");
   await expect(page.getByLabel("Hour (UTC)")).toHaveCount(0);
   await expect(page.getByLabel("Minute (UTC)")).toHaveCount(0);
-  await expect(page.locator("cw-datebar .utc")).toHaveCount(0);
+  await expect(page.locator("mp-datebar .utc")).toHaveCount(0);
   // A stale time from a legacy permalink is dropped.
   await expect.poll(async () => (await st(page)).time).toBeNull();
   await expect.poll(() => search(page)).not.toMatch(/d=[^&]*T/);
@@ -146,7 +146,7 @@ test("hour, then minute, appear with the layers that need them and leave with th
   await expect(hour).toBeVisible();
   await expect(minute).toHaveCount(0);
   await expect(hour.locator("option")).toHaveCount(24);
-  await expect(page.locator("cw-datebar .utc")).toHaveText("UTC");
+  await expect(page.locator("mp-datebar .utc")).toHaveText("UTC");
   await toggle(page, TEN_MIN, true);
   await expect(minute).toBeVisible();
   await expect(minute.locator("option")).toHaveText(["00", "10", "20", "30", "40", "50"]);
@@ -161,7 +161,7 @@ test("hour, then minute, appear with the layers that need them and leave with th
   // Dropping the last sub-daily layer removes the controls and the time.
   await toggle(page, HOURLY, false);
   await expect(hour).toHaveCount(0);
-  await expect(page.locator("cw-datebar .utc")).toHaveCount(0);
+  await expect(page.locator("mp-datebar .utc")).toHaveCount(0);
   await expect.poll(async () => (await st(page)).time).toBeNull();
   await expect.poll(() => search(page)).not.toMatch(/d=[^&]*T/);
 });
@@ -169,7 +169,7 @@ test("hour, then minute, appear with the layers that need them and leave with th
 test("the retracted pill shows only the date without a sub-daily layer", async ({ page }) => {
   await openApp(page, "?l=sst-mur&d=2026-12-12");
   await page.getByRole("button", { name: "Hide date bar" }).click();
-  await expect(page.locator("cw-datebar .pill-text")).toHaveText("2026-12-12");
+  await expect(page.locator("mp-datebar .pill-text")).toHaveText("2026-12-12");
 });
 
 test("adding a layer with hours and minutes brings a retracted bar up; retracting keeps the preference", async ({
@@ -177,18 +177,18 @@ test("adding a layer with hours and minutes brings a retracted bar up; retractin
 }) => {
   await openApp(page, "?l=sst-mur&d=2026-12-12");
   await page.getByRole("button", { name: "Hide date bar" }).click();
-  await expect(page.locator("cw-datebar .pill")).toBeVisible();
+  await expect(page.locator("mp-datebar .pill")).toBeVisible();
   await toggle(page, HOURLY, true);
   await expect(page.getByLabel("Hour (UTC)")).toBeVisible();
-  await expect(page.locator("cw-datebar .pill")).toHaveCount(0);
+  await expect(page.locator("mp-datebar .pill")).toHaveCount(0);
   // The saved choice is still "retracted": hiding again goes back to the pill and stays saved.
-  expect(await page.evaluate(() => localStorage.getItem("cw.datebar.collapsed"))).toBe("1");
+  expect(await page.evaluate(() => localStorage.getItem("mp.datebar.collapsed"))).toBe("1");
   await page.getByRole("button", { name: "Hide date bar" }).click();
-  await expect(page.locator("cw-datebar .pill")).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("cw.datebar.collapsed"))).toBe("1");
+  await expect(page.locator("mp-datebar .pill")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("mp.datebar.collapsed"))).toBe("1");
   // A link that already carries such a layer keeps the saved choice on load.
   await openApp(page, "?l=hourly&d=2026-12-12T03:00Z");
-  await expect(page.locator("cw-datebar .pill")).toBeVisible();
+  await expect(page.locator("mp-datebar .pill")).toBeVisible();
 });
 
 test("on today the later hours and minutes are disabled for a sub-daily layer", async ({ page }) => {
@@ -202,7 +202,7 @@ test("on today the later hours and minutes are disabled for a sub-daily layer", 
 test("the bar stays compact and fits a 320 px screen without time controls", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await openApp(page, "?l=sst-mur&d=2026-12-12");
-  const box = await page.locator("cw-datebar .bar").boundingBox();
+  const box = await page.locator("mp-datebar .bar").boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(320);
@@ -271,7 +271,7 @@ test("only hours and minutes with a file are enabled; a date change snaps to the
 test("the time controls fit a 390 px wide screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await openApp(page, "?l=geocolor-east&d=2026-12-10T12:00Z");
-  const box = await page.locator("cw-datebar .bar").boundingBox();
+  const box = await page.locator("mp-datebar .bar").boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);

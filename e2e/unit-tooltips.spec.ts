@@ -4,11 +4,11 @@ import { editLayer, expandLegend, layerToggle, onTheMap, openApp, openOnTheMap, 
 import { makePng } from "./png";
 
 const SLA = "Sea level anomaly"; // units "meters", shown "m"
-const TIP = "#cw-unit-tip";
+const TIP = "#mp-unit-tip";
 
 async function setLayers(page: Page, ids: string[]) {
   await page.evaluate((list) => {
-    (window as unknown as { __cw: { store: { update(f: (s: object) => object): void } } }).__cw.store.update(
+    (window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } }).__mp.store.update(
       (s) => ({
         ...s,
         layers: list.map((id, i) => ({ uid: `u-${i}`, id, opacity: 1, visible: true })),
@@ -39,10 +39,10 @@ test.describe("unit tooltips", () => {
     await openApp(page);
     await setLayers(page, []);
     await page.keyboard.press("l");
-    const panel = page.locator("cw-layers-panel");
+    const panel = page.locator("mp-layers-panel");
     await panel.getByRole("searchbox").fill("sea level anomaly");
     await layerToggle(panel, SLA).click();
-    const bar = panel.locator("ul.results cw-palette-bar").first();
+    const bar = panel.locator("ul.results mp-palette-bar").first();
     const unit = unitIn(bar);
     await expect(unit).toHaveText("m");
     const deco = await unit.evaluate((el) => {
@@ -64,7 +64,7 @@ test.describe("unit tooltips", () => {
     await openApp(page);
     await setLayers(page, ["sst-mur"]);
     const section = await openOnTheMap(page);
-    const unit = unitIn(section.locator("cw-palette-bar"));
+    const unit = unitIn(section.locator("mp-palette-bar"));
     await expect(unit).toHaveText("K");
     await hoverTip(page, unit, "kelvin", info.project.name);
     await page.mouse.move(5, 5);
@@ -77,17 +77,17 @@ test.describe("unit tooltips", () => {
     await openApp(page);
     await setLayers(page, ["level", "sst-mur"]);
     const section = await openOnTheMap(page);
-    const bars = section.locator("cw-palette-bar");
+    const bars = section.locator("mp-palette-bar");
     // draw order, top of the map first: the Kelvin layer was added last
     await hoverTip(page, unitIn(bars.nth(0)), "kelvin", info.project.name);
     await hoverTip(page, unitIn(bars.nth(1)), "meters", info.project.name);
-    await expect(page.locator("cw-palette-window")).toHaveCount(0);
+    await expect(page.locator("mp-palette-window")).toHaveCount(0);
     // the colour strip itself still opens the editor
     await bars
       .nth(0)
       .getByRole("button", { name: /^Edit palette/ })
       .click();
-    await expect(page.locator("cw-palette-window")).toBeVisible();
+    await expect(page.locator("mp-palette-window")).toBeVisible();
   });
 
   test("the legend: units caption has the tooltip and the image alt uses the full name", async ({
@@ -128,7 +128,7 @@ test.describe("unit tooltips", () => {
     await setLayers(page, ["sst-mur"]);
     const section = await openOnTheMap(page);
     await section.locator('button[data-tool="palette"]').click();
-    const win = page.locator("cw-palette-window");
+    const win = page.locator("mp-palette-window");
     await expect(win).toBeVisible();
     await hoverTip(page, unitIn(win.locator(".axis + .units, .units")), "kelvin", info.project.name);
     const range = win.locator("legend .unit");
@@ -143,7 +143,7 @@ test.describe("unit tooltips", () => {
     const rail = page.getByRole("button", { name: "Active layers" });
     if ((await rail.getAttribute("aria-expanded")) !== "true") await rail.click();
     await page
-      .locator("cw-active-section")
+      .locator("mp-active-section")
       .getByRole("button", { name: /^Layer description:/ })
       .click();
     const dialog = page.getByRole("dialog", { name: "Sea surface temperature, daily 1 km" });
@@ -178,18 +178,18 @@ test.describe("unit tooltips", () => {
       r.fulfill({ json: { units: { Kelvin: { name: "kelvin" } } } }),
     );
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     await setLayers(page, ["level"]);
     const section = await openOnTheMap(page);
-    await expect(section.locator("cw-palette-bar .units")).toHaveText("m");
-    await expect(section.locator("cw-palette-bar .unit")).toHaveCount(0);
+    await expect(section.locator("mp-palette-bar .units")).toHaveText("m");
+    await expect(section.locator("mp-palette-bar .unit")).toHaveCount(0);
   });
 
   test("axe finds nothing serious with the tooltip open", async ({ page }, info) => {
     await openApp(page);
     await setLayers(page, ["level"]);
     const section = await openOnTheMap(page);
-    await hoverTip(page, unitIn(section.locator("cw-palette-bar")), "meters", info.project.name);
+    await hoverTip(page, unitIn(section.locator("mp-palette-bar")), "meters", info.project.name);
     await expect(onTheMap(page)).toBeVisible();
     const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(res.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);

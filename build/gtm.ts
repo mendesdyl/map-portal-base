@@ -43,7 +43,7 @@ export function analyticsEnabled(channel: Channel, env: NodeJS.ProcessEnv): bool
  */
 export function gtmPlugin(opts: { gtmId: string | null; enabled: boolean }): Plugin {
   return {
-    name: "cw-gtm",
+    name: "mp-gtm",
     transformIndexHtml() {
       const id = opts.gtmId;
       if (!opts.enabled || !id) return;
@@ -77,7 +77,7 @@ const escapeHtml = (s: string) =>
 export function pageTextPlugin(app: { title: string; description?: string }): Plugin {
   const text = { TITLE: app.title, DESCRIPTION: app.description ?? app.title };
   return {
-    name: "cw-page-text",
+    name: "mp-page-text",
     transformIndexHtml: {
       order: "pre",
       handler: (html) =>
@@ -89,7 +89,7 @@ export function pageTextPlugin(app: { title: string; description?: string }): Pl
 /** The "next" preview must not be indexed. */
 export function noindexPlugin(enabled: boolean): Plugin {
   return {
-    name: "cw-noindex",
+    name: "mp-noindex",
     transformIndexHtml() {
       if (!enabled) return;
       return [{ tag: "meta", attrs: { name: "robots", content: "noindex" }, injectTo: "head-prepend" }];

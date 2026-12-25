@@ -1,7 +1,7 @@
 // Dismissed notice ids, remembered in localStorage and shared by the banner and the Help panel.
 import { addId, browserStorage, readIds } from "./flags";
 
-export const NOTICES_DISMISSED_KEY = "cw.notices.dismissed.v1";
+export const NOTICES_DISMISSED_KEY = "mp.notices.dismissed.v1";
 
 let dismissed: Set<string> | null = null;
 const listeners = new Set<() => void>();

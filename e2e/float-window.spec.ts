@@ -1,4 +1,4 @@
-// The generic movable window (<cw-float-window>), on a window the test puts in the page. The palette editor's own
+// The generic movable window (<mp-float-window>), on a window the test puts in the page. The palette editor's own
 // docking beside the drawer is in palette-window.spec.ts.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -13,13 +13,13 @@ async function start(page: Page) {
   await openApp(page, QUERY);
   const btn = page.getByRole("button", { name: "Active layers" });
   if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();
-  const section = page.locator("cw-active-section");
+  const section = page.locator("mp-active-section");
   const toggle = section.locator("button.toggle");
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await section.locator('button[data-tool="palette"]').click();
-  await expect(page.locator("cw-palette-window")).toBeVisible();
+  await expect(page.locator("mp-palette-window")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("cw-palette-window")).toHaveCount(0);
+  await expect(page.locator("mp-palette-window")).toHaveCount(0);
   await page.keyboard.press("Escape"); // the drawer
 }
 
@@ -27,7 +27,7 @@ async function start(page: Page) {
 async function open(page: Page, title = TITLE) {
   await page.evaluate(
     async ([heading, size]) => {
-      const el = Object.assign(document.createElement("cw-float-window"), {
+      const el = Object.assign(document.createElement("mp-float-window"), {
         windowId: (heading as string).toLowerCase(),
         heading,
         closeLabel: `Close ${heading as string}`,
@@ -41,7 +41,7 @@ async function open(page: Page, title = TITLE) {
           y: null,
         },
         trigger: document
-          .querySelector("cw-app")!
+          .querySelector("mp-app")!
           .shadowRoot!.querySelector<HTMLElement>('[data-panel="help"]'),
       });
       el.innerHTML = "<p style='padding: 0 16px'>Anything can go in here.</p>";
@@ -178,7 +178,7 @@ test.describe("movable window", () => {
     await dragTitle(page, windowOf(page, "Second"), "Second", 300, 90);
     const z = (id: string) =>
       page.evaluate((w) => {
-        const all = document.querySelectorAll<HTMLElement & { windowId: string }>("cw-float-window");
+        const all = document.querySelectorAll<HTMLElement & { windowId: string }>("mp-float-window");
         return Number([...all].find((el) => el.windowId === w)?.style.zIndex);
       }, id);
     await windowOf(page, "First").getByRole("heading", { name: "First" }).click();

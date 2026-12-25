@@ -94,13 +94,13 @@ Many NOAA hosts (THREDDS, ERDDAP, the CGIs, NDBC, NHC) send no CORS headers, so 
 
 ## UI and extension points
 
-Components extend `CwElement` (`src/ui/base.ts`), receive the shared context (`src/ui/context.ts`: config, store,
+Components extend `MpElement` (`src/ui/base.ts`), receive the shared context (`src/ui/context.ts`: config, store,
 map, status) and re-render when `watches(next, prev)` says their state slice changed. Extension points keep each feature in its own file:
 
 - **Panels**: `registerPanel()` in `src/ui/panels.ts` adds a rail button and drawer panel; panels live in `src/ui/panels/` and are imported by `src/ui/panels/index.ts`.
 - **Layer tools**: `registerLayerButton()` and `registerLayerEditor()` in `src/ui/layerTools.ts` add per-layer buttons and editors to the Active Layers panel (info, download, style editor). Their code is in `src/ui/tools/`.
-- **Legends**: `registerLegendBuilder()` in `src/services/legend.ts`, one builder per source type, rendered by `src/ui/cw-legend.ts`.
-- **Movable windows**: `src/ui/cw-float-window.ts` is a generic non-modal dialog (drag, keyboard move and resize, Esc, bottom sheet on phones). Geometry is in `src/ui/floatMath.ts`; sizes come from `app.json` `ui.windows.<id>`, never from components.
+- **Legends**: `registerLegendBuilder()` in `src/services/legend.ts`, one builder per source type, rendered by `src/ui/mp-legend.ts`.
+- **Movable windows**: `src/ui/mp-float-window.ts` is a generic non-modal dialog (drag, keyboard move and resize, Esc, bottom sheet on phones). Geometry is in `src/ui/floatMath.ts`; sizes come from `app.json` `ui.windows.<id>`, never from components.
 
 Colours come from the tokens in `src/theme.css`. Details and accessibility rules: [src/ui/CLAUDE.md](src/ui/CLAUDE.md).
 

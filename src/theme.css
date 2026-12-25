@@ -8,50 +8,50 @@
  */
 :root {
   color-scheme: light dark;
-  --cw-font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --cw-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --cw-bg: light-dark(#f4f6f8, #0b1117);
-  --cw-surface: light-dark(rgb(255 255 255 / 0.96), rgb(17 24 32 / 0.94));
+  --mp-font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mp-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --mp-bg: light-dark(#f4f6f8, #0b1117);
+  --mp-surface: light-dark(rgb(255 255 255 / 0.96), rgb(17 24 32 / 0.94));
   /* Translucent surface for text laid straight over the map (the Source line): enough alpha that
-     --cw-fg stays above 4.5:1 over both white and black imagery, with a blur on top. */
-  --cw-glass: light-dark(rgb(255 255 255 / 0.78), rgb(17 24 32 / 0.74));
-  --cw-surface-2: light-dark(#f1f4f7, #18222d);
-  --cw-surface-3: light-dark(#e3e8ee, #243140);
-  --cw-border: light-dark(#cbd4dd, #2c3a49);
-  --cw-border-soft: light-dark(#e3e8ee, #1f2a36);
-  --cw-hover: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07));
-  --cw-fg: light-dark(#14202b, #e8eef4);
-  --cw-fg-muted: light-dark(#4b5b6b, #a3b1bf); /* dark 7.4:1 on surface */
-  --cw-accent: light-dark(#005ea2, #4cc2ff); /* dark 8.9:1 on surface */
-  --cw-accent-bg: light-dark(rgb(0 94 162 / 0.1), rgb(76 194 255 / 0.16));
-  --cw-on-accent: light-dark(#ffffff, #04121c);
-  --cw-focus: light-dark(#b35c00, #ffd34d);
-  --cw-warn: light-dark(#7a4d00, #ffcf66);
-  --cw-warn-bg: rgb(255 207 102 / 0.14);
-  --cw-error: light-dark(#b3261e, #ff8a80);
+     --mp-fg stays above 4.5:1 over both white and black imagery, with a blur on top. */
+  --mp-glass: light-dark(rgb(255 255 255 / 0.78), rgb(17 24 32 / 0.74));
+  --mp-surface-2: light-dark(#f1f4f7, #18222d);
+  --mp-surface-3: light-dark(#e3e8ee, #243140);
+  --mp-border: light-dark(#cbd4dd, #2c3a49);
+  --mp-border-soft: light-dark(#e3e8ee, #1f2a36);
+  --mp-hover: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07));
+  --mp-fg: light-dark(#14202b, #e8eef4);
+  --mp-fg-muted: light-dark(#4b5b6b, #a3b1bf); /* dark 7.4:1 on surface */
+  --mp-accent: light-dark(#005ea2, #4cc2ff); /* dark 8.9:1 on surface */
+  --mp-accent-bg: light-dark(rgb(0 94 162 / 0.1), rgb(76 194 255 / 0.16));
+  --mp-on-accent: light-dark(#ffffff, #04121c);
+  --mp-focus: light-dark(#b35c00, #ffd34d);
+  --mp-warn: light-dark(#7a4d00, #ffcf66);
+  --mp-warn-bg: rgb(255 207 102 / 0.14);
+  --mp-error: light-dark(#b3261e, #ff8a80);
   /* Grey date pill (layer date ranges, "Latest:" lines). Text on its own opaque fill: light #3b4856 on
      #e3e8ee 7.6:1, dark #c3cfdb on #2a3745 7.7:1; being opaque it reads the same on an accent-tinted row. */
-  --cw-tag-bg: light-dark(#e3e8ee, #2a3745);
-  --cw-tag-fg: light-dark(#3b4856, #c3cfdb);
-  --cw-error-bg: rgb(255 138 128 / 0.14);
-  --cw-shadow: light-dark(0 4px 16px rgb(0 0 0 / 0.15), 0 4px 16px rgb(0 0 0 / 0.35));
+  --mp-tag-bg: light-dark(#e3e8ee, #2a3745);
+  --mp-tag-fg: light-dark(#3b4856, #c3cfdb);
+  --mp-error-bg: rgb(255 138 128 / 0.14);
+  --mp-shadow: light-dark(0 4px 16px rgb(0 0 0 / 0.15), 0 4px 16px rgb(0 0 0 / 0.35));
   /* Legend images from map servers mostly have black text on an opaque or transparent white background,
      so they sit on white in both themes (black on white is 21:1). */
-  --cw-legend-img-bg: #ffffff;
+  --mp-legend-img-bg: #ffffff;
   /* Layout: the floating icon groups are 44px wide at 8px from the edge; nothing reserves a strip. */
-  --cw-panel-max-h: 60vh; /* tallest the left drawer may be; app.json ui.maxPanelHeight overrides */
-  --cw-panel-max: 66.667vw; /* widest right edge of drawer panels and their menus; app.json ui.maxPanelWidth overrides */
-  --cw-drawer-x: 64px; /* left edge of the floating drawer, beside the icon groups */
-  --cw-bl-x: 60px; /* left edge of the scale lines, beside the bottom icon group */
-  --cw-bl-w: 150px; /* room for the scale lines before the date bar starts */
-  --cw-bl-h: 90px; /* height of the two stacked scale lines, kept clear by the drawer */
-  --cw-attr-line: 24px; /* one "Source:" line along the bottom edge */
-  /* What the controls above keep clear: more when a required credit wraps (cw-attribution sets it). */
-  --cw-attr-h: max(var(--cw-attr-line), var(--cw-attr-need, 0px));
+  --mp-panel-max-h: 60vh; /* tallest the left drawer may be; app.json ui.maxPanelHeight overrides */
+  --mp-panel-max: 66.667vw; /* widest right edge of drawer panels and their menus; app.json ui.maxPanelWidth overrides */
+  --mp-drawer-x: 64px; /* left edge of the floating drawer, beside the icon groups */
+  --mp-bl-x: 60px; /* left edge of the scale lines, beside the bottom icon group */
+  --mp-bl-w: 150px; /* room for the scale lines before the date bar starts */
+  --mp-bl-h: 90px; /* height of the two stacked scale lines, kept clear by the drawer */
+  --mp-attr-line: 24px; /* one "Source:" line along the bottom edge */
+  /* What the controls above keep clear: more when a required credit wraps (mp-attribution sets it). */
+  --mp-attr-h: max(var(--mp-attr-line), var(--mp-attr-need, 0px));
 }
 @media (pointer: coarse) {
   :root {
-    --cw-attr-line: 44px; /* a 44px touch target for the attribution button */
+    --mp-attr-line: 44px; /* a 44px touch target for the attribution button */
   }
 }
 :root[data-theme="dark"] {
@@ -65,9 +65,9 @@ html,
 body {
   margin: 0;
   block-size: 100%;
-  background: var(--cw-bg);
-  color: var(--cw-fg);
-  font: var(--cw-font);
+  background: var(--mp-bg);
+  color: var(--mp-fg);
+  font: var(--mp-font);
   overflow: hidden;
 }
 
@@ -77,8 +77,8 @@ body {
   inset-block-start: -40px;
   z-index: 100;
   padding: 8px 12px;
-  background: var(--cw-accent);
-  color: var(--cw-on-accent);
+  background: var(--mp-accent);
+  color: var(--mp-on-accent);
   border-radius: 8px;
 }
 .skip-link:focus {
@@ -88,10 +88,10 @@ body {
 #map {
   position: fixed;
   inset: 0;
-  background: var(--cw-bg);
+  background: var(--mp-bg);
 }
 #map:focus-visible {
-  outline: 2px solid var(--cw-focus);
+  outline: 2px solid var(--mp-focus);
   outline-offset: -2px;
 }
 
@@ -106,9 +106,9 @@ body {
   background: none;
 }
 .ol-control button {
-  background: var(--cw-surface);
-  color: var(--cw-fg);
-  border: 1px solid var(--cw-border);
+  background: var(--mp-surface);
+  color: var(--mp-fg);
+  border: 1px solid var(--mp-border);
   inline-size: 36px;
   block-size: 36px;
   font-size: 20px;
@@ -117,40 +117,40 @@ body {
 }
 .ol-control button:hover,
 .ol-control button:focus {
-  background: var(--cw-surface-3);
+  background: var(--mp-surface-3);
   outline: none;
 }
 .ol-control button:focus-visible {
-  outline: 2px solid var(--cw-focus);
+  outline: 2px solid var(--mp-focus);
 }
 /* Scale lines sit bottom-left beside the Help / Full map group, above the "Source:" line, under the drawer.
    OL names the inner bar "<className>-inner", so these classes avoid "ol-scale-line" (which
    would also match the inner element). */
-.cw-scale-metric,
-.cw-scale-imperial {
+.mp-scale-metric,
+.mp-scale-imperial {
   position: absolute;
-  left: var(--cw-bl-x);
-  background: var(--cw-surface);
-  border: 1px solid var(--cw-border);
+  left: var(--mp-bl-x);
+  background: var(--mp-surface);
+  border: 1px solid var(--mp-border);
   border-radius: 6px;
   padding: 2px 4px;
   pointer-events: none;
 }
-.cw-scale-imperial {
-  bottom: calc(var(--cw-attr-h) + 8px);
+.mp-scale-imperial {
+  bottom: calc(var(--mp-attr-h) + 8px);
 }
-.cw-scale-metric {
-  bottom: calc(var(--cw-attr-h) + 36px);
+.mp-scale-metric {
+  bottom: calc(var(--mp-attr-h) + 36px);
 }
-body.full-map .cw-scale-metric,
-body.full-map .cw-scale-imperial {
+body.full-map .mp-scale-metric,
+body.full-map .mp-scale-imperial {
   left: 8px;
 }
-.cw-scale-metric-inner,
-.cw-scale-imperial-inner {
-  border: 1px solid var(--cw-fg);
+.mp-scale-metric-inner,
+.mp-scale-imperial-inner {
+  border: 1px solid var(--mp-fg);
   border-top: none;
-  color: var(--cw-fg);
+  color: var(--mp-fg);
   font-size: 10px;
   text-align: center;
   margin: 1px;
@@ -160,13 +160,13 @@ body.full-map .cw-scale-imperial {
 
 @media (max-width: 640px) {
   /* Phones: the icon row owns the top-left, so one scale line sits just under it. */
-  .cw-scale-metric,
-  body.full-map .cw-scale-metric {
+  .mp-scale-metric,
+  body.full-map .mp-scale-metric {
     top: 56px;
     bottom: auto;
     left: 8px;
   }
-  .cw-scale-imperial {
+  .mp-scale-imperial {
     display: none;
   }
 }
@@ -178,7 +178,7 @@ body.full-map .cw-scale-imperial {
 }
 
 /* A file or link is being dragged over the map (My data). */
-#map.cw-drop-over {
-  outline: 4px dashed var(--cw-accent);
+#map.mp-drop-over {
+  outline: 4px dashed var(--mp-accent);
   outline-offset: -4px;
 }

@@ -25,8 +25,8 @@
   "links": [
     {
       "rel": "license",
-      "href": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence",
-      "title": "Copernicus Marine Service Commitments and Licence",
+      "href": "https://data.example/licence",
+      "title": "Commitments and licence",
       "type": "text/html"
     }
   ]

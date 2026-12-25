@@ -1,7 +1,7 @@
 // Compact legend chips for active layers (top of the draw order first). Clicking a layer's name opens
 // its colour bar; only one entry is open at a time (accordion, see legendAccordion.ts).
 import { html, css, nothing, type PropertyValues } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import type { AppState, LayerConfig, LayerInstance, PointClasses } from "../core/types";
 import { removeLayers, selectLayer } from "../core/actions";
 import { legendCaption, legendUrl } from "../services/legend";
@@ -20,7 +20,7 @@ import { initialAccordion, syncAccordion, toggleAccordion, type Accordion } from
 
 const TIP_DELAY_MS = 500;
 const TIP_TEXT = "Remove this layer from the viewer";
-const TIP_ID = "cw-legend-tip";
+const TIP_ID = "mp-legend-tip";
 
 interface Tip {
   right: number;
@@ -28,9 +28,9 @@ interface Tip {
   bottom: number | null;
 }
 
-export class CwLegend extends CwElement {
+export class MpLegend extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     collapsed: { state: true },
     closed: { state: true },
     tip: { state: true },
@@ -361,7 +361,7 @@ export class CwLegend extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     unitStyles,
     css`
       .legend {
@@ -384,13 +384,13 @@ export class CwLegend extends CwElement {
         justify-items: end;
       }
       li {
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
         border-radius: 10px;
         max-inline-size: 320px;
       }
       li.sel {
-        border-color: var(--cw-accent);
+        border-color: var(--mp-accent);
       }
       .classes ul {
         justify-items: start;
@@ -407,7 +407,7 @@ export class CwLegend extends CwElement {
         inline-size: 12px;
         block-size: 12px;
         flex: none;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 50%;
         forced-color-adjust: none;
       }
@@ -433,11 +433,11 @@ export class CwLegend extends CwElement {
         inline-size: 8px;
         block-size: 8px;
         border-radius: 50%;
-        background: var(--cw-accent);
+        background: var(--mp-accent);
         flex: none;
       }
       .dot[data-hidden] {
-        background: var(--cw-fg-muted);
+        background: var(--mp-fg-muted);
       }
       .icon-btn.small {
         inline-size: 28px;
@@ -455,12 +455,12 @@ export class CwLegend extends CwElement {
         min-inline-size: 72px;
         object-fit: contain;
         object-position: left top;
-        background: var(--cw-legend-img-bg);
+        background: var(--mp-legend-img-bg);
         border-radius: 4px;
       }
       .cropbar {
         block-size: 16px;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 3px;
         forced-color-adjust: none;
       }
@@ -474,7 +474,7 @@ export class CwLegend extends CwElement {
         justify-content: space-between;
         font-size: 11px;
         font-variant-numeric: tabular-nums;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .croplabels .tick {
         position: absolute;
@@ -497,13 +497,13 @@ export class CwLegend extends CwElement {
         gap: 4px;
       }
       .close {
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
       }
       .toggle {
         font-size: 12px;
         padding: 4px 10px;
-        background: var(--cw-surface);
+        background: var(--mp-surface);
       }
       [hidden] {
         display: none;
@@ -520,7 +520,7 @@ export class CwLegend extends CwElement {
         flex: none;
         inline-size: 6px;
         block-size: 6px;
-        border: solid var(--cw-fg-muted);
+        border: solid var(--mp-fg-muted);
         border-width: 0 2px 2px 0;
         transform: rotate(45deg) translateY(-2px);
       }
@@ -534,9 +534,9 @@ export class CwLegend extends CwElement {
         padding: 6px 10px;
         border-radius: 6px;
         font-size: 12px;
-        background: var(--cw-fg);
-        color: var(--cw-bg);
-        box-shadow: var(--cw-shadow);
+        background: var(--mp-fg);
+        color: var(--mp-bg);
+        box-shadow: var(--mp-shadow);
         pointer-events: none;
         visibility: hidden;
         opacity: 0;
@@ -580,4 +580,4 @@ export class CwLegend extends CwElement {
   ];
 }
 
-customElements.define("cw-legend", CwLegend);
+customElements.define("mp-legend", MpLegend);

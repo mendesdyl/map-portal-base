@@ -14,7 +14,7 @@ const isTile = (r: Request) => r.url().includes(LAYER);
 const view = (page: Page, zoom: number, duration = 0) =>
   page.evaluate(
     ([z, ms]) => {
-      const { map } = (window as unknown as { __cw: { map: { map: import("ol/Map").default } } }).__cw.map;
+      const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
       if (ms) map.getView().animate({ zoom: z, duration: ms });
       else map.getView().setZoom(z!);
     },
@@ -25,8 +25,8 @@ const view = (page: Page, zoom: number, duration = 0) =>
 const drawn = (page: Page) =>
   page.evaluate(() => {
     const { dataGroup } = (
-      window as unknown as { __cw: { map: { dataGroup: import("ol/layer/Group").default } } }
-    ).__cw.map;
+      window as unknown as { __mp: { map: { dataGroup: import("ol/layer/Group").default } } }
+    ).__mp.map;
     const layer = dataGroup
       .getLayers()
       .getArray()
@@ -84,6 +84,6 @@ test("zooming drops the old zoom's requests so the new view loads first", async 
   expect(back.length).toBeGreaterThan(0);
   expect(back.filter((t) => t.state !== 2 || t.z !== 5)).toEqual([]);
 
-  await expect(page.locator("cw-nodata-notice .notice")).toHaveCount(0);
-  await expect(page.locator("cw-status")).not.toContainText("No data");
+  await expect(page.locator("mp-nodata-notice .notice")).toHaveCount(0);
+  await expect(page.locator("mp-status")).not.toContainText("No data");
 });

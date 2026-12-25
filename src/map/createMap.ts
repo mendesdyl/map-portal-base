@@ -43,10 +43,10 @@ export function createMap(
     target,
     view,
     layers: [basemap, dataGroup, labels],
-    // Credits are shown by <cw-attribution> ("Source: …"), not by OL's Attribution control.
+    // Credits are shown by <mp-attribution> ("Source: …"), not by OL's Attribution control.
     controls: defaultControls({ attribution: false, rotate: false, zoom: true }).extend([
-      new ScaleLine({ units: "metric", className: "cw-scale-metric" }),
-      new ScaleLine({ units: "imperial", className: "cw-scale-imperial" }),
+      new ScaleLine({ units: "metric", className: "mp-scale-metric" }),
+      new ScaleLine({ units: "imperial", className: "mp-scale-imperial" }),
     ]),
     // OL's Map defaults to onFocusOnly interactions, which (because #map has a tabindex for keyboard
     // users) makes the first mouse drag do nothing. Pointer gestures always work; keyboard pan/zoom

@@ -29,7 +29,7 @@ async function openWindow(page: Page, query = URL_Q, title = TITLE) {
     .locator('button[data-tool="palette"]')
     .and(section.getByRole("button", { name: `Edit palette: ${title}` }));
   await btn.click();
-  const win = page.locator("cw-palette-window");
+  const win = page.locator("mp-palette-window");
   await expect(win).toBeVisible();
   return { btn, win };
 }
@@ -231,7 +231,7 @@ test.describe("palette window handle tooltips", () => {
     // beside the handle (above, or below when there is no room under the title bar), never over it or the title
     const t = await box(tip);
     expect(t.y + t.height <= b.y + 1 || t.y >= b.y + b.height - 1).toBe(true);
-    const title = await box(win.locator("cw-float-window .bar").first());
+    const title = await box(win.locator("mp-float-window .bar").first());
     expect(t.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
     await page.mouse.move(b.x + 400, b.y + 300);
     await expect(tip).toBeHidden();

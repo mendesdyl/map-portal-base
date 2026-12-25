@@ -1,10 +1,10 @@
 // Help: keyboard shortcuts, the site's own text and links (app.json `about`, `links`) and the build.
 import { css, html, nothing } from "lit";
 import { describeBuild, getBuildInfo, releaseUrl } from "../../core/buildInfo";
-import { CwElement } from "../base";
-import "./cw-help-extras";
+import { MpElement } from "../base";
+import "./mp-help-extras";
 
-export class CwHelpPanel extends CwElement {
+export class MpHelpPanel extends MpElement {
   protected override watches(): boolean {
     return false;
   }
@@ -13,7 +13,7 @@ export class CwHelpPanel extends CwElement {
     const app = this.ctx.config.app;
     const build = getBuildInfo();
     return html`
-      <cw-help-extras .ctx=${this.ctx}></cw-help-extras>
+      <mp-help-extras .ctx=${this.ctx}></mp-help-extras>
       <section>
         <h3>Keyboard</h3>
         <dl>
@@ -51,7 +51,7 @@ export class CwHelpPanel extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
@@ -63,7 +63,7 @@ export class CwHelpPanel extends CwElement {
         font-size: 13px;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         margin: 16px 0 8px;
       }
       dl {
@@ -76,14 +76,14 @@ export class CwHelpPanel extends CwElement {
         margin: 0;
       }
       kbd {
-        font: 12px var(--cw-mono);
+        font: 12px var(--mp-mono);
         padding: 1px 6px;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 4px;
-        background: var(--cw-surface-2);
+        background: var(--mp-surface-2);
       }
       a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
       }
       /* Links are at least 24 px tall (44 px on touch screens) so they are easy to hit. */
       li a {
@@ -97,11 +97,11 @@ export class CwHelpPanel extends CwElement {
         }
       }
       .build {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         font-size: 13px;
       }
     `,
   ];
 }
 
-customElements.define("cw-help-panel", CwHelpPanel);
+customElements.define("mp-help-panel", MpHelpPanel);

@@ -30,7 +30,7 @@ export interface CartStore {
   subscribe(fn: (items: readonly CartItem[]) => void): () => void;
 }
 
-export const CART_KEY = "cw.cart";
+export const CART_KEY = "mp.cart";
 /** Pause between the downloads of "Download all", so the browser starts every one. */
 export const DOWNLOAD_DELAY_MS = 300;
 

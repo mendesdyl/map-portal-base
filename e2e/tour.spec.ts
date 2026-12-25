@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openApp } from "./helpers";
 
 const FRESH = { cookies: [], origins: [] };
-const dialog = (page: Page) => page.locator("cw-tour").getByRole("dialog");
+const dialog = (page: Page) => page.locator("mp-tour").getByRole("dialog");
 
 async function serious(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -99,8 +99,8 @@ test.describe("guided tour", () => {
       await page.waitForTimeout(100);
     }
     await expect(heading).toHaveText("On the map");
-    await expect(page.locator("cw-active-section button.toggle")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator("cw-active-section")).toBeVisible();
+    await expect(page.locator("mp-active-section button.toggle")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("mp-active-section")).toBeVisible();
   });
 
   test("Back goes to the previous step, and Esc ends the tour without closing anything else", async ({
@@ -130,10 +130,10 @@ test.describe("guided tour", () => {
     const real = await (await page.request.get("/config/tour.json")).json();
     const ghost = (id: string, target: string[]) => ({ id, title: `Ghost ${id}`, text: "x", target });
     const steps = [
-      ghost("none", ["cw-app", "#does-not-exist"]),
+      ghost("none", ["mp-app", "#does-not-exist"]),
       ...real.steps.slice(0, 2),
-      ghost("hidden", ["cw-app", "div[hidden], .drawer-pos[hidden]"]),
-      ghost("late", ["cw-app", "#nope-either"]),
+      ghost("hidden", ["mp-app", "div[hidden], .drawer-pos[hidden]"]),
+      ghost("late", ["mp-app", "#nope-either"]),
     ];
     await page.route("**/config/tour.json", (r) => r.fulfill({ json: { ...real, steps } }));
     await openApp(page);
@@ -154,8 +154,8 @@ test.describe("guided tour", () => {
       await page.waitForTimeout(100);
     }
     await expect(heading).toHaveText("The layer list");
-    await expect(page.locator("cw-layers-panel")).toBeVisible();
-    const spot = (await page.locator("cw-tour .spot").boundingBox())!;
+    await expect(page.locator("mp-layers-panel")).toBeVisible();
+    const spot = (await page.locator("mp-tour .spot").boundingBox())!;
     const pop = (await dialog(page).boundingBox())!;
     const vp = page.viewportSize()!;
     expect(spot.width).toBeGreaterThan(20);
@@ -166,7 +166,7 @@ test.describe("guided tour", () => {
     // The next step opens a group first, then highlights an (i) button.
     await dialog(page).locator("button.next").click();
     await expect(heading).toHaveText("Layer description");
-    await expect(page.locator("cw-tour .spot")).toBeVisible();
+    await expect(page.locator("mp-tour .spot")).toBeVisible();
   });
 
   test("fast Enter presses never drop a step or reopen the drawer", async ({ page }) => {
@@ -185,7 +185,7 @@ test.describe("guided tour", () => {
     // that the tour cannot reach its end, however fast the machine is.
     for (let i = 0; i < 6; i++) await page.keyboard.press("Enter");
     await expect(next).toBeFocused();
-    await expect(page.locator('cw-app [data-panel="layers"]')).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('mp-app [data-panel="layers"]')).toHaveAttribute("aria-expanded", "false");
     // The Date step must still be in the tour, with the drawer closed on it.
     let found = false;
     for (let i = 0; i < 25 && !found; i++) {
@@ -199,8 +199,8 @@ test.describe("guided tour", () => {
       }
     }
     expect(found, "the Date step must still be in the tour").toBe(true);
-    await expect(page.locator('cw-app [data-panel="layers"]')).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator("cw-tour .spot")).toBeVisible();
+    await expect(page.locator('mp-app [data-panel="layers"]')).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("mp-tour .spot")).toBeVisible();
   });
 
   test("repositions when the window is resized", async ({ page, isMobile }) => {
@@ -226,7 +226,7 @@ test.describe("guided tour", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openApp(page);
     await startFromHelp(page);
-    const t = await page.locator("cw-tour .pop").evaluate((el) => getComputedStyle(el).transitionDuration);
+    const t = await page.locator("mp-tour .pop").evaluate((el) => getComputedStyle(el).transitionDuration);
     expect(t).toBe("0s");
   });
 });
@@ -236,33 +236,33 @@ test.describe("first-visit prompt", () => {
 
   test("shows once, and never again after it is dismissed", async ({ page }) => {
     await openApp(page);
-    const prompt = page.locator("cw-tour-prompt");
+    const prompt = page.locator("mp-tour-prompt");
     await expect(prompt.getByText("New here? Take a quick tour")).toBeVisible();
     await prompt.getByRole("button", { name: "Dismiss" }).click();
     await expect(prompt.getByText("New here? Take a quick tour")).toHaveCount(0);
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     // Tour seen and no notice: the banner module is not loaded at all.
-    await expect(page.locator("cw-notices")).toHaveCount(0);
+    await expect(page.locator("mp-notices")).toHaveCount(0);
     await expect(prompt.getByText("New here? Take a quick tour")).toHaveCount(0);
   });
 
   test("starting the tour from it uses it up too", async ({ page }) => {
     await openApp(page);
-    await page.locator("cw-tour-prompt").getByRole("button", { name: "Take the tour" }).click();
+    await page.locator("mp-tour-prompt").getByRole("button", { name: "Take the tour" }).click();
     await expect(dialog(page)).toBeVisible();
-    await expect(page.locator("cw-tour-prompt").getByText("New here?")).toHaveCount(0);
+    await expect(page.locator("mp-tour-prompt").getByText("New here?")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
-    await expect(page.locator("cw-notices")).toHaveCount(0);
-    await expect(page.locator("cw-tour-prompt").getByText("New here?")).toHaveCount(0);
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
+    await expect(page.locator("mp-notices")).toHaveCount(0);
+    await expect(page.locator("mp-tour-prompt").getByText("New here?")).toHaveCount(0);
   });
 
   test("does not cover the panel buttons or the readout, and is axe clean", async ({ page }) => {
     await openApp(page);
-    const p = (await page.locator("cw-tour-prompt .prompt").boundingBox())!;
-    for (const sel of ['cw-app [data-panel="layers"]', "cw-readout .readout"]) {
+    const p = (await page.locator("mp-tour-prompt .prompt").boundingBox())!;
+    for (const sel of ['mp-app [data-panel="layers"]', "mp-readout .readout"]) {
       const b = (await page.locator(sel).first().boundingBox())!;
       const hit = p.x < b.x + b.width && b.x < p.x + p.width && p.y < b.y + b.height && b.y < p.y + p.height;
       expect(hit, sel).toBe(false);

@@ -87,7 +87,7 @@ test.describe("app shell", () => {
     await openApp(page);
     const box = (await page.locator("#map").boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.locator("cw-readout")).toContainText(/° [NS], .*° [EW]/);
+    await expect(page.locator("mp-readout")).toContainText(/° [NS], .*° [EW]/);
   });
 
   test("pans the map and records the view in state", async ({ page, isMobile }) => {
@@ -120,7 +120,7 @@ test.describe("app shell", () => {
     isMobile,
   }) => {
     await openApp(page);
-    const drawer = page.locator("cw-app #drawer");
+    const drawer = page.locator("mp-app #drawer");
     if (isMobile) await page.getByRole("button", { name: "Layers", exact: true }).click(); // closed on phones
     await expect(drawer).toBeVisible();
     const vp = page.viewportSize()!;
@@ -148,16 +148,16 @@ test.describe("app shell", () => {
       await page.setViewportSize(size);
       await openApp(page);
       const rects = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
-      const metric = await rects(".cw-scale-metric");
-      const imperial = await rects(".cw-scale-imperial");
-      const drawer = await rects("cw-app #drawer");
-      const low = await rects("cw-app [aria-label='Help and map view']");
-      const attr = await rects("cw-attribution");
+      const metric = await rects(".mp-scale-metric");
+      const imperial = await rects(".mp-scale-imperial");
+      const drawer = await rects("mp-app #drawer");
+      const low = await rects("mp-app [aria-label='Help and map view']");
+      const attr = await rects("mp-attribution");
       for (const r of [metric, imperial]) {
         expect(r.x + r.width / 2).toBeLessThan(size.width / 2);
         expect(r.y).toBeGreaterThan(size.height / 2);
       }
-      const bar = await rects("cw-datebar");
+      const bar = await rects("mp-datebar");
       const hit = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
         a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
       for (const a of [metric, imperial]) {
@@ -167,15 +167,15 @@ test.describe("app shell", () => {
         expect(hit(a, attr), "source line overlaps scale line").toBe(false);
       }
       expect(hit(metric, imperial)).toBe(false);
-      const legend = page.locator("cw-legend");
-      if (await legend.isVisible()) expect(hit(await rects("cw-legend"), bar)).toBe(false);
+      const legend = page.locator("mp-legend");
+      if (await legend.isVisible()) expect(hit(await rects("mp-legend"), bar)).toBe(false);
     }
   });
 
   test("legend closes and reopens", async ({ page }) => {
     await openApp(page);
     await page.keyboard.press("Escape");
-    const legend = page.locator("cw-legend");
+    const legend = page.locator("mp-legend");
     const close = legend.getByRole("button", { name: "Close legend" });
     if (!(await close.isVisible())) await legend.getByRole("button", { name: /^Legend/ }).click(); // reopen if collapsed
     await close.click();
@@ -190,7 +190,7 @@ test.describe("app shell", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await openApp(page);
     const bg = () =>
-      page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--cw-fg"));
+      page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--mp-fg"));
     const surface = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const dark = await surface();
     await page.emulateMedia({ colorScheme: "light" });
@@ -209,11 +209,11 @@ test.describe("app shell", () => {
     await expect(help).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("heading", { name: "Help" })).toBeVisible();
     await help.click();
-    await expect(page.locator("cw-app #drawer")).toBeHidden();
+    await expect(page.locator("mp-app #drawer")).toBeHidden();
     await help.click();
     await page.getByRole("button", { name: "Full map" }).click();
     await expect(page.getByRole("navigation", { name: "Tools" })).toBeHidden();
-    await expect(page.locator("cw-app #drawer")).toBeHidden();
+    await expect(page.locator("mp-app #drawer")).toBeHidden();
     await page.getByRole("button", { name: "Show panels" }).click();
     await expect(page.getByRole("navigation", { name: "Tools" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Help" })).toBeVisible(); // previous panel restored

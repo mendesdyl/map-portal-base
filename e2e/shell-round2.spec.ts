@@ -7,8 +7,8 @@ const hit = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const setState = (page: Page, patch: Record<string, unknown>) =>
   page.evaluate((p) => {
-    const { store } = (window as unknown as { __cw: { store: { update(f: (s: object) => object): void } } })
-      .__cw;
+    const { store } = (window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } })
+      .__mp;
     store.update((s) => ({ ...s, ...p }));
   }, patch);
 const BARE = "?v=-68,23,3&l=level";
@@ -21,8 +21,8 @@ test.describe("floating icon groups and the pointer on the drawer", () => {
     test.skip(isMobile, "phones use a row of icons");
     await openApp(page);
     const vp = page.viewportSize()!;
-    const top = await box(page, "cw-app nav[aria-label='Tools']");
-    const low = await box(page, "cw-app [aria-label='Help and map view']");
+    const top = await box(page, "mp-app nav[aria-label='Tools']");
+    const low = await box(page, "mp-app [aria-label='Help and map view']");
     // Six buttons (layers, active, toolkit, basemaps, cart, my data): well short of full height.
     expect(top.height).toBeLessThan(vp.height * 0.45);
     expect(top.width).toBeLessThan(60);
@@ -51,11 +51,11 @@ test.describe("floating icon groups and the pointer on the drawer", () => {
       await expect(btn).toHaveAttribute("aria-expanded", "true");
       await expect
         .poll(async () =>
-          Math.abs(centre(await box(page, "cw-app .caret")) - centre((await btn.boundingBox())!)),
+          Math.abs(centre(await box(page, "mp-app .caret")) - centre((await btn.boundingBox())!)),
         )
         .toBeLessThan(4);
-      const caret = await box(page, "cw-app .caret");
-      const drawer = await box(page, "cw-app #drawer");
+      const caret = await box(page, "mp-app .caret");
+      const drawer = await box(page, "mp-app #drawer");
       expect(Math.abs(caret.x + caret.width / 2 - drawer.x)).toBeLessThan(8); // on the drawer's edge
       expect(caret.x).toBeGreaterThan((await btn.boundingBox())!.x); // to the right of the button
     }
@@ -82,11 +82,11 @@ test.describe("cursor readout", () => {
   }) => {
     test.skip(isMobile, "no hover on phones");
     await openApp(page, "?v=-68,23,3");
-    const readout = page.locator("cw-readout .readout");
+    const readout = page.locator("mp-readout .readout");
     await expect(readout).toContainText("23.000° N");
     await expect(readout).toContainText("68.000° W");
     await expect(readout).toHaveText(/z\s+3\.0/);
-    const r = await box(page, "cw-readout");
+    const r = await box(page, "mp-readout");
     const zoom = await box(page, ".ol-zoom");
     expect(r.x + r.width).toBeLessThanOrEqual(zoom.x);
     expect(zoom.x - (r.x + r.width)).toBeLessThan(24);
@@ -100,10 +100,10 @@ test.describe("cursor readout", () => {
     await expect(readout).not.toContainText("23.000° N");
     const text = (await readout.textContent())!;
     expect(text).toMatch(/° [NS]/);
-    expect((await box(page, "cw-readout")).width).toBe(w0); // fixed-width digits: no jitter
+    expect((await box(page, "mp-readout")).width).toBe(w0); // fixed-width digits: no jitter
 
     // Leaving the map (onto the drawer) keeps the last position; it never turns into a dash.
-    const d = await box(page, "cw-app #drawer");
+    const d = await box(page, "mp-app #drawer");
     await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
     await page.waitForTimeout(150);
     expect(await readout.textContent()).toBe(text);
@@ -119,16 +119,16 @@ test.describe("cursor readout", () => {
 test.describe("source line", () => {
   test("lists the basemap and each active layer in draw order and follows changes", async ({ page }) => {
     await openApp(page, BARE);
-    const line = page.locator("cw-attribution .line");
+    const line = page.locator("mp-attribution .line");
     await expect(line).toBeVisible();
     await expect(line).toHaveAttribute("title", /^Source: Imagery © Esri.*; Test Data Office$/);
-    const bar = await box(page, "cw-datebar");
-    const attr = await box(page, "cw-attribution");
+    const bar = await box(page, "mp-datebar");
+    const attr = await box(page, "mp-attribution");
     const vp = page.viewportSize()!;
     expect(attr.y + attr.height).toBeGreaterThan(vp.height - 1);
     expect(hit(attr, bar)).toBe(false);
-    const legend = page.locator("cw-legend");
-    if (await legend.isVisible()) expect(hit(attr, await box(page, "cw-legend"))).toBe(false);
+    const legend = page.locator("mp-legend");
+    if (await legend.isVisible()) expect(hit(attr, await box(page, "mp-legend"))).toBe(false);
 
     await setState(page, { basemap: "gibs-bluemarble" });
     await expect(line).toHaveAttribute("title", /^Source: NASA Blue Marble.*; Test Data Office$/);
@@ -155,15 +155,15 @@ test.describe("phones", () => {
       expect(b.x + b.width).toBeLessThanOrEqual(vp.width - 40); // left of the zoom buttons
       expect(b.y).toBeLessThan(60);
     }
-    const r = await box(page, "cw-readout");
+    const r = await box(page, "mp-readout");
     const zoom = await box(page, ".ol-zoom");
     expect(hit(r, zoom)).toBe(false);
-    await expect(page.locator("cw-readout .zoom")).toBeVisible(); // lat/lon and zoom (round 3)
+    await expect(page.locator("mp-readout .zoom")).toBeVisible(); // lat/lon and zoom (round 3)
 
     await page.getByRole("button", { name: "Basemaps", exact: true }).click();
-    const drawer = await box(page, "cw-app #drawer");
+    const drawer = await box(page, "mp-app #drawer");
     expect(drawer.width).toBeGreaterThanOrEqual(vp.width - 2);
-    await expect(page.locator("cw-app .caret")).toBeHidden();
+    await expect(page.locator("mp-app .caret")).toBeHidden();
     // The icon row stays reachable while the drawer is open.
     await page.getByRole("button", { name: "Layers", exact: true }).click();
     await expect(page.getByRole("button", { name: "Layers", exact: true })).toHaveAttribute(
@@ -172,7 +172,7 @@ test.describe("phones", () => {
     );
     await page.getByRole("button", { name: "Close panel" }).click();
 
-    const line = page.locator("cw-attribution .line");
+    const line = page.locator("mp-attribution .line");
     const h1 = (await line.boundingBox())!.height;
     expect(h1).toBeLessThanOrEqual(44); // one truncated line (a 44px touch target on phones)
     await line.click();

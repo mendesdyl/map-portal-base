@@ -11,10 +11,10 @@ test.describe("future dates are not selectable", () => {
     await openApp(page, "?d=2026-12-12");
     const next = page.getByRole("button", { name: "Next date" });
     await expect(next).toBeEnabled();
-    const days = page.locator("cw-datebar ol.strip button.day");
+    const days = page.locator("mp-datebar ol.strip button.day");
     // Selection near today: the strip ends at today (14 Dec), nothing after it.
     await expect(days.last().locator(".visually-hidden")).toHaveText("Monday, December 14, 2026");
-    await expect(page.locator('cw-datebar button.day[title*="December 15"]')).toHaveCount(0);
+    await expect(page.locator('mp-datebar button.day[title*="December 15"]')).toHaveCount(0);
     await page.getByRole("button", { name: "Today" }).click();
     expect((await state(page)).date).toBe("2026-12-14");
     await expect(next).toBeDisabled();

@@ -16,7 +16,7 @@ async function withNotices(page: Page, notices: object[]) {
   await page.route("**/config/notices.json", (r) => r.fulfill({ json: { notices } }));
   await openApp(page);
 }
-const banner = (page: Page) => page.locator("cw-notices");
+const banner = (page: Page) => page.locator("mp-notices");
 
 test.describe("notices", () => {
   test("none ship by default", async ({ page }) => {
@@ -68,10 +68,10 @@ test.describe("notices", () => {
     await expect(b.getByText("Title a")).toHaveCount(0);
     await expect(b.getByText("Title b")).toBeVisible();
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     await expect(b.getByText("Title b")).toBeVisible();
     await expect(b.getByText("Title a")).toHaveCount(0);
-    const stored = await page.evaluate(() => localStorage.getItem("cw.notices.dismissed.v1"));
+    const stored = await page.evaluate(() => localStorage.getItem("mp.notices.dismissed.v1"));
     expect(JSON.parse(stored ?? "[]")).toEqual(["a"]);
   });
 
@@ -80,7 +80,7 @@ test.describe("notices", () => {
     await banner(page).getByRole("button", { name: "Dismiss notice: Service ending" }).click();
     await expect(banner(page).getByText("Service ending")).toHaveCount(0);
     await page.getByRole("button", { name: "Help", exact: true }).click();
-    const help = page.locator("cw-help-extras");
+    const help = page.locator("mp-help-extras");
     await expect(help.getByText("Important notices")).toBeVisible();
     await expect(help.getByText("Service ending")).toBeVisible();
     await expect(help.getByText("Title i")).toHaveCount(0);
@@ -93,7 +93,7 @@ test.describe("notices", () => {
       notice("c", { severity: "critical", links: [{ text: "More", url: "https://example.org" }] }),
     ]);
     const list = (await banner(page).getByRole("list", { name: "Notices" }).boundingBox())!;
-    for (const sel of ['cw-app [data-panel="layers"]', 'cw-app [data-panel="help"]', "cw-readout .readout"]) {
+    for (const sel of ['mp-app [data-panel="layers"]', 'mp-app [data-panel="help"]', "mp-readout .readout"]) {
       const b = (await page.locator(sel).first().boundingBox())!;
       const hit =
         list.x < b.x + b.width &&
@@ -111,12 +111,12 @@ test.describe("notices", () => {
   test("come before the rail in tab order", async ({ page }) => {
     await withNotices(page, [notice("a")]);
     const order: string[] = [];
-    for (let i = 0; i < 8 && !order.includes("cw-app"); i++) {
+    for (let i = 0; i < 8 && !order.includes("mp-app"); i++) {
       await page.keyboard.press("Tab");
       const host = await page.evaluate(() => document.activeElement?.tagName.toLowerCase() ?? "");
       if (order.at(-1) !== host) order.push(host);
     }
-    expect(order.indexOf("cw-notices")).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf("cw-notices")).toBeLessThan(order.indexOf("cw-app"));
+    expect(order.indexOf("mp-notices")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("mp-notices")).toBeLessThan(order.indexOf("mp-app"));
   });
 });

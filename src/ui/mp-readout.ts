@@ -1,12 +1,12 @@
 // Cursor readout: latitude/longitude under the pointer plus the zoom level, top-right beside the zoom
 // buttons. It keeps the last position when the pointer leaves, and shows the view centre until the first move.
 import { html, css } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { formatReadout } from "../core/format";
 import type { AppState } from "../core/types";
 
-export class CwReadout extends CwElement {
-  static override properties = { ...CwElement.properties, pos: { state: true } };
+export class MpReadout extends MpElement {
+  static override properties = { ...MpElement.properties, pos: { state: true } };
   /** Last pointer position (lon, lat); null until the pointer first moves over the map. */
   declare pos: [number, number] | null;
   private off: (() => void) | null = null;
@@ -50,21 +50,21 @@ export class CwReadout extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       .readout {
-        font: 12px/1.4 var(--cw-mono);
+        font: 12px/1.4 var(--mp-mono);
         padding: 4px 8px;
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
         border-radius: 8px;
         text-align: end;
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
       }
       .zoom {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       /* Phones keep the zoom too; just a little tighter so the pair fits beside the zoom buttons. */
       @media (max-width: 640px) {
@@ -77,4 +77,4 @@ export class CwReadout extends CwElement {
   ];
 }
 
-customElements.define("cw-readout", CwReadout);
+customElements.define("mp-readout", MpReadout);

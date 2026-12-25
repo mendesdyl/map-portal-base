@@ -4,7 +4,7 @@ import { openApp, openTo, state } from "./helpers";
 
 // Fixed clock: today is 2026-12-14 (UTC), 12:34.
 const NOW = "2026-12-14T12:34:00Z";
-const days = (page: import("@playwright/test").Page) => page.locator("cw-datebar ol.strip button.day");
+const days = (page: import("@playwright/test").Page) => page.locator("mp-datebar ol.strip button.day");
 const label = (page: import("@playwright/test").Page, i: number) =>
   days(page).nth(i).locator(".visually-hidden");
 
@@ -65,7 +65,7 @@ test.describe("rolling day strip", () => {
   test("on a phone the date bar leaves most of the map visible", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone project only");
     await openApp(page, "?l=level&d=2026-12-10");
-    const bar = (await page.locator("cw-datebar .bar").boundingBox())!;
+    const bar = (await page.locator("mp-datebar .bar").boundingBox())!;
     expect(bar.height).toBeLessThanOrEqual(180);
     expect(bar.x).toBeGreaterThanOrEqual(0);
     expect(bar.x + bar.width).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -74,8 +74,8 @@ test.describe("rolling day strip", () => {
   test("on a phone with no time controls the hide button ends the days row", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone project only");
     await openApp(page, "?l=level&d=2026-12-10");
-    const hide = (await page.locator("cw-datebar .collapse").boundingBox())!;
-    const strip = (await page.locator("cw-datebar ol.strip").boundingBox())!;
+    const hide = (await page.locator("mp-datebar .collapse").boundingBox())!;
+    const strip = (await page.locator("mp-datebar ol.strip").boundingBox())!;
     // Same row: their vertical centres line up, and the button sits after the days.
     expect(Math.abs(hide.y + hide.height / 2 - (strip.y + strip.height / 2))).toBeLessThanOrEqual(4);
     expect(hide.x).toBeGreaterThanOrEqual(strip.x + strip.width - 1);
@@ -84,7 +84,7 @@ test.describe("rolling day strip", () => {
 });
 
 test.describe("To date", () => {
-  const toggle = (page: import("@playwright/test").Page) => page.locator("cw-datebar .to-toggle");
+  const toggle = (page: import("@playwright/test").Page) => page.locator("mp-datebar .to-toggle");
 
   test("is hidden by default; the calendar button toggles it (aria-expanded)", async ({ page }) => {
     await openApp(page, "?l=sst-mur&d=2026-12-01");
@@ -140,7 +140,7 @@ test.describe("To date", () => {
   test("stays inside the bar on a phone with 40px targets", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 780 });
     await openApp(page, "?l=sst-mur&d=2026-12-01&d2=2026-12-05");
-    const bar = (await page.locator("cw-datebar .bar").boundingBox())!;
+    const bar = (await page.locator("mp-datebar .bar").boundingBox())!;
     expect(bar.x + bar.width).toBeLessThanOrEqual(390);
     for (const loc of [
       page.getByLabel("To", { exact: true }),
@@ -155,7 +155,7 @@ test.describe("To date", () => {
 });
 
 test.describe("collapsible date bar", () => {
-  const pill = (page: import("@playwright/test").Page) => page.locator("cw-datebar .pill");
+  const pill = (page: import("@playwright/test").Page) => page.locator("mp-datebar .pill");
   const box = async (page: import("@playwright/test").Page, sel: string) =>
     (await page.locator(sel).first().boundingBox())!;
   const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
@@ -164,12 +164,12 @@ test.describe("collapsible date bar", () => {
   test("collapse shows a pill with the date; the pill restores the bar and focus", async ({ page }) => {
     await openApp(page, "?l=level&d=2026-12-13");
     await page.getByRole("button", { name: "Hide date bar" }).click();
-    await expect(page.locator("cw-datebar .bar")).toHaveCount(0);
+    await expect(page.locator("mp-datebar .bar")).toHaveCount(0);
     await expect(pill(page)).toHaveText("2026-12-13");
     await expect(pill(page)).toBeFocused();
     await expect(pill(page)).toHaveAccessibleName(/^2026-12-13.*show date bar/i);
     await pill(page).click();
-    await expect(page.locator("cw-datebar .bar")).toBeVisible();
+    await expect(page.locator("mp-datebar .bar")).toBeVisible();
     await expect(page.getByRole("button", { name: "Hide date bar" })).toBeFocused();
   });
 
@@ -190,17 +190,17 @@ test.describe("collapsible date bar", () => {
     expect(new URL(page.url()).search).not.toMatch(/collaps|bar/);
     await pill(page).click();
     await page.reload();
-    await expect(page.locator("cw-datebar .bar")).toBeVisible();
+    await expect(page.locator("mp-datebar .bar")).toBeVisible();
   });
 
   test("does not overlap the scale line or the Source line, and frees the space", async ({ page }) => {
     await openApp(page, "?l=level&d=2026-12-13");
-    const open = await box(page, "cw-datebar .bar");
+    const open = await box(page, "mp-datebar .bar");
     await page.getByRole("button", { name: "Hide date bar" }).click();
     const p = (await pill(page).boundingBox())!;
     expect(p.y + p.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     expect(p.y).toBeGreaterThan(open.y);
-    for (const sel of ["cw-attribution", ".cw-scale-metric", ".cw-scale-imperial"]) {
+    for (const sel of ["mp-attribution", ".mp-scale-metric", ".mp-scale-imperial"]) {
       const el = page.locator(sel).first();
       if (!(await el.isVisible())) continue;
       expect(overlaps(p, (await el.boundingBox())!), sel).toBe(false);
@@ -214,7 +214,7 @@ test.describe("collapsible date bar", () => {
     const mine = r.violations.filter(
       (v) =>
         ["serious", "critical"].includes(v.impact ?? "") &&
-        v.nodes.some((n) => JSON.stringify(n.target).includes("cw-datebar")),
+        v.nodes.some((n) => JSON.stringify(n.target).includes("mp-datebar")),
     );
     expect(mine).toEqual([]);
   });
@@ -225,7 +225,7 @@ test.describe("hour and minute selects", () => {
     await openApp(page, "?l=level&d=2026-12-10");
     await expect(page.getByLabel("Hour (UTC)")).toHaveCount(0);
     await expect(page.getByLabel("Minute (UTC)")).toHaveCount(0);
-    await expect(page.locator("cw-datebar .utc")).toHaveCount(0);
+    await expect(page.locator("mp-datebar .utc")).toHaveCount(0);
   });
 
   test("carry a UTC suffix, labels and a tooltip with a GOES layer", async ({ page }) => {
@@ -233,9 +233,9 @@ test.describe("hour and minute selects", () => {
     const hour = page.getByLabel("Hour (UTC)");
     await expect(hour).toBeVisible();
     await expect(hour).toHaveAttribute("title", /used by hourly and 10-minute layers/);
-    await expect(page.locator("cw-datebar .utc")).toHaveText("UTC");
-    await expect(page.locator("cw-datebar label[for=hour]")).toHaveText("Hour");
-    await expect(page.locator("cw-datebar label[for=minute]")).toHaveText("Min");
+    await expect(page.locator("mp-datebar .utc")).toHaveText("UTC");
+    await expect(page.locator("mp-datebar label[for=hour]")).toHaveText("Hour");
+    await expect(page.locator("mp-datebar label[for=minute]")).toHaveText("Min");
   });
 
   test("are enabled with a GOES layer", async ({ page }) => {

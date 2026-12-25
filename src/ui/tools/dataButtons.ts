@@ -2,7 +2,7 @@
 // when the layer's config has `downloads`.
 import { hasDownloads } from "../../services/dataAccess";
 import { registerLayerButton } from "../layerTools";
-import { CwDataMenu } from "./cw-data-menu";
+import { MpDataMenu } from "./mp-data-menu";
 import { addDefaultToCart, bindExtentOverlay } from "./dataAccessState";
 
 registerLayerButton({
@@ -13,13 +13,13 @@ registerLayerButton({
   applies: hasDownloads,
   run(ctx, inst, cfg, trigger) {
     bindExtentOverlay(ctx);
-    const open = document.querySelector<CwDataMenu>("cw-data-menu");
+    const open = document.querySelector<MpDataMenu>("mp-data-menu");
     if (open) {
       const same = open.trigger === trigger;
       open.remove();
       if (same) return; // the button toggles its own menu
     }
-    const menu = document.createElement("cw-data-menu") as CwDataMenu;
+    const menu = document.createElement("mp-data-menu") as MpDataMenu;
     menu.ctx = ctx;
     menu.inst = inst;
     menu.cfg = cfg;

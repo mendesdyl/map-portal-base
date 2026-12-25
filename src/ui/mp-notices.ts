@@ -2,15 +2,15 @@
 // buttons (top left) and the readout and zoom (top right). Dismissed ids live in localStorage.
 // The first-visit tour prompt sits at the bottom of the same stack.
 import { html, css } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { icon } from "./icons";
 import { activeNotices, safeLinks, type Notice } from "../core/notices";
 import { dismissNotice, dismissedNotices, onNoticesChange } from "../services/noticeState";
-import "./cw-tour-prompt";
+import "./mp-tour-prompt";
 
 const LABEL = { info: "Notice", warning: "Warning", critical: "Critical notice" } as const;
 
-export class CwNotices extends CwElement {
+export class MpNotices extends MpElement {
   protected override watches(): boolean {
     return false;
   }
@@ -62,18 +62,18 @@ export class CwNotices extends CwElement {
             </ul>`
           : ""
       }
-      <cw-tour-prompt .ctx=${this.ctx}></cw-tour-prompt>
+      <mp-tour-prompt .ctx=${this.ctx}></mp-tour-prompt>
     </div>`;
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         position: fixed;
         inset-block-start: 8px;
         /* Centred in the free strip between the open drawer (left) and the readout and zoom (right). */
-        inset-inline: calc(var(--cw-drawer-x) + 328px) 240px;
+        inset-inline: calc(var(--mp-drawer-x) + 328px) 240px;
         margin-inline: auto;
         inline-size: min(560px, 100%);
         z-index: 20;
@@ -104,18 +104,18 @@ export class CwNotices extends CwElement {
         align-items: flex-start;
         gap: 8px;
         padding: 8px 6px 8px 12px;
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
-        border-inline-start: 6px solid var(--cw-accent);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
+        border-inline-start: 6px solid var(--mp-accent);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
         font-size: 13px;
       }
       .notice.warning {
-        border-inline-start-color: var(--cw-warn);
+        border-inline-start-color: var(--mp-warn);
       }
       .notice.critical {
-        border-inline-start-color: var(--cw-error);
+        border-inline-start-color: var(--mp-error);
       }
       .body {
         flex: 1 1 auto;
@@ -124,7 +124,7 @@ export class CwNotices extends CwElement {
         padding-block: 4px;
       }
       a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
       }
       @media (max-width: 640px) {
         /* Below the icon row, the readout and the scale line. */
@@ -142,4 +142,4 @@ export class CwNotices extends CwElement {
   ];
 }
 
-customElements.define("cw-notices", CwNotices);
+customElements.define("mp-notices", MpNotices);

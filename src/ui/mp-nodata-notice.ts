@@ -4,7 +4,7 @@
 // status messages count, where the jump goes) is pure and lives in services/noData.ts.
 import { html, css, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { setDate } from "../core/actions";
 import type { AppState } from "../core/types";
 import type { StatusEntry } from "../services/status";
@@ -12,8 +12,8 @@ import { anchorOffset, jumpName, noDataNotices, type NoDataNotice } from "../ser
 import { icon } from "./icons";
 import { openInfo } from "./tools/infoDialog";
 
-export class CwNodataNotice extends CwElement {
-  static override properties = { ...CwElement.properties, entries: { state: true } };
+export class MpNodataNotice extends MpElement {
+  static override properties = { ...MpElement.properties, entries: { state: true } };
   declare entries: StatusEntry[];
   private off: (() => void) | null = null;
   private ro: ResizeObserver | null = null;
@@ -51,7 +51,7 @@ export class CwNodataNotice extends CwElement {
     // The notices sit on the date bar's top edge wherever the bar is: open, retracted to its pill,
     // wrapped on a phone, or moved by the legend. Watch the bar, its row and the window.
     const root = this.getRootNode() as ParentNode;
-    const bar = root.querySelector("cw-datebar");
+    const bar = root.querySelector("mp-datebar");
     this.watched = [bar, bar?.parentElement].filter((e): e is Element => Boolean(e));
     this.ro = new ResizeObserver(this.place);
     this.watched.forEach((e) => this.ro?.observe(e));
@@ -63,8 +63,8 @@ export class CwNodataNotice extends CwElement {
     const bar = this.watched[0];
     const r = bar?.getBoundingClientRect();
     const off = anchorOffset(window.innerHeight, r ? { top: r.top, height: r.height } : null);
-    if (off === null) this.style.removeProperty("--cw-nd-anchor");
-    else this.style.setProperty("--cw-nd-anchor", `${off}px`);
+    if (off === null) this.style.removeProperty("--mp-nd-anchor");
+    else this.style.setProperty("--mp-nd-anchor", `${off}px`);
   };
 
   protected override updated(): void {
@@ -86,7 +86,7 @@ export class CwNodataNotice extends CwElement {
     const list = this.notices();
     // Bounce on first appearance only: the element is kept by its layer uid across re-renders.
     // The live region exists only while there is something to say (an always-present empty one would
-    // be a second `status` landmark beside cw-status).
+    // be a second `status` landmark beside mp-status).
     if (!list.length) return nothing;
     return html`<div class="list" role="status" aria-live="polite">
       ${repeat(
@@ -127,14 +127,14 @@ export class CwNodataNotice extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       /* Centred over the date bar's row (the bar is centred in it), bottom edge a gap above the bar's top
-         edge; the shell lays the host out and --cw-nd-anchor is measured from the bar. */
+         edge; the shell lays the host out and --mp-nd-anchor is measured from the bar. */
       :host {
         position: absolute;
-        inset-inline: calc(var(--cw-bl-x) + var(--cw-bl-w) + 8px) 0;
-        inset-block-end: calc(var(--cw-nd-anchor, var(--cw-attr-h)) + var(--cw-nd-gap, 8px));
+        inset-inline: calc(var(--mp-bl-x) + var(--mp-bl-w) + 8px) 0;
+        inset-block-end: calc(var(--mp-nd-anchor, var(--mp-attr-h)) + var(--mp-nd-gap, 8px));
         display: flex;
         justify-content: center;
         padding-inline: 8px;
@@ -157,11 +157,11 @@ export class CwNodataNotice extends CwElement {
         gap: 4px 10px;
         padding: 6px 4px 6px 14px;
         border-radius: 12px;
-        background: var(--cw-surface);
-        color: var(--cw-fg);
-        border: 1px solid var(--cw-border);
-        border-inline-start: 4px solid var(--cw-warn);
-        box-shadow: var(--cw-shadow);
+        background: var(--mp-surface);
+        color: var(--mp-fg);
+        border: 1px solid var(--mp-border);
+        border-inline-start: 4px solid var(--mp-warn);
+        box-shadow: var(--mp-shadow);
         font-size: 13px;
         animation: dock-bounce 1s ease-out;
       }
@@ -246,4 +246,4 @@ export class CwNodataNotice extends CwElement {
   ];
 }
 
-customElements.define("cw-nodata-notice", CwNodataNotice);
+customElements.define("mp-nodata-notice", MpNodataNotice);

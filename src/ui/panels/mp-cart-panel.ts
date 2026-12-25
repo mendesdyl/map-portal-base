@@ -1,7 +1,7 @@
 // Download cart: the URLs added from the layer tools, kept for the session (sessionStorage).
 // Download all (one after another, 300 ms apart), copy the URL list, save a wget script, clear.
 import { html, css, nothing } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { AppState } from "../../core/types";
 import {
   DOWNLOAD_DELAY_MS,
@@ -13,12 +13,12 @@ import {
   type CartItem,
 } from "../../services/cart";
 import { icon } from "../icons";
-import "../tools/cw-extent-setting";
+import "../tools/mp-extent-setting";
 import { bindExtentOverlay, cart, triggerDownload } from "../tools/dataAccessState";
 
-export class CwCartPanel extends CwElement {
+export class MpCartPanel extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     items: { state: true },
     notice: { state: true },
     busy: { state: true },
@@ -110,7 +110,7 @@ export class CwCartPanel extends CwElement {
     const n = this.items.length;
     return html`
       <div class="body">
-        <cw-extent-setting .ctx=${this.ctx}></cw-extent-setting>
+        <mp-extent-setting .ctx=${this.ctx}></mp-extent-setting>
         <p class="muted hint">
           The extent applies to subsets added from the layer tools. Whole-file downloads ignore it.
         </p>
@@ -164,7 +164,7 @@ export class CwCartPanel extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
@@ -194,9 +194,9 @@ export class CwCartPanel extends CwElement {
         align-items: center;
         gap: 4px;
         padding: 2px 4px 2px 10px;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 8px;
-        background: var(--cw-surface-2);
+        background: var(--mp-surface-2);
         font-size: 13px;
       }
       .lbl {
@@ -225,4 +225,4 @@ export class CwCartPanel extends CwElement {
   ];
 }
 
-customElements.define("cw-cart-panel", CwCartPanel);
+customElements.define("mp-cart-panel", MpCartPanel);

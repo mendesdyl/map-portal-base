@@ -28,7 +28,7 @@ export interface UserDataState {
   layers: UserLayer[];
 }
 
-export const STORAGE_KEY = "cw.userdata.v1";
+export const STORAGE_KEY = "mp.userdata.v1";
 export const DRAWN_ID = "drawn";
 export const DRAWN_TITLE = "My drawing";
 

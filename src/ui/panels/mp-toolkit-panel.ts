@@ -3,7 +3,7 @@
 //   links: directory links
 // The chosen module is remembered while the page is open (the drawer removes a closed panel from the DOM).
 import { css, html, nothing, type TemplateResult } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { AppState, LayerConfig, ToolkitLayerRef, ToolkitModule } from "../../core/types";
 import { toggleLayer } from "../../core/actions";
 import { icon } from "../icons";
@@ -15,9 +15,9 @@ const ext = (href: string, text: string) =>
     >${text}<span class="visually-hidden"> (opens in a new tab)</span>${icon("external")}</a
   >`;
 
-export class CwToolkitPanel extends CwElement {
+export class MpToolkitPanel extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     module: { state: true },
   };
   declare module: string | null;
@@ -122,7 +122,7 @@ export class CwToolkitPanel extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         display: block;
@@ -134,7 +134,7 @@ export class CwToolkitPanel extends CwElement {
         margin: 6px 0;
       }
       .note {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         font-size: 13px;
         margin: 2px 0 6px;
       }
@@ -164,10 +164,10 @@ export class CwToolkitPanel extends CwElement {
       .check input {
         inline-size: 18px;
         block-size: 18px;
-        accent-color: var(--cw-accent);
+        accent-color: var(--mp-accent);
       }
       a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
       }
       .links a,
       .module a {
@@ -184,4 +184,4 @@ export class CwToolkitPanel extends CwElement {
   ];
 }
 
-customElements.define("cw-toolkit-panel", CwToolkitPanel);
+customElements.define("mp-toolkit-panel", MpToolkitPanel);

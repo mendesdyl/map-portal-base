@@ -31,7 +31,7 @@ export interface PanelDef {
   key?: string;
   /**
    * A rail entry with no panel of its own: its button opens another panel (`panel`) and tells it to
-   * reveal `section` (a window `cw-reveal` event; a section that handles it expands and takes focus).
+   * reveal `section` (a window `mp-reveal` event; a section that handles it expands and takes focus).
    * `tag` is unused for such an entry.
    */
   opens?: { panel: string; section: string };

@@ -2,9 +2,9 @@
 // prompt and the tour. localStorage only; never in the URL.
 import { browserStorage, hasFlag, setFlag } from "./flags";
 
-export const TOUR_SEEN_KEY = "cw.tour.v1";
-export const START_TOUR_EVENT = "cw-start-tour";
-export const TOUR_SEEN_EVENT = "cw-tour-seen";
+export const TOUR_SEEN_KEY = "mp.tour.v1";
+export const START_TOUR_EVENT = "mp-start-tour";
+export const TOUR_SEEN_EVENT = "mp-tour-seen";
 
 export const tourSeen = (): boolean => hasFlag(browserStorage(), TOUR_SEEN_KEY);
 

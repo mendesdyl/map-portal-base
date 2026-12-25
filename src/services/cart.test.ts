@@ -49,9 +49,9 @@ describe("cart store", () => {
   });
   it("survives corrupt or unavailable storage", () => {
     const st = fakeStorage();
-    st.m.set("cw.cart", "{not json");
+    st.m.set("mp.cart", "{not json");
     expect(createCart(st).list()).toEqual([]);
-    st.m.set("cw.cart", JSON.stringify([{ url: 1 }, item(3)]));
+    st.m.set("mp.cart", JSON.stringify([{ url: 1 }, item(3)]));
     expect(createCart(st).list()).toEqual([item(3)]);
     const cart = createCart(null);
     cart.add(item(1));

@@ -1,4 +1,4 @@
-// The palette editor: a movable, non-modal <cw-float-window> (id "palette"; size from app.json
+// The palette editor: a movable, non-modal <mp-float-window> (id "palette"; size from app.json
 // `ui.windows.palette`), one reused for every layer instance. It holds the palette picker, a large
 // palette bar with two draggable range handles (pointer, or keyboard as role="slider"), manual
 // min / max, linear / log scale, the Kelvin readout and Reset. The window's own bar follows a drag
@@ -6,7 +6,7 @@
 // Opened through paletteEditor.ts, which imports this module on demand.
 import { html, css, nothing } from "lit";
 import { live } from "lit/directives/live.js";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import { updateLayer } from "../../core/actions";
 import { resolveWindow } from "../../core/ui";
 import type {
@@ -23,8 +23,8 @@ import { effectiveOutside } from "../../core/outsideRange";
 import { clampCrop, toCropMode, toStretchMode } from "../../core/crop";
 import { activeCrop, effectiveStyle, supportsOutsideRange } from "../../core/layerStyle";
 import type { AppContext } from "../context";
-import "../cw-float-window";
-import type { CwFloatWindow } from "../cw-float-window";
+import "../mp-float-window";
+import type { MpFloatWindow } from "../mp-float-window";
 import { buildPaletteBar, gradientCss, paletteColors } from "./paletteBar";
 import { renderUnits, unitLabel, unitStyles } from "../tooltip";
 import {
@@ -71,9 +71,9 @@ interface Drag {
   offset: number;
 }
 
-export class CwPaletteWindow extends CwElement {
+export class MpPaletteWindow extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     uid: {},
     cfg: { attribute: false },
     trigger: { attribute: false },
@@ -205,8 +205,8 @@ export class CwPaletteWindow extends CwElement {
     return this.state.layers.find((l) => l.uid === this.uid);
   }
 
-  private get win(): CwFloatWindow | null {
-    return this.renderRoot.querySelector<CwFloatWindow>("cw-float-window");
+  private get win(): MpFloatWindow | null {
+    return this.renderRoot.querySelector<MpFloatWindow>("mp-float-window");
   }
 
   /** Put focus in the window: the Minimum handle, the first thing most people want. */
@@ -453,7 +453,7 @@ export class CwPaletteWindow extends CwElement {
     ></span>`;
   }
 
-  private renderBar(g: NonNullable<ReturnType<CwPaletteWindow["geometry"]>>) {
+  private renderBar(g: NonNullable<ReturnType<MpPaletteWindow["geometry"]>>) {
     const { st, range, b } = g;
     const units = this.cfg.style?.units;
     const crop = g.cropMode;
@@ -523,7 +523,7 @@ export class CwPaletteWindow extends CwElement {
                   <div class="seg cut" style=${`left:${hi}%;width:${100 - hi}%`}></div>`
               : html`<div
                     class="seg"
-                    style=${`left:0;width:${lo}%;background:${colors[0] ?? "var(--cw-surface-3)"}`}
+                    style=${`left:0;width:${lo}%;background:${colors[0] ?? "var(--mp-surface-3)"}`}
                   ></div>
                   <div
                     class="seg"
@@ -531,7 +531,7 @@ export class CwPaletteWindow extends CwElement {
                   ></div>
                   <div
                     class="seg"
-                    style=${`left:${hi}%;width:${100 - hi}%;background:${colors[colors.length - 1] ?? "var(--cw-surface-3)"}`}
+                    style=${`left:${hi}%;width:${100 - hi}%;background:${colors[colors.length - 1] ?? "var(--mp-surface-3)"}`}
                   ></div>`
           }
         </div>
@@ -571,7 +571,7 @@ export class CwPaletteWindow extends CwElement {
     const choices = paletteChoices(this.ctx.config.palettes, st.palette);
     const k = kelvinRange(range, units);
     const heading = `Palette: ${this.cfg.title}${inst.date ? ` (${inst.date})` : ""}`;
-    return html`<cw-float-window
+    return html`<mp-float-window
       window-id="palette"
       .heading=${heading}
       close-label="Close palette editor"
@@ -583,7 +583,7 @@ export class CwPaletteWindow extends CwElement {
       }}
     >
       ${canStyle(this.cfg, this.drawn) ? this.renderControls(g, inst, st.palette, choices, range, units, k, st.scale) : this.renderCannot()}
-    </cw-float-window>`;
+    </mp-float-window>`;
   }
 
   private renderCannot() {
@@ -594,7 +594,7 @@ export class CwPaletteWindow extends CwElement {
   }
 
   private renderControls(
-    g: NonNullable<ReturnType<CwPaletteWindow["geometry"]>>,
+    g: NonNullable<ReturnType<MpPaletteWindow["geometry"]>>,
     inst: LayerInstance,
     palette: string,
     choices: ReturnType<typeof paletteChoices<PaletteConfig>>,
@@ -694,7 +694,7 @@ export class CwPaletteWindow extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     unitStyles,
     css`
       :host {
@@ -739,7 +739,7 @@ export class CwPaletteWindow extends CwElement {
         position: absolute;
         inset-inline: 0;
         inset-block: 10px;
-        border: 1px solid var(--cw-fg-muted);
+        border: 1px solid var(--mp-fg-muted);
         border-radius: 6px;
         overflow: hidden;
         forced-color-adjust: none;
@@ -748,7 +748,7 @@ export class CwPaletteWindow extends CwElement {
         position: absolute;
         inset-block: 18px;
         inline-size: 12px;
-        border: 1px solid var(--cw-fg-muted);
+        border: 1px solid var(--mp-fg-muted);
         forced-color-adjust: none;
       }
       .cap.below {
@@ -796,16 +796,16 @@ export class CwPaletteWindow extends CwElement {
         position: absolute;
         inset-block: 2px;
         inset-inline: 7px;
-        background: var(--cw-surface);
-        border: 2px solid var(--cw-fg);
+        background: var(--mp-surface);
+        border: 2px solid var(--mp-fg);
         border-radius: 5px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
       }
       .handle:focus-visible {
         outline: none;
       }
       .handle:focus-visible::after {
-        outline: 3px solid var(--cw-focus);
+        outline: 3px solid var(--mp-focus);
         outline-offset: 2px;
       }
       /* Fixed to the viewport so the window's scroll area cannot clip it; placed from the handle's box. */
@@ -818,9 +818,9 @@ export class CwPaletteWindow extends CwElement {
         font-size: 12px;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
-        background: var(--cw-fg);
-        color: var(--cw-bg);
-        box-shadow: var(--cw-shadow);
+        background: var(--mp-fg);
+        color: var(--mp-bg);
+        box-shadow: var(--mp-shadow);
         pointer-events: none;
         visibility: hidden;
         opacity: 0;
@@ -840,7 +840,7 @@ export class CwPaletteWindow extends CwElement {
         margin-inline: 22px;
         font-size: 12px;
         line-height: 18px;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         font-variant-numeric: tabular-nums;
       }
       .tick {
@@ -852,7 +852,7 @@ export class CwPaletteWindow extends CwElement {
       .units {
         margin-inline: 22px;
         font-size: 12px;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         text-align: end;
       }
       /* Palette picker. */
@@ -865,17 +865,17 @@ export class CwPaletteWindow extends CwElement {
         display: grid;
         gap: 4px;
         padding: 5px;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 8px;
         text-align: start;
         font-size: 12px;
       }
       .palette-btn:hover {
-        background: var(--cw-hover);
+        background: var(--mp-hover);
       }
       .palette-btn[aria-pressed="true"] {
-        border-color: var(--cw-accent);
-        background: var(--cw-accent-bg);
+        border-color: var(--mp-accent);
+        background: var(--mp-accent-bg);
       }
       .palette-btn .swatch {
         block-size: 12px;
@@ -916,7 +916,7 @@ export class CwPaletteWindow extends CwElement {
         padding: 12px;
       }
       .err {
-        color: var(--cw-error);
+        color: var(--mp-error);
         font-size: 12px;
         min-block-size: 0;
       }
@@ -932,7 +932,7 @@ export class CwPaletteWindow extends CwElement {
         font-size: 12px;
       }
       .conv dt {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .conv dd {
         margin: 0;
@@ -968,7 +968,7 @@ export class CwPaletteWindow extends CwElement {
   ];
 }
 
-customElements.define("cw-palette-window", CwPaletteWindow);
+customElements.define("mp-palette-window", MpPaletteWindow);
 
 /** Open the palette window for an instance, or retarget the one that is open. */
 export function showPaletteWindow(
@@ -977,9 +977,9 @@ export function showPaletteWindow(
   cfg: LayerConfig,
   trigger?: HTMLElement,
 ): void {
-  let w = document.querySelector<CwPaletteWindow>("cw-palette-window");
+  let w = document.querySelector<MpPaletteWindow>("mp-palette-window");
   if (!w) {
-    w = document.createElement("cw-palette-window") as CwPaletteWindow;
+    w = document.createElement("mp-palette-window") as MpPaletteWindow;
     w.ctx = ctx;
     document.body.appendChild(w);
   }

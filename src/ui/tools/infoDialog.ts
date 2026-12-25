@@ -33,7 +33,7 @@ const external = (url: string, text: unknown) =>
   >`;
 const serviceLink = (s: ServiceRef) => (s.url ? external(s.url, s.name) : s.name);
 
-export class CwInfoDialog extends LitElement {
+export class MpInfoDialog extends LitElement {
   static override properties = {
     cfg: { attribute: false },
     ctx: { attribute: false },
@@ -368,11 +368,11 @@ export class CwInfoDialog extends LitElement {
         inline-size: min(560px, calc(100vw - 24px));
         max-block-size: calc(100dvh - 24px);
         padding: 0;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        background: var(--cw-surface-2);
-        color: var(--cw-fg);
-        box-shadow: var(--cw-shadow);
+        background: var(--mp-surface-2);
+        color: var(--mp-fg);
+        box-shadow: var(--mp-shadow);
         overflow: auto;
       }
       dialog::backdrop {
@@ -385,8 +385,8 @@ export class CwInfoDialog extends LitElement {
         padding: 8px 8px 8px 16px;
         position: sticky;
         inset-block-start: 0;
-        background: var(--cw-surface-2);
-        border-block-end: 1px solid var(--cw-border-soft);
+        background: var(--mp-surface-2);
+        border-block-end: 1px solid var(--mp-border-soft);
       }
       h2 {
         flex: 1;
@@ -418,7 +418,7 @@ export class CwInfoDialog extends LitElement {
         margin: 0 0 8px;
       }
       dt {
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       dd {
         margin: 0;
@@ -437,23 +437,23 @@ export class CwInfoDialog extends LitElement {
         outline: none;
       }
       section:focus-visible {
-        outline: 2px solid var(--cw-accent);
+        outline: 2px solid var(--mp-accent);
         outline-offset: 2px;
       }
       .why,
       .marked {
         padding: 8px 12px;
-        border-inline-start: 4px solid var(--cw-border);
+        border-inline-start: 4px solid var(--mp-border);
         border-radius: 4px;
       }
       .why {
-        border-color: var(--cw-error);
+        border-color: var(--mp-error);
       }
       .marked {
-        background: var(--cw-accent-bg);
+        background: var(--mp-accent-bg);
       }
       .why.marked {
-        background: var(--cw-error-bg);
+        background: var(--mp-error-bg);
       }
       section h3 {
         display: flex;
@@ -464,7 +464,7 @@ export class CwInfoDialog extends LitElement {
       .why h3 svg.icon {
         inline-size: 18px;
         block-size: 18px;
-        color: var(--cw-error);
+        color: var(--mp-error);
       }
       .services {
         margin: 0 0 6px;
@@ -474,7 +474,7 @@ export class CwInfoDialog extends LitElement {
       }
       .services .dates {
         display: block;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         font-variant-numeric: tabular-nums;
       }
       [role="status"]:empty {
@@ -493,14 +493,14 @@ export class CwInfoDialog extends LitElement {
         gap: 6px;
       }
       a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
         overflow-wrap: anywhere;
       }
     `,
   ];
 }
 
-customElements.define("cw-info-dialog", CwInfoDialog);
+customElements.define("mp-info-dialog", MpInfoDialog);
 
 /** Open the layer description for a layer. Exposed for tests and other tools. */
 export function openInfo(
@@ -509,8 +509,8 @@ export function openInfo(
   uid?: string,
   { explain = false }: { explain?: boolean } = {},
 ): void {
-  document.querySelector("cw-info-dialog")?.remove();
-  const el = document.createElement("cw-info-dialog") as CwInfoDialog;
+  document.querySelector("mp-info-dialog")?.remove();
+  const el = document.createElement("mp-info-dialog") as MpInfoDialog;
   el.ctx = ctx;
   el.cfg = cfg;
   el.uid = uid;

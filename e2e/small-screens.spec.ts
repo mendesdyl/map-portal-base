@@ -84,14 +84,14 @@ for (const [width, height] of SHORT) {
     }) => {
       test.skip(isMobile, "viewport is set by this test");
       await openApp(page);
-      const bar = page.locator("cw-datebar");
+      const bar = page.locator("mp-datebar");
       await expect(bar).toHaveAttribute("collapsed", "");
       await expect(bar.getByRole("button", { name: /show date bar/ })).toBeVisible();
-      expect(await page.evaluate(() => localStorage.getItem("cw.datebar.collapsed"))).toBeNull();
+      expect(await page.evaluate(() => localStorage.getItem("mp.datebar.collapsed"))).toBeNull();
 
       // Nothing sits on the rail.
       const rail = (await page.locator(".rail").boundingBox()) as Box;
-      for (const sel of ["cw-datebar", "cw-legend", "cw-readout", "cw-attribution"]) {
+      for (const sel of ["mp-datebar", "mp-legend", "mp-readout", "mp-attribution"]) {
         const el = page.locator(sel);
         if (!(await el.isVisible())) continue;
         const b = (await el.boundingBox()) as Box;
@@ -109,21 +109,21 @@ for (const [width, height] of SHORT) {
       test.skip(isMobile, "viewport is set by this test");
       await openApp(page);
       await page
-        .locator("cw-datebar")
+        .locator("mp-datebar")
         .getByRole("button", { name: /show date bar/ })
         .click();
-      await expect(page.locator("cw-datebar")).not.toHaveAttribute("collapsed", "");
-      await page.locator("cw-datebar").getByRole("button", { name: "Hide date bar" }).click();
-      await expect(page.locator("cw-datebar")).toHaveAttribute("collapsed", "");
-      expect(await page.evaluate(() => localStorage.getItem("cw.datebar.collapsed"))).toBeNull();
+      await expect(page.locator("mp-datebar")).not.toHaveAttribute("collapsed", "");
+      await page.locator("mp-datebar").getByRole("button", { name: "Hide date bar" }).click();
+      await expect(page.locator("mp-datebar")).toHaveAttribute("collapsed", "");
+      expect(await page.evaluate(() => localStorage.getItem("mp.datebar.collapsed"))).toBeNull();
     });
 
     test("growing the window opens the bar again", async ({ page, isMobile }) => {
       test.skip(isMobile, "viewport is set by this test");
       await openApp(page);
-      await expect(page.locator("cw-datebar")).toHaveAttribute("collapsed", "");
+      await expect(page.locator("mp-datebar")).toHaveAttribute("collapsed", "");
       await page.setViewportSize({ width, height: 800 });
-      await expect(page.locator("cw-datebar")).not.toHaveAttribute("collapsed", "");
+      await expect(page.locator("mp-datebar")).not.toHaveAttribute("collapsed", "");
     });
   });
 }
@@ -131,5 +131,5 @@ for (const [width, height] of SHORT) {
 test("a tall viewport keeps the date bar open", async ({ page, isMobile }) => {
   test.skip(isMobile, "desktop project");
   await openApp(page);
-  await expect(page.locator("cw-datebar")).not.toHaveAttribute("collapsed", "");
+  await expect(page.locator("mp-datebar")).not.toHaveAttribute("collapsed", "");
 });

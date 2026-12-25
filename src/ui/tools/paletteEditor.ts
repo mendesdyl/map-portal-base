@@ -1,5 +1,5 @@
 // Entry point to the palette editor window (M13 WP2). Callers (layer cards) use only this module,
-// so the window's code (cw-palette-window, cw-float-window, the handle maths) loads on first use.
+// so the window's code (mp-palette-window, mp-float-window, the handle maths) loads on first use.
 import type { LayerConfig, LayerInstance } from "../../core/types";
 import type { AppContext } from "../context";
 
@@ -10,5 +10,5 @@ export function openPaletteEditor(
   cfg: LayerConfig,
   trigger?: HTMLElement,
 ): void {
-  void import("./cw-palette-window").then((m) => m.showPaletteWindow(ctx, inst, cfg, trigger));
+  void import("./mp-palette-window").then((m) => m.showPaletteWindow(ctx, inst, cfg, trigger));
 }

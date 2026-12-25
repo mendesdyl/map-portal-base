@@ -12,10 +12,10 @@ const loaded = (page: Page) =>
   );
 
 const PANELS = [
-  { name: "Toolkit", chunk: "cw-toolkit-panel", tag: "cw-toolkit-panel" },
-  { name: "Download cart", chunk: "cw-cart-panel", tag: "cw-cart-panel" },
-  { name: "My data", chunk: "cw-userdata-panel", tag: "cw-userdata-panel" },
-  { name: "Help", chunk: "cw-help-panel", tag: "cw-help-panel" },
+  { name: "Toolkit", chunk: "mp-toolkit-panel", tag: "mp-toolkit-panel" },
+  { name: "Download cart", chunk: "mp-cart-panel", tag: "mp-cart-panel" },
+  { name: "My data", chunk: "mp-userdata-panel", tag: "mp-userdata-panel" },
+  { name: "Help", chunk: "mp-help-panel", tag: "mp-help-panel" },
 ];
 
 test.describe("code splitting", () => {
@@ -24,12 +24,12 @@ test.describe("code splitting", () => {
     const files = await loaded(page);
     for (const f of [
       ...PANELS.map((p) => p.chunk),
-      "cw-tour",
-      "cw-notices",
+      "mp-tour",
+      "mp-notices",
       "vectorParse",
       "purify",
-      "cw-float-window",
-      "cw-palette-window",
+      "mp-float-window",
+      "mp-palette-window",
     ])
       expect(files, f).not.toContain(f);
   });
@@ -57,13 +57,13 @@ test.describe("code splitting", () => {
     test.skip(isMobile, "no hardware keyboard shortcuts on the phone project");
     await openApp(page);
     await page.keyboard.press("t");
-    await expect(page.locator("cw-toolkit-panel")).toBeVisible();
+    await expect(page.locator("mp-toolkit-panel")).toBeVisible();
   });
 
   test("hovering a rail button prefetches its code", async ({ page, isMobile }) => {
     test.skip(isMobile, "no hover on touch");
     await openApp(page);
     await page.getByRole("button", { name: "My data" }).hover();
-    await expect.poll(() => loaded(page)).toContain("cw-userdata-panel");
+    await expect.poll(() => loaded(page)).toContain("mp-userdata-panel");
   });
 });

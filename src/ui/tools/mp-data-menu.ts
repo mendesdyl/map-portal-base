@@ -2,15 +2,15 @@
 // with Download, Copy URL and Add to cart. A floating dialog next to the button on wide screens, a bottom
 // sheet on phones.
 import { html, css, nothing } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { LayerConfig, LayerInstance } from "../../core/types";
 import { icon } from "../icons";
-import "./cw-extent-setting";
+import "./mp-extent-setting";
 import { addToCart, downloadSettings, linksFor, requestFor, triggerDownload } from "./dataAccessState";
 
-export class CwDataMenu extends CwElement {
+export class MpDataMenu extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     inst: { attribute: false },
     cfg: { attribute: false },
     trigger: { attribute: false },
@@ -38,8 +38,8 @@ export class CwDataMenu extends CwElement {
     this.offSettings = downloadSettings.subscribe(() => this.requestUpdate());
     document.addEventListener("keydown", this.onKey, true);
     document.addEventListener("pointerdown", this.onPointer, true);
-    this.addEventListener("cw-draw-start", () => (this.hiddenWhileDrawing = true));
-    this.addEventListener("cw-draw-end", () => {
+    this.addEventListener("mp-draw-start", () => (this.hiddenWhileDrawing = true));
+    this.addEventListener("mp-draw-end", () => {
       this.hiddenWhileDrawing = false;
       void this.updateComplete.then(() => this.focusFirst());
     });
@@ -135,7 +135,7 @@ export class CwDataMenu extends CwElement {
         </button>
       </header>
       <p class="what">${cfg.title}<br /><span class="muted">${range}</span></p>
-      <cw-extent-setting .ctx=${this.ctx}></cw-extent-setting>
+      <mp-extent-setting .ctx=${this.ctx}></mp-extent-setting>
       ${
         links.length
           ? html`<ul class="methods">
@@ -184,7 +184,7 @@ export class CwDataMenu extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
         position: fixed;
@@ -199,17 +199,17 @@ export class CwDataMenu extends CwElement {
         pointer-events: auto;
         position: fixed;
         /* Opens under its button but never past the drawer cap (app.json ui.maxPanelWidth). */
-        --menu-w: min(380px, calc(100vw - 16px), calc(var(--cw-panel-max) - 8px));
-        inset-inline-start: min(var(--x, 8px), calc(var(--cw-panel-max) - var(--menu-w)));
+        --menu-w: min(380px, calc(100vw - 16px), calc(var(--mp-panel-max) - 8px));
+        inset-inline-start: min(var(--x, 8px), calc(var(--mp-panel-max) - var(--menu-w)));
         inset-block-start: var(--y, 8px);
         inline-size: var(--menu-w);
         max-block-size: calc(100vh - 16px);
         overflow: auto;
         overscroll-behavior: contain;
         background: light-dark(#ffffff, #111820);
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
         padding: 4px 12px 12px;
         display: grid;
         gap: 8px;
@@ -235,10 +235,10 @@ export class CwDataMenu extends CwElement {
         gap: 8px;
       }
       .methods li {
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 10px;
         padding: 8px;
-        background: var(--cw-surface-2);
+        background: var(--mp-surface-2);
         display: grid;
         gap: 4px;
       }
@@ -250,14 +250,14 @@ export class CwDataMenu extends CwElement {
       }
       .url {
         display: block;
-        font: 11px/1.3 var(--cw-mono);
+        font: 11px/1.3 var(--mp-mono);
         max-block-size: 3.9em;
         overflow: auto;
         overflow-wrap: anywhere;
         padding: 4px 6px;
         border-radius: 6px;
-        background: var(--cw-bg);
-        border: 1px solid var(--cw-border-soft);
+        background: var(--mp-bg);
+        border: 1px solid var(--mp-border-soft);
       }
       .row {
         display: flex;
@@ -285,4 +285,4 @@ export class CwDataMenu extends CwElement {
   ];
 }
 
-customElements.define("cw-data-menu", CwDataMenu);
+customElements.define("mp-data-menu", MpDataMenu);

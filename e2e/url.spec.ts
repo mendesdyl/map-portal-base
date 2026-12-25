@@ -22,12 +22,12 @@ test.describe("URL state", () => {
     await page.getByRole("button", { name: "Previous date" }).click();
     await expect.poll(() => search(page)).toContain("d=2026-12-09");
     await page.keyboard.press("l");
-    await page.locator("cw-layers-panel").getByRole("searchbox").fill("sea level anomaly");
-    await page.locator("cw-layers-panel button.pick").first().click();
+    await page.locator("mp-layers-panel").getByRole("searchbox").fill("sea level anomaly");
+    await page.locator("mp-layers-panel button.pick").first().click();
     await expect.poll(() => search(page)).toMatch(/&l=[a-z0-9-]+$/);
     const before = search(page);
     await page.reload();
-    await page.waitForFunction(() => Boolean((window as unknown as { __cw?: unknown }).__cw));
+    await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     expect(search(page)).toBe(before);
     expect((await state(page)).date).toBe("2026-12-09");
   });
@@ -35,8 +35,8 @@ test.describe("URL state", () => {
   test("Back undoes a layer change", async ({ page }) => {
     await openApp(page, "?v=-68,23,3&d=2026-12-10&l=level");
     await page.keyboard.press("l");
-    await page.locator("cw-layers-panel").getByRole("searchbox").fill("daily 1 km");
-    await setLayer(page.locator("cw-layers-panel"), "Sea surface temperature, daily 1 km", true);
+    await page.locator("mp-layers-panel").getByRole("searchbox").fill("daily 1 km");
+    await setLayer(page.locator("mp-layers-panel"), "Sea surface temperature, daily 1 km", true);
     await expect.poll(() => search(page)).toContain("l=sst-mur");
     await page.goBack();
     await expect.poll(async () => (await state(page)).layers.map((l) => l.id)).toEqual(["level"]);

@@ -1,8 +1,8 @@
 {
-  "name": "coastwatch-data-portal",
+  "name": "map-portal-base",
   "version": "0.2.1",
   "private": true,
-  "description": "Open-source, static OpenLayers rebuild of the NOAA CoastWatch Data Portal",
+  "description": "A static map portal for dated satellite imagery and map layers, built from JSON configuration",
   "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@12.29.0",

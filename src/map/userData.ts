@@ -564,11 +564,11 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
   mapEl?.addEventListener("dragover", (e) => {
     if (!hasPayload(e.dataTransfer)) return;
     e.preventDefault();
-    mapEl.classList.add("cw-drop-over");
+    mapEl.classList.add("mp-drop-over");
   });
-  mapEl?.addEventListener("dragleave", () => mapEl.classList.remove("cw-drop-over"));
+  mapEl?.addEventListener("dragleave", () => mapEl.classList.remove("mp-drop-over"));
   mapEl?.addEventListener("drop", (e) => {
-    mapEl.classList.remove("cw-drop-over");
+    mapEl.classList.remove("mp-drop-over");
     if (!e.dataTransfer || !hasPayload(e.dataTransfer)) return;
     e.preventDefault();
     void tools.addDropped(e.dataTransfer).then((rs) => {

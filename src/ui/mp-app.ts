@@ -2,25 +2,25 @@
 // cursor readout, source line and status.
 // The map itself lives outside this element (#map), so OpenLayers' CSS works in the light DOM.
 import { html, css, nothing } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { countIcon, icon } from "./icons";
 import { railCue, railNudge, railPage, type RailCue } from "./railScroll";
 import { listPanels, type PanelDef } from "./panels";
 import { resolveUi } from "../core/ui";
 import type { AppState } from "../core/types";
 import { COVERS_KEY, type Rect } from "../map/insets";
-import "./cw-datebar";
-import "./cw-legend";
-import "./cw-readout";
-import "./cw-attribution";
-import "./tools/cw-point-popup";
-import "./tools/cw-userdata-popup";
-import "./cw-status";
-import "./cw-nodata-notice";
+import "./mp-datebar";
+import "./mp-legend";
+import "./mp-readout";
+import "./mp-attribution";
+import "./tools/mp-point-popup";
+import "./tools/mp-userdata-popup";
+import "./mp-status";
+import "./mp-nodata-notice";
 
-export class CwApp extends CwElement {
+export class MpApp extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     open: { state: true },
     via: { state: true },
     fullMap: { state: true },
@@ -63,7 +63,7 @@ export class CwApp extends CwElement {
     super.connectedCallback();
     window.addEventListener("resize", this.placeCaret);
     window.addEventListener("keydown", this.onKey);
-    this.addEventListener("cw-open-panel", this.onOpenPanel as EventListener);
+    this.addEventListener("mp-open-panel", this.onOpenPanel as EventListener);
   }
 
   override disconnectedCallback(): void {
@@ -77,7 +77,7 @@ export class CwApp extends CwElement {
     this.initialised = false;
     window.removeEventListener("resize", this.placeCaret);
     window.removeEventListener("keydown", this.onKey);
-    this.removeEventListener("cw-open-panel", this.onOpenPanel as EventListener);
+    this.removeEventListener("mp-open-panel", this.onOpenPanel as EventListener);
   }
 
   // Open app.json ui.defaultPanel once the context arrives. Focus is left where it is.
@@ -104,11 +104,11 @@ export class CwApp extends CwElement {
     const els: (Element | null | undefined)[] = [
       root.querySelector(".group.top"),
       root.querySelector(".group.low"),
-      root.querySelector("cw-datebar"),
-      root.querySelector("cw-legend"),
-      root.querySelector("cw-readout"),
-      root.querySelector("cw-attribution"),
-      ...Array.from(document.querySelectorAll("cw-float-window"), (w) => w.shadowRoot?.querySelector(".win")),
+      root.querySelector("mp-datebar"),
+      root.querySelector("mp-legend"),
+      root.querySelector("mp-readout"),
+      root.querySelector("mp-attribution"),
+      ...Array.from(document.querySelectorAll("mp-float-window"), (w) => w.shadowRoot?.querySelector(".win")),
       ...Array.from(this.ctx.map.map.getTargetElement()?.querySelectorAll(".ol-control") ?? []),
     ];
     // On phones the drawer is full width and closes while drawing: fit to the visible map only.
@@ -134,7 +134,7 @@ export class CwApp extends CwElement {
 
   /**
    * Open a panel by id (or close with null). Focus moves into the drawer. A rail entry with `opens`
-   * (Active layers) opens another panel and asks it to reveal a section (`cw-reveal` window event).
+   * (Active layers) opens another panel and asks it to reveal a section (`mp-reveal` window event).
    */
   async openPanel(id: string | null, toggle = true): Promise<void> {
     const prevKey = this.railKey();
@@ -153,7 +153,7 @@ export class CwApp extends CwElement {
       if (def?.opens && el) {
         await (el as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
         const detail = { panel: def.opens.panel, section: def.opens.section, handled: false };
-        window.dispatchEvent(new CustomEvent("cw-reveal", { detail }));
+        window.dispatchEvent(new CustomEvent("mp-reveal", { detail }));
         handled = detail.handled;
       }
       if (!handled && el?.focusFirst) {
@@ -379,16 +379,16 @@ export class CwApp extends CwElement {
             </button>`
           : nothing
       }
-      <cw-status class=${current && !this.fullMap ? "beside-drawer" : ""} .ctx=${this.ctx}></cw-status>
-      <cw-nodata-notice .ctx=${this.ctx}></cw-nodata-notice>
-      <cw-readout .ctx=${this.ctx} ?hidden=${this.fullMap}></cw-readout>
+      <mp-status class=${current && !this.fullMap ? "beside-drawer" : ""} .ctx=${this.ctx}></mp-status>
+      <mp-nodata-notice .ctx=${this.ctx}></mp-nodata-notice>
+      <mp-readout .ctx=${this.ctx} ?hidden=${this.fullMap}></mp-readout>
       <div class="bottombar" ?hidden=${this.fullMap}>
-        <cw-datebar .ctx=${this.ctx}></cw-datebar>
-        <cw-legend .ctx=${this.ctx}></cw-legend>
+        <mp-datebar .ctx=${this.ctx}></mp-datebar>
+        <mp-legend .ctx=${this.ctx}></mp-legend>
       </div>
-      <cw-attribution .ctx=${this.ctx}></cw-attribution>
-      <cw-point-popup .ctx=${this.ctx}></cw-point-popup>
-      <cw-userdata-popup .ctx=${this.ctx}></cw-userdata-popup>
+      <mp-attribution .ctx=${this.ctx}></mp-attribution>
+      <mp-point-popup .ctx=${this.ctx}></mp-point-popup>
+      <mp-userdata-popup .ctx=${this.ctx}></mp-userdata-popup>
     `;
   }
 
@@ -403,14 +403,14 @@ export class CwApp extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       :host {
-        /* The drawer's width, capped so its right edge stays within --cw-panel-max (app.json ui.maxPanelWidth). */
-        --cw-drawer-w: min(
+        /* The drawer's width, capped so its right edge stays within --mp-panel-max (app.json ui.maxPanelWidth). */
+        --mp-drawer-w: min(
           320px,
-          calc(100vw - var(--cw-drawer-x) - 8px),
-          calc(var(--cw-panel-max) - var(--cw-drawer-x))
+          calc(100vw - var(--mp-drawer-x) - 8px),
+          calc(var(--mp-panel-max) - var(--mp-drawer-x))
         );
         position: fixed;
         inset: 0;
@@ -424,17 +424,17 @@ export class CwApp extends CwElement {
       .group,
       .drawer-pos,
       .bottombar > *,
-      cw-readout,
-      cw-attribution,
+      mp-readout,
+      mp-attribution,
       .restore {
         pointer-events: auto;
       }
-      cw-status {
-        --cw-status-top: 52px;
-        --cw-status-start: calc(var(--cw-bl-x));
+      mp-status {
+        --mp-status-top: 52px;
+        --mp-status-start: calc(var(--mp-bl-x));
       }
-      cw-status.beside-drawer {
-        --cw-status-start: calc(var(--cw-drawer-x) + var(--cw-drawer-w) + 8px);
+      mp-status.beside-drawer {
+        --mp-status-start: calc(var(--mp-drawer-x) + var(--mp-drawer-w) + 8px);
       }
       /* Compact floating icon groups: panel buttons top-left, Help and Full map bottom-left. */
       .rail,
@@ -451,10 +451,10 @@ export class CwApp extends CwElement {
         flex-direction: column;
         gap: 2px;
         padding: 4px;
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
       }
       .rail-btn {
         position: relative;
@@ -497,26 +497,26 @@ export class CwApp extends CwElement {
         font:
           700 10px/16px system-ui,
           sans-serif;
-        background: var(--cw-accent);
-        color: var(--cw-on-accent);
+        background: var(--mp-accent);
+        color: var(--mp-on-accent);
         pointer-events: none;
       }
       .group.top {
         inset-block-start: 8px;
       }
       .group.low {
-        inset-block-end: calc(var(--cw-attr-h) + 8px);
+        inset-block-end: calc(var(--mp-attr-h) + 8px);
       }
       .drawer-pos {
         position: absolute;
         /* Floating panel beside the top group: height fits its content, capped to leave the
            bottom-left stack (scale lines) free. The body scrolls. */
         inset-block-start: 8px;
-        inset-inline-start: var(--cw-drawer-x);
-        inline-size: var(--cw-drawer-w);
+        inset-inline-start: var(--mp-drawer-x);
+        inline-size: var(--mp-drawer-w);
         max-block-size: min(
-          calc(100% - 16px - var(--cw-attr-h) - var(--cw-bl-h)),
-          max(var(--cw-panel-max-h), 240px)
+          calc(100% - 16px - var(--mp-attr-h) - var(--mp-bl-h)),
+          max(var(--mp-panel-max-h), 240px)
         );
         display: flex;
         flex-direction: column;
@@ -525,24 +525,24 @@ export class CwApp extends CwElement {
       }
       /* Help sits in the bottom group: its drawer grows up from there. */
       .drawer-pos.from-bottom {
-        inset-block: auto calc(var(--cw-attr-h) + 8px);
-        max-block-size: min(calc(100% - 16px - var(--cw-attr-h)), max(var(--cw-panel-max-h), 240px));
+        inset-block: auto calc(var(--mp-attr-h) + 8px);
+        max-block-size: min(calc(100% - 16px - var(--mp-attr-h)), max(var(--mp-panel-max-h), 240px));
       }
       /* It overlays the date bar and scale lines, so it must not let them show through. */
       .from-bottom .drawer,
       .from-bottom .caret {
-        background: var(--cw-bg);
+        background: var(--mp-bg);
       }
       .drawer {
         flex: 0 1 auto;
         min-block-size: 0;
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
         overflow: hidden;
         display: flex;
         flex-direction: column;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
       }
       /* Pointer on the drawer's edge, level with the open panel's button. */
       .caret {
@@ -552,9 +552,9 @@ export class CwApp extends CwElement {
         inline-size: 12px;
         block-size: 12px;
         z-index: 1;
-        background: var(--cw-surface);
-        border-inline-start: 1px solid var(--cw-border);
-        border-block-end: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border-inline-start: 1px solid var(--mp-border);
+        border-block-end: 1px solid var(--mp-border);
         transform: rotate(45deg);
       }
       @keyframes slide {
@@ -573,7 +573,7 @@ export class CwApp extends CwElement {
         align-items: center;
         justify-content: space-between;
         padding: 8px 8px 8px 16px;
-        border-block-end: 1px solid var(--cw-border);
+        border-block-end: 1px solid var(--mp-border);
       }
       h2 {
         font-size: 15px;
@@ -587,7 +587,7 @@ export class CwApp extends CwElement {
         overscroll-behavior: contain;
         /* Thin but visible scrollbar that keeps its own gutter, so it never overlaps a row's (i) button. */
         scrollbar-width: thin;
-        scrollbar-color: var(--cw-fg-muted) transparent;
+        scrollbar-color: var(--mp-fg-muted) transparent;
         scrollbar-gutter: stable;
       }
       @supports not (scrollbar-width: thin) {
@@ -595,7 +595,7 @@ export class CwApp extends CwElement {
           inline-size: 8px;
         }
         .drawer-body::-webkit-scrollbar-thumb {
-          background: var(--cw-fg-muted);
+          background: var(--mp-fg-muted);
           border-radius: 4px;
           border: 2px solid transparent;
           background-clip: content-box;
@@ -604,45 +604,45 @@ export class CwApp extends CwElement {
       .bottombar {
         position: absolute;
         /* Clear of the bottom-left group and scale lines, and of the source line. */
-        inset-inline: calc(var(--cw-bl-x) + var(--cw-bl-w) + 8px) 0;
-        inset-block-end: var(--cw-attr-h);
+        inset-inline: calc(var(--mp-bl-x) + var(--mp-bl-w) + 8px) 0;
+        inset-block-end: var(--mp-attr-h);
         display: flex;
         align-items: flex-end;
         gap: 8px;
         padding: 8px;
       }
-      cw-readout {
+      mp-readout {
         position: absolute;
         /* Level with the first zoom button, right of the OL zoom control (8px + 40px + gap). */
         inset-block-start: 14px;
         inset-inline-end: 56px;
       }
-      cw-attribution {
+      mp-attribution {
         position: absolute;
         inset-inline-end: 0;
         max-inline-size: 100%;
         inset-block-end: 0;
         z-index: 1;
       }
-      cw-datebar {
+      mp-datebar {
         flex: 1 1 auto;
         display: flex;
         justify-content: center;
         min-inline-size: 0;
       }
       /* Retracted to its pill: shrink to the pill, centred, so the map stays clickable around it. */
-      cw-datebar[collapsed] {
+      mp-datebar[collapsed] {
         flex: 0 0 auto;
         margin-inline: auto;
       }
-      cw-legend {
+      mp-legend {
         flex: 0 1 auto;
       }
       .restore {
         position: absolute;
         inset-block-start: 8px;
         inset-inline-start: 8px;
-        background: var(--cw-surface);
+        background: var(--mp-surface);
       }
       @media (max-width: 640px) {
         /* One row of icons at the top-left, clear of the zoom buttons; the readout sits under the row. When
@@ -676,11 +676,11 @@ export class CwApp extends CwElement {
           place-items: center;
           inline-size: 28px;
           padding: 0;
-          color: var(--cw-fg);
-          background: var(--cw-surface);
-          border: 1px solid var(--cw-border);
+          color: var(--mp-fg);
+          background: var(--mp-surface);
+          border: 1px solid var(--mp-border);
           border-radius: 12px;
-          box-shadow: var(--cw-shadow);
+          box-shadow: var(--mp-shadow);
           pointer-events: auto;
           cursor: pointer;
         }
@@ -697,18 +697,18 @@ export class CwApp extends CwElement {
         }
         .drawer-pos,
         .drawer-pos.from-bottom {
-          inset: 56px 0 var(--cw-attr-h) 0;
+          inset: 56px 0 var(--mp-attr-h) 0;
           inline-size: auto;
           max-block-size: none;
           z-index: 2;
         }
         /* Below the scale line, so the two never overlap on a narrow screen. */
-        cw-readout {
+        mp-readout {
           inset-block-start: 84px;
         }
         .drawer {
           flex: 1 1 auto;
-          background: var(--cw-bg); /* opaque: the map controls would show through the glass surface */
+          background: var(--mp-bg); /* opaque: the map controls would show through the glass surface */
           border-radius: 12px 12px 0 0;
           border-inline: 0;
           border-block-end: 0;
@@ -720,13 +720,13 @@ export class CwApp extends CwElement {
           inset-inline-start: 0;
           flex-wrap: wrap;
         }
-        cw-status {
-          --cw-status-top: 116px;
-          --cw-status-start: 8px;
+        mp-status {
+          --mp-status-top: 116px;
+          --mp-status-start: 8px;
         }
         /* The drawer covers the map on phones; messages sit over it. */
-        cw-status.beside-drawer {
-          --cw-status-start: 8px;
+        mp-status.beside-drawer {
+          --mp-status-start: 8px;
           z-index: 3;
         }
       }
@@ -734,4 +734,4 @@ export class CwApp extends CwElement {
   ];
 }
 
-customElements.define("cw-app", CwApp);
+customElements.define("mp-app", MpApp);

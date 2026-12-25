@@ -1,11 +1,11 @@
 // Basemap picker (radio group).
 import { html, css } from "lit";
-import { CwElement } from "../base";
+import { MpElement } from "../base";
 import type { AppState } from "../../core/types";
 import { setBasemap } from "../../core/actions";
 import { registerPanel } from "../panels";
 
-export class CwBasemapPanel extends CwElement {
+export class MpBasemapPanel extends MpElement {
   protected override watches(n: AppState, p: AppState): boolean {
     return n.basemap !== p.basemap;
   }
@@ -39,7 +39,7 @@ export class CwBasemapPanel extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       fieldset {
         border: 0;
@@ -58,10 +58,10 @@ export class CwBasemapPanel extends CwElement {
         font-size: 14px;
       }
       .opt:hover {
-        background: var(--cw-hover);
+        background: var(--mp-hover);
       }
       .opt input {
-        accent-color: var(--cw-accent);
+        accent-color: var(--mp-accent);
         margin-block-start: 3px;
       }
       small {
@@ -73,12 +73,12 @@ export class CwBasemapPanel extends CwElement {
   ];
 }
 
-customElements.define("cw-basemap-panel", CwBasemapPanel);
+customElements.define("mp-basemap-panel", MpBasemapPanel);
 registerPanel({
   id: "basemaps",
   label: "Basemaps",
   icon: "map",
-  tag: "cw-basemap-panel",
+  tag: "mp-basemap-panel",
   order: 30,
   key: "b",
 });

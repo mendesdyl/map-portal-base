@@ -32,7 +32,7 @@ describe("STAC product", () => {
     expect(d.html).toContain("<p>");
     expect(d.links.map((l) => l.url)).toEqual([
       "https://doi.org/10.48670/moi-00165",
-      "https://marine.copernicus.eu/user-corner/service-commitments-and-licence",
+      "https://data.example/licence",
     ]);
     expect(d.coverage.start).toBe("2007-01-01");
     expect(d.coverage.extent?.[0]).toBeCloseTo(-179.975);

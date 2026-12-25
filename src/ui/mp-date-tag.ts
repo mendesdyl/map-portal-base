@@ -9,7 +9,7 @@ import { css, html, nothing, type PropertyValues } from "lit";
 import { showsDates } from "../core/coverage";
 import type { AppState, IsoDate, LayerConfig } from "../core/types";
 import { finding, serviceLines, tagText } from "../services/coverageText";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { contactLink } from "./contactLink";
 import { dateTagStyles } from "./dateTag";
 import { icon } from "./icons";
@@ -20,9 +20,9 @@ const CLOSE_MS = 250;
 const GAP = 4;
 const EDGE = 8;
 
-export class CwDateTag extends CwElement {
+export class MpDateTag extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     layer: { attribute: false },
     date: { attribute: false },
     fallbackText: { attribute: false },
@@ -186,7 +186,7 @@ export class CwDateTag extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     dateTagStyles,
     css`
       :host {
@@ -207,7 +207,7 @@ export class CwDateTag extends CwElement {
       }
       button:focus-visible,
       a:focus-visible {
-        outline: 2px solid var(--cw-accent);
+        outline: 2px solid var(--mp-accent);
         outline-offset: 1px;
       }
       .tip {
@@ -218,11 +218,11 @@ export class CwDateTag extends CwElement {
         inline-size: max-content;
         max-inline-size: min(340px, calc(100vw - 16px));
         padding: 10px 12px;
-        border: 1px solid var(--cw-border);
+        border: 1px solid var(--mp-border);
         border-radius: 8px;
-        background: var(--cw-surface-2);
-        color: var(--cw-fg);
-        box-shadow: var(--cw-shadow);
+        background: var(--mp-surface-2);
+        color: var(--mp-fg);
+        box-shadow: var(--mp-shadow);
         font-size: 12px;
         line-height: 1.4;
         z-index: 5;
@@ -252,7 +252,7 @@ export class CwDateTag extends CwElement {
       }
       .link,
       .tip a {
-        color: var(--cw-accent);
+        color: var(--mp-accent);
       }
       .link svg.icon {
         inline-size: 14px;
@@ -270,4 +270,4 @@ export class CwDateTag extends CwElement {
   ];
 }
 
-customElements.define("cw-date-tag", CwDateTag);
+customElements.define("mp-date-tag", MpDateTag);

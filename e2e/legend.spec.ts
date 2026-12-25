@@ -6,7 +6,7 @@ import { makePng } from "./png";
 async function twoLayers(page: Page) {
   await openApp(page);
   await page.evaluate(() =>
-    (window as unknown as { __cw: { store: { update(f: (s: object) => object): void } } }).__cw.store.update(
+    (window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } }).__mp.store.update(
       (s) => ({
         ...s,
         layers: [
@@ -18,7 +18,7 @@ async function twoLayers(page: Page) {
     ),
   );
   await page.keyboard.press("Escape"); // the drawer covers the legend on phones
-  const legend = page.locator("cw-legend");
+  const legend = page.locator("mp-legend");
   const header = legend.getByRole("button", { name: /^Legend/ });
   if ((await header.first().getAttribute("aria-expanded")) === "false") await header.first().click();
   return legend;
@@ -44,13 +44,13 @@ test.describe("legend", () => {
     await openApp(page);
     await page.evaluate(() =>
       (
-        window as unknown as { __cw: { store: { update(f: (s: object) => object): void } } }
-      ).__cw.store.update((s) => ({
+        window as unknown as { __mp: { store: { update(f: (s: object) => object): void } } }
+      ).__mp.store.update((s) => ({
         ...s,
         layers: [{ uid: "u-a", id: "sst-mur", opacity: 1, visible: true }],
       })),
     );
-    const legend = page.locator("cw-legend");
+    const legend = page.locator("mp-legend");
     const toggle = legend.getByRole("button", { name: "Legend (1)" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(legend.getByRole("button", { name: "Close legend" })).toBeVisible();
@@ -131,7 +131,7 @@ test.describe("legend", () => {
     });
     await legendImage(page);
     await openApp(page, "?v=-68,23,3&l=truecolor");
-    const img = page.locator("cw-legend img").first();
+    const img = page.locator("mp-legend img").first();
     await expandLegend(page);
     await expect(img).toBeVisible();
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete)).toBe(true);
@@ -150,7 +150,7 @@ test.describe("legend", () => {
 
   test("removing a layer works and the legend has no axe violations", async ({ page }) => {
     const legend = await twoLayers(page);
-    const r = await new AxeBuilder({ page }).include([["cw-app", "cw-legend"]]).analyze();
+    const r = await new AxeBuilder({ page }).include([["mp-app", "mp-legend"]]).analyze();
     expect(r.violations).toEqual([]);
     await legend.getByRole("button", { name: /^Remove Sea level anomaly/ }).click();
     expect((await state(page)).layers.map((l) => l.uid)).toEqual(["u-a"]);

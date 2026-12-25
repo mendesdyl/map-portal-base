@@ -22,10 +22,10 @@ async function patchLatest(page: Page, entries: Record<string, unknown>) {
 /** The row of a layer in the search results of the Layers panel. */
 async function findRow(page: Page, id: string) {
   const title = await page.evaluate((layerId) => {
-    const cw = (window as unknown as { __cw: import("../src/ui/context").AppContext }).__cw;
-    return cw.config.layers.get(layerId)!.title;
+    const mp = (window as unknown as { __mp: import("../src/ui/context").AppContext }).__mp;
+    return mp.config.layers.get(layerId)!.title;
   }, id);
-  const panel = page.locator("cw-layers-panel");
+  const panel = page.locator("mp-layers-panel");
   if (!(await panel.isVisible())) await page.keyboard.press("l");
   await panel.getByRole("searchbox").fill(title);
   const row = panel.locator("li.row").filter({ has: page.locator(`button.pick[data-layer="${id}"]`) });
@@ -33,16 +33,16 @@ async function findRow(page: Page, id: string) {
   return {
     title,
     row,
-    tag: row.locator("cw-date-tag button.date-tag"),
-    tip: row.locator("cw-date-tag .tip"),
+    tag: row.locator("mp-date-tag button.date-tag"),
+    tip: row.locator("mp-date-tag .tip"),
   };
 }
 const setDate = (page: Page, date: string) =>
   page.evaluate((d) => {
-    const cw = (window as unknown as { __cw: import("../src/ui/context").AppContext }).__cw;
-    cw.store.update((s) => ({ ...s, date: d }));
+    const mp = (window as unknown as { __mp: import("../src/ui/context").AppContext }).__mp;
+    mp.store.update((s) => ({ ...s, date: d }));
   }, date);
-const dialog = (page: Page) => page.locator("cw-info-dialog dialog");
+const dialog = (page: Page) => page.locator("mp-info-dialog dialog");
 const serious = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.filter(
     (v) => v.impact === "serious" || v.impact === "critical",
@@ -137,7 +137,7 @@ test.describe("date tag", () => {
     await page.keyboard.press("Escape");
     await expect(tip).toHaveCount(0);
     await expect(tag).toBeFocused();
-    await expect(page.locator("cw-layers-panel")).toBeVisible();
+    await expect(page.locator("mp-layers-panel")).toBeVisible();
   });
 
   test("leads to the services and dates in the layer description", async ({ page }) => {
@@ -175,7 +175,7 @@ test.describe("a layer that no service has", () => {
     await expect(info).toHaveAccessibleName(`Layer description: ${title} (no data available)`);
     const [red, plain] = await info.evaluate((el) => {
       const probe = document.createElement("span");
-      probe.style.color = "var(--cw-error)";
+      probe.style.color = "var(--mp-error)";
       document.body.append(probe);
       const wanted = getComputedStyle(probe).color;
       probe.remove();
@@ -207,7 +207,7 @@ test.describe("a layer that no service has", () => {
     expect((await state(page)).layers.map((l) => l.id)).toContain(ALONE);
 
     await dialog(page).getByRole("button", { name: "Close layer description" }).click();
-    const notice = page.locator("cw-nodata-notice .notice");
+    const notice = page.locator("mp-nodata-notice .notice");
     await expect(notice).toContainText(`${title} has no data at the moment: no service can show it.`);
     await expect(notice.getByRole("button", { name: /^Jump to/ })).toHaveCount(0);
     await notice.getByRole("button", { name: `See why ${title} has no data` }).click();
@@ -216,8 +216,8 @@ test.describe("a layer that no service has", () => {
 
   test("a shared link does not open the description by itself", async ({ page }) => {
     await openApp(page, `?d=2026-12-10&l=${ALONE}`);
-    await expect(page.locator("cw-nodata-notice .notice")).toContainText("no service can show it");
-    await expect(page.locator("cw-info-dialog")).toHaveCount(0);
+    await expect(page.locator("mp-nodata-notice .notice")).toContainText("no service can show it");
+    await expect(page.locator("mp-info-dialog")).toHaveCount(0);
   });
 
   test("turns normal again as soon as the server draws it", async ({ page }) => {
@@ -225,7 +225,7 @@ test.describe("a layer that no service has", () => {
     await openApp(page, `?d=2026-12-10&l=${ALONE}`);
     const { row } = await findRow(page, ALONE);
     await expect(row.locator("button.info")).not.toHaveClass(/no-data/);
-    await expect(page.locator("cw-nodata-notice .notice")).toHaveCount(0);
+    await expect(page.locator("mp-nodata-notice .notice")).toHaveCount(0);
   });
 });
 
@@ -235,8 +235,8 @@ test("the version tag names the product's version and data type", async ({ page 
   expect(title).not.toMatch(/2\.0/);
   await expect(row.locator(".version [aria-hidden=true]")).toHaveText("v2.0 NRT");
   await expect(row.locator(".version")).toHaveAttribute("title", "Version 2.0, near real-time data");
-  await page.locator("cw-layers-panel").getByRole("searchbox").fill("v4.1");
-  await expect(page.locator("cw-layers-panel li.row .name")).toHaveText([
+  await page.locator("mp-layers-panel").getByRole("searchbox").fill("v4.1");
+  await expect(page.locator("mp-layers-panel li.row .name")).toHaveText([
     "Sea surface temperature, daily 1 km",
   ]);
 });

@@ -2,7 +2,7 @@
 // optional range end (To), time of day (used by sub-daily layers), and a scrubbable strip of recent days.
 // Keyboard: [ and ] step the date anywhere outside text inputs.
 import { html, css, nothing } from "lit";
-import { CwElement } from "./base";
+import { MpElement } from "./base";
 import { icon } from "./icons";
 import type { AppState, IsoDate, IsoTime } from "../core/types";
 import { setDate, setDateEnd } from "../core/actions";
@@ -54,9 +54,9 @@ const prefStore = (): Storage | null => {
   }
 };
 
-export class CwDatebar extends CwElement {
+export class MpDatebar extends MpElement {
   static override properties = {
-    ...CwElement.properties,
+    ...MpElement.properties,
     toOpen: { state: true },
     collapsed: { reflect: true, type: Boolean },
   };
@@ -453,7 +453,7 @@ export class CwDatebar extends CwElement {
   }
 
   static override styles = [
-    ...CwElement.styles,
+    ...MpElement.styles,
     css`
       .bar {
         display: flex;
@@ -462,10 +462,10 @@ export class CwDatebar extends CwElement {
         flex-wrap: wrap;
         justify-content: center;
         padding: 6px 8px;
-        background: var(--cw-surface);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        border: 1px solid var(--mp-border);
         border-radius: 12px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
         max-inline-size: 100%;
       }
       .time {
@@ -477,7 +477,7 @@ export class CwDatebar extends CwElement {
       .time label,
       .utc {
         font-size: 12px;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .time-part {
         inline-size: auto;
@@ -486,8 +486,8 @@ export class CwDatebar extends CwElement {
       }
       /* Disabled: still readable (muted text on a flat surface), not faded below AA contrast. */
       .time-part:disabled {
-        color: var(--cw-fg-muted);
-        background: var(--cw-surface);
+        color: var(--mp-fg-muted);
+        background: var(--mp-surface);
         border-style: dashed;
         opacity: 1;
         cursor: not-allowed;
@@ -506,11 +506,11 @@ export class CwDatebar extends CwElement {
         inline-size: 8px;
         block-size: 8px;
         border-radius: 50%;
-        background: var(--cw-accent);
-        border: 1px solid var(--cw-surface);
+        background: var(--mp-accent);
+        border: 1px solid var(--mp-surface);
       }
       .to-toggle[aria-expanded="true"] {
-        background: var(--cw-accent-bg);
+        background: var(--mp-accent-bg);
       }
       .pill {
         display: inline-flex;
@@ -518,16 +518,16 @@ export class CwDatebar extends CwElement {
         gap: 6px;
         min-block-size: 36px;
         padding: 4px 12px;
-        background: var(--cw-surface);
-        color: var(--cw-fg);
-        border: 1px solid var(--cw-border);
+        background: var(--mp-surface);
+        color: var(--mp-fg);
+        border: 1px solid var(--mp-border);
         border-radius: 999px;
-        box-shadow: var(--cw-shadow);
+        box-shadow: var(--mp-shadow);
         font-size: 13px;
         white-space: nowrap;
       }
       .pill:hover {
-        background: var(--cw-hover);
+        background: var(--mp-hover);
       }
       .to {
         display: inline-flex;
@@ -537,7 +537,7 @@ export class CwDatebar extends CwElement {
       }
       .to label {
         font-size: 12px;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
       }
       .to-clear {
         inline-size: 32px;
@@ -566,7 +566,7 @@ export class CwDatebar extends CwElement {
         border-radius: 6px;
         font-size: 12px;
         line-height: 1.2;
-        color: var(--cw-fg-muted);
+        color: var(--mp-fg-muted);
         text-align: center;
       }
       @media (prefers-reduced-motion: no-preference) {
@@ -577,18 +577,18 @@ export class CwDatebar extends CwElement {
         }
       }
       .day:hover {
-        background: var(--cw-hover);
-        color: var(--cw-fg);
+        background: var(--mp-hover);
+        color: var(--mp-fg);
       }
       .day .wd {
         font-size: 10px;
       }
       .day.in-range {
-        background: var(--cw-accent-bg);
+        background: var(--mp-accent-bg);
       }
       .day.sel {
-        background: var(--cw-accent);
-        color: var(--cw-on-accent);
+        background: var(--mp-accent);
+        color: var(--mp-on-accent);
       }
       @media (max-width: 640px) {
         .pill {
@@ -654,4 +654,4 @@ export class CwDatebar extends CwElement {
   ];
 }
 
-customElements.define("cw-datebar", CwDatebar);
+customElements.define("mp-datebar", MpDatebar);

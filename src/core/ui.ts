@@ -106,7 +106,7 @@ export function normalisePanelFraction(n: unknown): number {
   return Math.min(1, Math.max(0.3, n));
 }
 
-/** CSS length for `--cw-panel-max` (the widest extent of drawer panels), e.g. "66.667vw". */
+/** CSS length for `--mp-panel-max` (the widest extent of drawer panels), e.g. "66.667vw". */
 export function panelMaxCss(fraction: number): string {
   return `${Math.round(fraction * 100000) / 1000}vw`;
 }
@@ -119,7 +119,7 @@ export function normalisePanelHeightFraction(n: unknown): number {
   return Math.min(1, Math.max(0.3, n));
 }
 
-/** CSS length for `--cw-panel-max-h` (the tallest the left drawer may be), e.g. "60vh". */
+/** CSS length for `--mp-panel-max-h` (the tallest the left drawer may be), e.g. "60vh". */
 export function panelMaxHeightCss(fraction: number): string {
   return `${Math.round(fraction * 100000) / 1000}vh`;
 }

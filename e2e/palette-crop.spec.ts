@@ -61,7 +61,7 @@ async function openEditor(page: Page, query: string, title = TITLE) {
     .locator('button[data-tool="palette"]')
     .and(section.getByRole("button", { name: `Edit palette: ${title}` }))
     .click();
-  const win = page.locator("cw-palette-window");
+  const win = page.locator("mp-palette-window");
   await expect(win).toBeVisible();
   return win;
 }
@@ -121,7 +121,7 @@ test.describe("palette crop", () => {
     await expect(win.getByRole("radio", { name: "Crop (keep colours)" })).toBeChecked();
     await expect(win.getByRole("slider", { name: "Minimum" })).toHaveAttribute("aria-valuetext", "290 K");
     await expect(win.getByText("16.85 °C to 26.85 °C").first()).toBeVisible();
-    const bar = page.locator("cw-active-section").locator("cw-palette-bar .bar").first();
+    const bar = page.locator("mp-active-section").locator("mp-palette-bar .bar").first();
     await expect(bar).toHaveAttribute("aria-label", /cropped\): 290 to 300/);
   });
 
@@ -153,7 +153,7 @@ test.describe("palette crop", () => {
     const win = await openEditor(page, `${URL_Q}:c=290,300`);
     await expect(win.getByRole("radio", { name: "Crop (keep colours)" })).toBeChecked();
     const res = await new AxeBuilder({ page })
-      .include("cw-palette-window")
+      .include("mp-palette-window")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
     expect(res.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
@@ -163,7 +163,7 @@ test.describe("palette crop", () => {
 /** Open the app with only the map showing, so a clip of the page is a clip of the map. */
 async function openMapOnly(page: Page, query: string) {
   await openApp(page, query);
-  await page.addStyleTag({ content: "cw-app, .ol-control { visibility: hidden !important }" });
+  await page.addStyleTag({ content: "mp-app, .ol-control { visibility: hidden !important }" });
   await waitForRender(page);
 }
 
@@ -244,9 +244,9 @@ test.describe("palette crop compositing (pixels)", () => {
     await page.evaluate(() => {
       const { store } = (
         window as unknown as {
-          __cw: { store: { update(f: (s: { layers: object[] }) => object): void } };
+          __mp: { store: { update(f: (s: { layers: object[] }) => object): void } };
         }
-      ).__cw;
+      ).__mp;
       store.update((s) => ({ ...s, layers: s.layers.map((l) => ({ ...l, crop: undefined })) }));
     });
     await waitForRender(page);
