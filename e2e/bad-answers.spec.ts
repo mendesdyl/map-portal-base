@@ -1,0 +1,141 @@
+// What a browser itself reads: XML, archives and pictures. The bad answers that a service can give for each must
+// read as a failure, never as "there is nothing here". The other readers are in src/features/badAnswers.test.ts.
+import { expect, test, type Page } from "@playwright/test";
+import { strToU8, zipSync } from "fflate";
+import { editLayer, expandLegend, openApp, prepare } from "./helpers";
+import { makePng } from "./png";
+
+const CORS = { "access-control-allow-origin": "*" };
+const JSON_ERROR = JSON.stringify({
+  error: { code: 400, message: "Failed to execute query.", details: [] },
+});
+const NOT_DATA: Record<string, string> = {
+  "a JSON error": JSON_ERROR,
+  "an HTML page":
+    "<!DOCTYPE html><html><head><title>Sign in</title></head><body>Please sign in</body></html>",
+  "an XML error report": `<?xml version="1.0"?><ServiceExceptionReport><ServiceException>No such layer</ServiceException></ServiceExceptionReport>`,
+  "plain text": "Service Unavailable",
+  "an empty body": "",
+};
+const half = (whole: Buffer) => whole.subarray(0, Math.floor(whole.length / 2));
+
+const answer = (page: Page, address: string | RegExp, body: string | Buffer, contentType = "text/plain") =>
+  page.route(address, (r) => r.fulfill({ status: 200, contentType, headers: CORS, body }));
+
+async function clickMapCentre(page: Page) {
+  const box = (await page.locator("#map").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+const popupOf = (page: Page) => page.getByRole("dialog", { name: /Details at/ });
+const statusOf = (page: Page) => page.locator("mp-status");
+
+test.describe("a KML layer", () => {
+  const CITIES = /SampleWorldCities\S+\/query/;
+  const city = (name: string, inside = "") =>
+    `<Placemark><name>${name}</name>${inside}<Point><coordinates>-64.78,32.29</coordinates></Point></Placemark>`;
+  const kml = (inside: string) =>
+    `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${inside}</Document></kml>\n`;
+  const ask = async (page: Page, body: string | Buffer) => {
+    await prepare(page);
+    await answer(page, CITIES, body);
+    // The time zones answer at once, so the box is open whatever the cities say.
+    await openApp(page, "?v=-64.78,32.29,5&l=time-zones&l=cities");
+    await clickMapCentre(page);
+    await expect(popupOf(page)).toBeVisible();
+    await expect(popupOf(page)).not.toContainText("Checking");
+  };
+
+  const whole = Buffer.from(kml(city("Hamilton") + city("St. George's")));
+  const bad: Record<string, string | Buffer> = {
+    ...NOT_DATA,
+    "a file cut off half way": half(whole),
+    "a file cut off after its first place": whole.subarray(0, whole.indexOf("<name>St.")),
+    "a packed file cut off half way": half(Buffer.from(zipSync({ "doc.kml": strToU8(whole.toString()) }))),
+  };
+  for (const [what, body] of Object.entries(bad))
+    test(`${what} is a failure`, async ({ page }) => {
+      await ask(page, body);
+      const popup = popupOf(page);
+      await expect(popup).toContainText(/Cities: the service did not answer/);
+      await expect(popup).not.toContainText("Nothing here");
+      await expect(statusOf(page)).toContainText(/Cities: could not load/);
+      if (body !== JSON_ERROR) return;
+      await expect(popup).toContainText("Failed to execute query.");
+      await expect(statusOf(page)).toContainText("Failed to execute query.");
+    });
+
+  test("a file without places has nothing here, and no failure", async ({ page }) => {
+    await ask(page, kml(""));
+    await expect(popupOf(page)).toContainText(/Nothing here: .*Cities/);
+    await expect(statusOf(page)).not.toContainText("Cities");
+  });
+
+  test("a file with a prefix that it never declares is still read", async ({ page }) => {
+    await ask(page, kml(city("Hamilton", "<gx:drawOrder>1</gx:drawOrder>") + city("Hamilton")));
+    await expect(popupOf(page)).toContainText("Hamilton");
+    await expect(statusOf(page)).not.toContainText("Cities");
+  });
+});
+
+test.describe("a value at a point", () => {
+  const TILES = /gibs\.\S+\/GHRSST_\S+\.png/;
+  const COLOURS = /gibs\.\S+\/colormaps\//;
+  const tile = makePng(256, (x, y) => [x, y, (x * y) % 256, 255]);
+  const ask = async (page: Page, address: RegExp, body: string | Buffer, type: string) => {
+    await prepare(page);
+    await answer(page, address, body, type);
+    await openApp(page, "?v=-68,38,5&d=2026-12-10&l=sst-mur");
+    await clickMapCentre(page);
+    const popup = popupOf(page);
+    await expect(popup).toBeVisible();
+    await expect(popup).not.toContainText("Checking");
+    return popup;
+  };
+  const pictures: Record<string, string | Buffer> = {
+    ...NOT_DATA,
+    "a picture cut off half way": half(tile),
+    "a picture cut off near its end": tile.subarray(0, tile.length - 20),
+    "a picture of another size": makePng(8, () => [0, 0, 0, 0]),
+    "a picture in other colours": makePng(256, () => [1, 250, 1, 255]),
+  };
+  for (const [what, body] of Object.entries(pictures))
+    test(`${what} is a failure`, async ({ page }) => {
+      const popup = await ask(page, TILES, body, "image/png");
+      await expect(popup).toContainText(/did not answer/);
+      await expect(popup).not.toContainText(/no data|nothing/i);
+    });
+  test("a colour map cut off half way is a failure", async ({ page }) => {
+    const entries = Array.from(
+      { length: 9 },
+      (_, i) => `<ColorMapEntry rgb="${i},0,9" value="[${i},${i + 1})"/>`,
+    );
+    const popup = await ask(page, COLOURS, `<ColorMaps><ColorMap><Entries>${entries.join("")}`, "text/xml");
+    await expect(popup).toContainText(/did not answer/);
+    await expect(popup).not.toContainText(/no data|nothing/i);
+  });
+  test("a transparent picture is no data here", async ({ page }) => {
+    const popup = await ask(
+      page,
+      TILES,
+      makePng(256, () => [0, 0, 0, 0]),
+      "image/png",
+    );
+    await expect(popup).not.toContainText(/did not answer/);
+    await expect(popup).toContainText(/no data|nothing/i);
+  });
+});
+
+test.describe("a legend picture", () => {
+  // Of a picture that was cut off, the browser shows the part that came.
+  for (const [what, body] of Object.entries(NOT_DATA))
+    test(`${what} is a failure`, async ({ page }) => {
+      await prepare(page);
+      await editLayer(page, "imagery", "truecolor", (layer) => {
+        layer.legend = { url: "https://legend.test/scale.png" };
+      });
+      await answer(page, "https://legend.test/scale.png", body, "image/png");
+      await openApp(page, "?l=truecolor");
+      await expandLegend(page);
+      await expect(page.locator("mp-legend")).toContainText("The colour scale could not be loaded.");
+    });
+});

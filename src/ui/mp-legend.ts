@@ -43,6 +43,8 @@ export class MpLegend extends MpElement {
   private tipByTouch = false;
   private suppressClick = false;
   private initialised = false;
+  /** Pictures of a scale that did not come. Opening the layer again asks again. */
+  private readonly noPicture = new Set<string>();
 
   constructor() {
     super();
@@ -233,6 +235,7 @@ export class MpLegend extends MpElement {
                       title=${cfg.title}
                       @click=${() => {
                         this.acc = toggleAccordion(this.acc, inst.uid);
+                        this.noPicture.clear();
                         if (this.acc.open === inst.uid)
                           this.ctx.store.update((st) => selectLayer(st, inst.uid));
                         this.requestUpdate();
@@ -257,12 +260,21 @@ export class MpLegend extends MpElement {
                         : nothing
                     }
                     ${
-                      url
+                      url && this.noPicture.has(url)
+                        ? html`<p class="muted no-scale">The colour scale could not be loaded.</p>`
+                        : nothing
+                    }
+                    ${
+                      url && !this.noPicture.has(url)
                         ? html`<figure>
                             <img
                               src=${url}
                               alt=${`Colour scale for ${cfg.title}${units ? ` in ${unitFullName(this.ctx.config.units, units) ?? formatUnits(units)}` : ""}`}
                               decoding="async"
+                              @error=${() => {
+                                this.noPicture.add(url);
+                                this.requestUpdate();
+                              }}
                             />
                             ${
                               units
