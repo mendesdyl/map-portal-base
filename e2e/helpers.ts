@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { COASTLINES, HOURLY, LEVEL, TRACKS } from "./fixtures/layers";
+import type { When } from "../src/core/types";
 import { mockNetwork } from "./network";
 
 type Edit = (doc: never) => void;
@@ -124,20 +125,18 @@ export async function state(page: Page) {
   return page.evaluate(() =>
     (window as unknown as { __mp: { store: { get(): unknown } } }).__mp.store.get(),
   ) as Promise<{
-    date: string;
-    dateEnd: string | null;
-    time: string | null;
+    when: When;
     basemap: string;
     layers: { id: string; uid: string }[];
     view: { center: [number, number]; zoom: number };
   }>;
 }
 
-/** Show the date bar's To control (the calendar button) if it is hidden; returns the To input. */
-export async function openTo(page: Page) {
+/** Show the date bar's From control (the calendar button) if it is hidden; returns the From input. */
+export async function openFrom(page: Page) {
   const toggle = page.locator("mp-datebar .to-toggle");
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  return page.getByLabel("To", { exact: true });
+  return page.getByLabel("From", { exact: true });
 }
 
 /** Expand the legend if it is collapsed (it loads collapsed, see app.json ui.legend.startCollapsed). Returns the legend locator. */
@@ -159,6 +158,15 @@ export async function setLayer(scope: Locator | Page, title: string, on: boolean
   const btn = layerToggle(scope, title);
   if ((await btn.getAttribute("aria-pressed")) !== String(on)) await btn.click();
   await expect(btn).toHaveAttribute("aria-pressed", String(on));
+}
+
+/** Turn a layer on or off from the Layers panel, wherever the panel is, and close it again. */
+export async function switchLayer(page: Page, title: string, on: boolean): Promise<void> {
+  const layersBtn = page.getByRole("button", { name: "Layers", exact: true });
+  if ((await layersBtn.getAttribute("aria-expanded")) !== "true") await layersBtn.click();
+  await page.locator("mp-layers-panel").getByRole("searchbox").fill(title);
+  await setLayer(page, title, on);
+  await page.keyboard.press("Escape"); // the drawer covers the date bar on phones
 }
 
 /** The "On the map" section at the bottom of the Layers panel. */

@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openApp, prepare, setLayer } from "./helpers";
+import { openApp, prepare, state, switchLayer } from "./helpers";
 
 // Fixed clock: now is 2026-12-14 12:34 UTC.
 const NOW = "2026-12-14T12:34:00Z";
-type S = { date: string; time: string | null };
-const st = (page: Page) =>
-  page.evaluate(() =>
-    (window as unknown as { __mp: { store: { get(): unknown } } }).__mp.store.get(),
-  ) as Promise<S>;
+/** The day and the time of day at the end of the window. */
+const st = async (page: Page) => {
+  const { unit, end } = (await state(page)).when;
+  return { date: end.slice(0, 10), time: unit === "minute" ? end.slice(11, 16) : null };
+};
 const search = (page: Page) => new URL(page.url()).search;
 
 test.beforeEach(async ({ page }) => {
@@ -118,14 +118,6 @@ test("a fresh load starts at the layer's latest slot, not 00:00", async ({ page 
 const HOURLY = "Sea surface temperature, hourly";
 const TEN_MIN = "GeoColor, every 10 minutes (GOES-East)";
 
-async function toggle(page: Page, title: string, on: boolean) {
-  const layersBtn = page.getByRole("button", { name: "Layers", exact: true });
-  if ((await layersBtn.getAttribute("aria-expanded")) !== "true") await layersBtn.click();
-  await page.locator("mp-layers-panel").getByRole("searchbox").fill(title);
-  await setLayer(page, title, on);
-  await page.keyboard.press("Escape"); // the drawer covers the bar on phones
-}
-
 test("a daily layer alone shows no time controls and no time in the URL", async ({ page }) => {
   await openApp(page, "?l=sst-mur&d=2026-12-12T09:20Z");
   await expect(page.getByLabel("Hour (UTC)")).toHaveCount(0);
@@ -142,12 +134,12 @@ test("hour, then minute, appear with the layers that need them and leave with th
   const hour = page.getByLabel("Hour (UTC)");
   const minute = page.getByLabel("Minute (UTC)");
   await expect(hour).toHaveCount(0);
-  await toggle(page, HOURLY, true);
+  await switchLayer(page, HOURLY, true);
   await expect(hour).toBeVisible();
   await expect(minute).toHaveCount(0);
   await expect(hour.locator("option")).toHaveCount(24);
   await expect(page.locator("mp-datebar .utc")).toHaveText("UTC");
-  await toggle(page, TEN_MIN, true);
+  await switchLayer(page, TEN_MIN, true);
   await expect(minute).toBeVisible();
   await expect(minute.locator("option")).toHaveText(["00", "10", "20", "30", "40", "50"]);
   await hour.selectOption("09");
@@ -155,11 +147,11 @@ test("hour, then minute, appear with the layers that need them and leave with th
   expect(await st(page)).toMatchObject({ date: "2026-12-12", time: "09:20" });
   await expect.poll(() => search(page)).toContain("d=2026-12-12T09:20Z");
   // Dropping the 10-minute layer leaves the hourly one: Hour only, time on the hour.
-  await toggle(page, TEN_MIN, false);
+  await switchLayer(page, TEN_MIN, false);
   await expect(minute).toHaveCount(0);
   await expect(hour).toBeVisible();
   // Dropping the last sub-daily layer removes the controls and the time.
-  await toggle(page, HOURLY, false);
+  await switchLayer(page, HOURLY, false);
   await expect(hour).toHaveCount(0);
   await expect(page.locator("mp-datebar .utc")).toHaveCount(0);
   await expect.poll(async () => (await st(page)).time).toBeNull();
@@ -178,7 +170,7 @@ test("adding a layer with hours and minutes brings a retracted bar up; retractin
   await openApp(page, "?l=sst-mur&d=2026-12-12");
   await page.getByRole("button", { name: "Hide date bar" }).click();
   await expect(page.locator("mp-datebar .pill")).toBeVisible();
-  await toggle(page, HOURLY, true);
+  await switchLayer(page, HOURLY, true);
   await expect(page.getByLabel("Hour (UTC)")).toBeVisible();
   await expect(page.locator("mp-datebar .pill")).toHaveCount(0);
   // The saved choice is still "retracted": hiding again goes back to the pill and stays saved.
@@ -220,7 +212,7 @@ test("an unset time moves off 00:00 when that day has no 00:00 file", async ({ p
     }),
   );
   await openApp(page, "?l=sst-mur&d=2026-12-12");
-  await toggle(page, HOURLY, true);
+  await switchLayer(page, HOURLY, true);
   await expect.poll(async () => (await st(page)).time).toBe("03:00");
   await expect(page.getByLabel("Hour (UTC)")).toHaveValue("03");
   await expect.poll(() => search(page)).toContain("d=2026-12-12T03:00Z");

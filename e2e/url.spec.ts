@@ -11,7 +11,7 @@ test.describe("URL state", () => {
     );
     const s = await state(page);
     expect(s.view).toEqual({ center: [-75.5, 38.25], zoom: 6 });
-    expect(s.date).toBe("2026-12-01");
+    expect(s.when.end).toBe("2026-12-01");
     expect(s.basemap).toBe("esri-dark-gray");
     expect(s.layers.map((l) => l.id)).toEqual(["level", "sst-mur"]);
     await expect(page.getByLabel("Date (UTC)")).toHaveValue("2026-12-01");
@@ -29,7 +29,7 @@ test.describe("URL state", () => {
     await page.reload();
     await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
     expect(search(page)).toBe(before);
-    expect((await state(page)).date).toBe("2026-12-09");
+    expect((await state(page)).when.end).toBe("2026-12-09");
   });
 
   test("Back undoes a layer change", async ({ page }) => {
@@ -51,7 +51,7 @@ test.describe("URL state", () => {
     const s = await state(page);
     expect(s.layers.map((l) => l.id)).toEqual(["sst-mur", "level"]);
     expect(s.view).toEqual({ center: [-80, 30], zoom: 5 });
-    expect(s.date).toBe("2026-12-05");
+    expect(s.when.end).toBe("2026-12-05");
     expect(search(page)).toBe("?v=-80,30,5&d=2026-12-05&l=sst-mur&l=level");
   });
 });

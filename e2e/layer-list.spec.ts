@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { editLayer, layerToggle, openApp, openOnTheMap, openTo, prepare, setLayer, state } from "./helpers";
+import { editLayer, layerToggle, openApp, openOnTheMap, openFrom, prepare, setLayer, state } from "./helpers";
 
 const NAME = "Sea surface temperature, daily 1 km";
 
@@ -145,31 +145,22 @@ test.describe("(i) button in the layer list", () => {
   });
 });
 
-test.describe("shared To date", () => {
-  test("d2= in a link fills the date bar's To date and stays in the URL", async ({ page }) => {
-    await openApp(page, "?d=2026-12-10&d2=2026-12-12&l=sst-mur");
-    await expect(page.getByLabel("To", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("To", { exact: true })).toHaveValue("2026-12-12");
-    await expect.poll(() => page.url()).toContain("d2=2026-12-12");
-  });
-
-  test("a download with an end date uses the date bar's To date (no separate field in the menu)", async ({
-    page,
-  }) => {
+test.describe("a range of days", () => {
+  test("a download uses the date bar's range (no separate field in the menu)", async ({ page }) => {
     await prepare(page);
     await editLayer(page, "gridded", "sst-mur", (layer) => {
       layer.downloads = [
         { id: "series", label: "Series", url: "https://data.example/series?from={start}&to={end}" },
       ];
     });
-    await openApp(page, "?v=-68,38,5&d=2026-12-10&l=sst-mur");
-    const to = await openTo(page);
-    await to.fill("2026-12-12");
-    await to.dispatchEvent("change");
+    await openApp(page, "?v=-68,38,5&d=2026-12-12&l=sst-mur");
+    const from = await openFrom(page);
+    await from.fill("2026-12-10");
+    await from.dispatchEvent("change");
     const section = await openOnTheMap(page);
     await section.getByRole("button", { name: `Download data: ${NAME}` }).click();
     const menu = page.getByRole("dialog", { name: `Download ${NAME}` });
-    await expect(menu.getByLabel("To (optional)")).toHaveCount(0);
+    await expect(menu.getByLabel(/^(From|To)\b/)).toHaveCount(0);
     await expect(menu.getByLabel("Series URL")).toHaveText(
       "https://data.example/series?from=2026-12-10&to=2026-12-12",
     );

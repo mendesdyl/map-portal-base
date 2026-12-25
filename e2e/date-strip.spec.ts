@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { openApp, openTo, state } from "./helpers";
+import { openApp, openFrom, state } from "./helpers";
 
 // Fixed clock: today is 2026-12-14 (UTC), 12:34.
 const NOW = "2026-12-14T12:34:00Z";
@@ -32,7 +32,7 @@ test.describe("rolling day strip", () => {
     await expect(label(page, 4)).toHaveText("Saturday, December 12, 2026");
     await expect(days(page).nth(2)).toHaveAttribute("aria-current", "date");
     await days(page).first().click();
-    expect((await state(page)).date).toBe("2026-12-08");
+    expect((await state(page)).when.end).toBe("2026-12-08");
     await expect(label(page, 0)).toHaveText("Sunday, December 6, 2026");
     await expect(label(page, 4)).toHaveText("Thursday, December 10, 2026");
     await expect(days(page).nth(2)).toHaveAttribute("aria-current", "date");
@@ -83,70 +83,77 @@ test.describe("rolling day strip", () => {
   });
 });
 
-test.describe("To date", () => {
+test.describe("From date", () => {
   const toggle = (page: import("@playwright/test").Page) => page.locator("mp-datebar .to-toggle");
+  const from = (page: import("@playwright/test").Page) => page.getByLabel("From", { exact: true });
 
   test("is hidden by default; the calendar button toggles it (aria-expanded)", async ({ page }) => {
-    await openApp(page, "?l=sst-mur&d=2026-12-01");
-    await expect(page.getByLabel("To", { exact: true })).toBeHidden();
+    await openApp(page, "?l=sst-mur&d=2026-12-05");
+    await expect(from(page)).toBeHidden();
     await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(toggle(page)).toHaveAttribute("aria-controls", "to-control");
-    await expect(toggle(page)).toHaveAccessibleName("Show To date");
+    await expect(toggle(page)).toHaveAttribute("aria-controls", "from-control");
+    await expect(toggle(page)).toHaveAccessibleName("Show From date");
     await toggle(page).click();
     await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByLabel("To", { exact: true })).toBeVisible();
+    await expect(from(page)).toBeVisible();
+    await expect(from(page)).toHaveValue("");
     await toggle(page).click();
-    await expect(page.getByLabel("To", { exact: true })).toBeHidden();
+    await expect(from(page)).toBeHidden();
   });
 
-  test("writes d2= to the URL; hiding keeps the value and shows it in the button name", async ({ page }) => {
-    await openApp(page, "?l=sst-mur&d=2026-12-01");
-    const to = await openTo(page);
-    await to.fill("2026-12-05");
-    await to.dispatchEvent("change");
-    expect((await state(page)).dateEnd).toBe("2026-12-05");
-    await expect.poll(() => new URL(page.url()).search).toContain("d2=2026-12-05");
+  test("makes a window of days in the URL; hiding keeps it and shows it in the button name", async ({
+    page,
+  }) => {
+    await openApp(page, "?l=sst-mur&d=2026-12-05");
+    const input = await openFrom(page);
+    await input.fill("2026-12-01");
+    await input.dispatchEvent("change");
+    const window = { unit: "day", end: "2026-12-05", days: 5 };
+    expect((await state(page)).when).toEqual(window);
+    await expect.poll(() => new URL(page.url()).search).toContain("d=2026-12-05,5d&");
     await toggle(page).click(); // hide
-    expect((await state(page)).dateEnd).toBe("2026-12-05");
-    await expect(toggle(page)).toHaveAccessibleName("Show To date (2026-12-05)");
+    expect((await state(page)).when).toEqual(window);
+    await expect(toggle(page)).toHaveAccessibleName("Show From date (2026-12-01)");
     await expect(toggle(page)).toHaveClass(/has-value/);
     await toggle(page).click(); // show again
-    await expect(page.getByLabel("To", { exact: true })).toHaveValue("2026-12-05");
+    await expect(from(page)).toHaveValue("2026-12-01");
   });
 
-  test("the clear button drops dateEnd and d2= and hides the control", async ({ page }) => {
-    await openApp(page, "?l=sst-mur&d=2026-12-01&d2=2026-12-05");
-    await page.getByRole("button", { name: "Clear the To date" }).click();
-    expect((await state(page)).dateEnd).toBeNull();
-    await expect.poll(() => new URL(page.url()).search).not.toContain("d2=");
-    await expect(page.getByLabel("To", { exact: true })).toBeHidden();
+  test("the clear button goes back to one day and hides the control", async ({ page }) => {
+    await openApp(page, "?l=sst-mur&d=2026-12-05,5d");
+    await page.getByRole("button", { name: "Clear the From date" }).click();
+    expect((await state(page)).when).toEqual({ unit: "day", end: "2026-12-05", days: 1 });
+    await expect.poll(() => new URL(page.url()).search).toContain("d=2026-12-05&");
+    await expect(from(page)).toBeHidden();
     await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
     await expect(toggle(page)).toBeFocused();
   });
 
-  test("moving the date past the end drops it", async ({ page }) => {
-    await openApp(page, "?l=sst-mur&d=2026-12-01&d2=2026-12-05");
+  test("moving the date moves the whole window", async ({ page }) => {
+    await openApp(page, "?l=sst-mur&d=2026-12-05,5d");
     await page.getByLabel("Date (UTC)").fill("2026-12-08");
     await page.getByLabel("Date (UTC)").dispatchEvent("change");
-    expect((await state(page)).dateEnd).toBeNull();
+    expect((await state(page)).when).toEqual({ unit: "day", end: "2026-12-08", days: 5 });
+    await expect(from(page)).toHaveValue("2026-12-04");
   });
 
-  test("d2= on load opens the control", async ({ page }) => {
-    await openApp(page, "?l=sst-mur&d=2026-12-01&d2=2026-12-05");
-    await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByLabel("To", { exact: true })).toHaveValue("2026-12-05");
+  test("a range on load opens the control, also from an older link with d2=", async ({ page }) => {
+    for (const query of ["d=2026-12-05,5d", "d=2026-12-01&d2=2026-12-05"]) {
+      await openApp(page, `?l=sst-mur&${query}`);
+      await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByLabel("Date (UTC)")).toHaveValue("2026-12-05");
+      await expect(from(page)).toHaveValue("2026-12-01");
+      await expect.poll(() => new URL(page.url()).search).toContain("d=2026-12-05,5d&");
+      expect(new URL(page.url()).search).not.toContain("d2=");
+    }
   });
 
   test("stays inside the bar on a phone with 40px targets", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 780 });
-    await openApp(page, "?l=sst-mur&d=2026-12-01&d2=2026-12-05");
+    await openApp(page, "?l=sst-mur&d=2026-12-05,5d");
     const bar = (await page.locator("mp-datebar .bar").boundingBox())!;
     expect(bar.x + bar.width).toBeLessThanOrEqual(390);
-    for (const loc of [
-      page.getByLabel("To", { exact: true }),
-      page.getByLabel("Clear the To date"),
-      toggle(page),
-    ]) {
+    for (const loc of [from(page), page.getByLabel("Clear the From date"), toggle(page)]) {
       const b = (await loc.boundingBox())!;
       expect(b.height).toBeGreaterThanOrEqual(40 - 0.5);
       expect(b.x + b.width).toBeLessThanOrEqual(390);
