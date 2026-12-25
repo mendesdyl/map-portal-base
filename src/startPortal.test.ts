@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pinsFeature } from "./fixtures/pinsFeature";
 import { layerTools, standardPanels, standardSources, startPortal, type Feature, type Portal } from "./index";
 import type { LayerConfig } from "./core/types";
+import type { PanelDef, PortalApi } from "./index";
 import { addLayer } from "./core/actions";
 
 const pins = (id: string, over: object = {}, source: object = {}): LayerConfig =>
@@ -247,17 +248,25 @@ describe("two portals on one page", () => {
     }
   });
 
-  it("a key press belongs to the portal it happened in, and to the first one outside both", async () => {
+  it("a key press belongs to the portal it happened in, and outside both to the one last used", async () => {
     const { one, two } = await startTwo();
     const opened = () => [one.ctx.shell.open, two.ctx.shell.open];
     await one.ctx.shell.openPanel(null);
     await two.ctx.shell.openPanel(null);
     press("b", two.mount.querySelector(".mp-map")!);
     await vi.waitFor(() => expect(opened()).toEqual([null, "about"]));
+    const focused = () => shellRoot(two.mount).activeElement?.id || shellRoot(two.mount).activeElement;
+    await vi.waitFor(() => expect(focused()).toBe("drawer-title"));
+    press("Escape");
+    // Back on the button that opened it.
+    const button = shellRoot(two.mount).querySelector('[data-panel="about"]');
+    await vi.waitFor(() => expect(focused()).toBe(button));
+    expect(opened()).toEqual([null, null]);
+    one.mount.querySelector(".mp-map")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     press("b");
-    await vi.waitFor(() => expect(opened()).toEqual(["basemaps", "about"]));
-    press("Escape", two.mount.querySelector(".mp-map")!);
     await vi.waitFor(() => expect(opened()).toEqual(["basemaps", null]));
+    press("Escape", two.mount.querySelector(".mp-map")!);
+    expect(opened()).toEqual(["basemaps", null]);
   });
 
   it("opening Active layers in one reveals nothing in the other", async () => {
@@ -345,6 +354,201 @@ describe("map tools", () => {
     const bar = shellRoot(mount).querySelector("mp-map-tools")!;
     await (bar as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(bar.shadowRoot!.querySelector("button, [role]")).toBeNull();
+  });
+});
+
+describe("a feature whose parts break takes nothing else with it", () => {
+  const boom = (): never => {
+    throw new Error("boom");
+  };
+  /** Starts a portal with a layer of the type "frail" beside one with pins, and what `setup` adds to it. */
+  async function startFrail(setup: (api: PortalApi) => void) {
+    sites["one"] = site("One", [pins("bad", {}, { type: "frail" }), pins("good")]);
+    window.history.replaceState(null, "", "/?l=bad&l=good");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const frail: Feature = {
+      id: "frail",
+      setup(api) {
+        api.source("frail", () => ({ layer: new VectorLayer(), update() {} }));
+        setup(api);
+      },
+    };
+    const started = await start("one", { features: [...standard(), pinsFeature(), frail] });
+    /** What the console heard about the feature's parts. */
+    const heard = () => errors.mock.calls.map((c) => String(c[0]));
+    return { ...started, heard };
+  }
+  const rendered = async (el: Element) => {
+    await (el as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    return el.shadowRoot!;
+  };
+  const statusOf = ({ status }: Portal["ctx"]) => status.list().map((e) => [e.level, e.text]);
+
+  it("a legend: its own layer says so, the others keep theirs", async () => {
+    const { mount, ctx, heard } = await startFrail((api) => api.legend("frail", boom));
+    const legend = shellRoot(mount).querySelector("mp-legend")!;
+    (await rendered(legend)).querySelector<HTMLElement>('.toggle[aria-expanded="false"]')?.click();
+    const text = async (uid: string) => {
+      ctx.store.update((s) => ({ ...s, selected: uid }));
+      const root = await rendered(legend);
+      const open = [...root.querySelectorAll<HTMLElement>(".chip .name")];
+      const name = open.find((b) => b.getAttribute("aria-controls") === `leg-${uid}`)!;
+      if (name.getAttribute("aria-expanded") !== "true") name.click();
+      return (await rendered(legend)).querySelector(`#leg-${uid}`)!.textContent;
+    };
+    const [bad, good] = ctx.store.get().layers.map((l) => l.uid) as [string, string];
+    expect(await text(bad)).toContain("The legend of this layer could not be made.");
+    expect(await text(good)).toContain("1 pins");
+    expect(await text(bad)).toContain("could not be made");
+    expect(heard()).toEqual([expect.stringMatching(/legend for source type "frail".*feature "frail"/)]);
+  });
+
+  it("a layer tool: the row keeps the others, and a button that fails says so", async () => {
+    const { mount, ctx } = await startFrail((api) => {
+      const tool = { label: "Broken", icon: "help", scope: "layer" } as const;
+      api.tool({ ...tool, id: "no-idea", applies: boom, run() {} });
+      api.tool({ ...tool, id: "no-luck", applies: () => true, run: boom });
+      api.tool({ ...tool, id: "later", applies: () => true, run: async () => boom() });
+    });
+    await ctx.shell.openPanel("layers");
+    const panel = await rendered(shellRoot(mount).querySelector("mp-layers-panel")!);
+    const section = await rendered(panel.querySelector("mp-active-section")!);
+    const buttons = [...section.querySelectorAll<HTMLElement>("[data-tool]")];
+    const ids = new Set(buttons.map((b) => b.dataset["tool"]));
+    expect(ids).toEqual(new Set(["no-luck", "later"]));
+    for (const id of ["no-luck", "later"]) buttons.find((b) => b.dataset["tool"] === id)!.click();
+    await Promise.resolve();
+    expect(statusOf(ctx)).toEqual([
+      ["error", "Broken: this did not work (boom)"],
+      ["error", "Broken: this did not work (boom)"],
+    ]);
+  });
+
+  it("a map tool: its button and its shortcut say that it did not work", async () => {
+    const { mount, ctx } = await startFrail((api) =>
+      api.tool({ id: "bad", label: "Broken", icon: "help", key: "x", run: boom }),
+    );
+    const tools = await rendered(shellRoot(mount).querySelector("mp-map-tools")!);
+    tools.querySelector<HTMLElement>('[data-tool="bad"]')!.click();
+    press("x");
+    expect(statusOf(ctx)).toHaveLength(2);
+    expect(statusOf(ctx)[0]).toEqual(["error", "Broken: this did not work (boom)"]);
+    press("h"); // the pins' own tool
+    expect(ctx.store.get().layers.map((l) => l.id)).toEqual(["bad"]);
+  });
+
+  it.each<[string, Partial<PanelDef>]>([
+    ["cannot count", { count: { mode: "icon", get: boom } }],
+    ["cannot be listened to", { count: { mode: "badge", get: () => 1, subscribe: boom } }],
+  ])("a panel that %s keeps its button, and the shell goes on", async (_what, over) => {
+    const { mount, ctx } = await startFrail((api) =>
+      api.panel({ id: "bad", label: "Broken", icon: "help", tag: "x-counted", order: 1, ...over }),
+    );
+    expect(railIds(mount)).toContain("bad");
+    expect(railIds(mount)).toContain("layers");
+    add(ctx, "good");
+    await ctx.shell.openPanel("help");
+    expect(ctx.shell.open).toBe("help");
+  });
+
+  class Restless extends HTMLElement {
+    updateComplete = Promise.reject(new Error("boom"));
+  }
+  class Shy extends HTMLElement {
+    focusFirst = boom;
+    override textContent = "Here I am";
+  }
+  it.each<[string, Partial<PanelDef>, string]>([
+    ["cannot be loaded", { load: () => Promise.reject(new Error("offline")) }, "could not be shown"],
+    ["cannot even start to load", { load: boom }, "could not be shown"],
+    ["cannot draw itself", { tag: "x-restless" }, "could not be shown"],
+    ["cannot take the focus", { tag: "x-shy" }, ""],
+  ])("a panel that %s", async (_what, over, says) => {
+    if (!customElements.get("x-restless")) customElements.define("x-restless", Restless);
+    if (!customElements.get("x-shy")) customElements.define("x-shy", Shy);
+    const { mount, ctx } = await startFrail((api) =>
+      api.panel({ id: "bad", label: "Broken", icon: "help", tag: "x-missing", order: 1, key: "x", ...over }),
+    );
+    await ctx.shell.openPanel("bad");
+    expect(ctx.shell.open).toBe("bad");
+    const drawer = shellRoot(mount).querySelector(".drawer-body")!;
+    await settled({ ctx } as Portal);
+    if (says) expect(drawer.querySelector('[role="alert"]')?.textContent).toContain(says);
+    else expect(drawer.querySelector('[role="alert"]')).toBeNull();
+    await ctx.shell.openPanel("layers");
+    expect(shellRoot(mount).querySelector("mp-layers-panel")).not.toBeNull();
+    expect(shellRoot(mount).querySelector('.drawer-body [role="alert"]')).toBeNull();
+  });
+
+  it.each<[string, () => string | Promise<string>]>([
+    ["throws", boom],
+    ["fails later", () => Promise.reject(new Error("boom"))],
+    ["never answers", () => new Promise<string>(() => {})],
+  ])(
+    "an availability check that %s leaves its layer on offer, and hides no other answer",
+    async (_what, check) => {
+      const { mount, ctx } = await startFrail((api) => {
+        api.availability({ type: "frail", check });
+        api.availability({ type: "pins", check: () => "Closed for the season" });
+      });
+      await ctx.shell.openPanel("layers");
+      const panel = shellRoot(mount).querySelector("mp-layers-panel")!;
+      await rendered(panel);
+      await new Promise((done) => setTimeout(done));
+      const root = await rendered(panel);
+      const pick = (id: string) => root.querySelector<HTMLButtonElement>(`button.pick[data-layer="${id}"]`)!;
+      expect(pick("good").title).toBe("Closed for the season");
+      expect(pick("bad").disabled).toBe(false);
+    },
+  );
+
+  it("an address field: the others are still read and written", async () => {
+    window.history.replaceState(null, "", "/");
+    const { ctx, heard } = await startFrail((api) =>
+      api.urlField({ key: "bad", encode: boom, decode: boom }),
+    );
+    expect(ctx.store.get().layers.map((l) => l.id)).toEqual(["bad", "good"]);
+    ctx.store.update((s) => ({
+      ...s,
+      layers: s.layers.map((l) => ({ ...l, opacity: 0.5, extra: { min: "3" } })),
+    }));
+    await vi.waitFor(() => expect(window.location.search).toContain("good:o=50:min=3"));
+    expect(heard()).toEqual([expect.stringMatching(/URL field "bad".*feature "frail"/)]);
+    const { portal } = { portal: portals.pop()! };
+    portal.dispose();
+    window.history.replaceState(null, "", "/?l=good:o=50:bad=1:min=3");
+    const again = await start("one", {
+      features: [
+        ...standard(),
+        pinsFeature(),
+        { id: "frail", setup: (api) => api.urlField({ key: "bad", encode: boom, decode: boom }) },
+      ],
+    });
+    expect(again.ctx.store.get().layers).toMatchObject([{ id: "good", opacity: 0.5, extra: { min: "3" } }]);
+  });
+
+  it("a layer that cannot follow a change says so, and the others follow it", async () => {
+    const { ctx } = await startFrail(() => {});
+    const layers = ctx.map.dataGroup.getLayers().getArray();
+    expect(layers).toHaveLength(2);
+    sites["two"] = site("Two", [pins("stuck", {}, { type: "stuck" }), pins("good")]);
+    const two = await start("two", {
+      id: "two",
+      urlSync: false,
+      features: [
+        ...standard(),
+        pinsFeature(),
+        {
+          id: "stuck",
+          setup: (api) => api.source("stuck", () => ({ layer: new VectorLayer(), update: boom })),
+        },
+      ],
+    });
+    for (const id of ["stuck", "good"]) add(two.ctx, id);
+    two.ctx.store.update((s) => ({ ...s, layers: s.layers.map((l) => ({ ...l, opacity: 0.25 })) }));
+    expect(statusOf(two.ctx)).toEqual([["error", "Pins stuck: boom"]]);
+    const drawn = two.ctx.map.dataGroup.getLayers().getArray();
+    expect(drawn.map((l) => l.getOpacity())).toEqual([0.25, 0.25]);
   });
 });
 

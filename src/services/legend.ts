@@ -22,6 +22,12 @@ export interface Legend {
 
 export type LegendBuilder = (request: LegendRequest) => Legend;
 
+/** Shown for a layer whose builder broke. */
+export const NO_LEGEND: Readonly<Legend> = {
+  image: null,
+  caption: "The legend of this layer could not be made.",
+};
+
 /** The config's legend, with what the source type's builder adds or changes. */
 export function legendOf(build: LegendBuilder | undefined, request: LegendRequest): Legend {
   return { image: request.cfg.legend?.url ?? null, ...build?.(request) };

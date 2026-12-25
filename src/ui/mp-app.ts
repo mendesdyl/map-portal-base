@@ -48,12 +48,30 @@ export class MpApp extends MpElement implements Shell {
   }
 
   /** Last rendered panel counts, so a state change only re-renders the shell when a count moved. */
-  private counts = new Map<string, number>();
+  private counts = new Map<string, number | null>();
   private offCounts: (() => void)[] = [];
 
   // The shell re-renders on its own state, and when a panel's count changes; children subscribe themselves.
   protected override watches(next: AppState): boolean {
-    return this.panels().some((p) => p.count && p.count.get(next, this.ctx) !== this.counts.get(p.id));
+    return this.panels().some((p) => p.count && this.countOf(p, next) !== this.counts.get(p.id));
+  }
+
+  /** Panels that broke, by id: the console says so once for each. */
+  private broken = new Set<string>();
+
+  private report(p: PanelDef, e: unknown): void {
+    if (!this.broken.has(p.id)) console.error(`Panel "${p.id}" broke:`, e);
+    this.broken.add(p.id);
+  }
+
+  /** The number on a panel's button; null for none, or when the panel cannot say. */
+  private countOf(p: PanelDef, state: AppState): number | null {
+    try {
+      return p.count ? p.count.get(state, this.ctx) : null;
+    } catch (e) {
+      this.report(p, e);
+      return null;
+    }
   }
 
   private panels(): PanelDef[] {
@@ -91,8 +109,12 @@ export class MpApp extends MpElement implements Shell {
     this.ctx.map.map.set(COVERS_KEY, this.coveredRects);
     // Counts that live outside AppState (e.g. the cart) tell the shell when to re-render.
     for (const p of this.panels()) {
-      const off = p.count?.subscribe?.(() => this.requestUpdate(), this.ctx);
-      if (off) this.offCounts.push(off);
+      try {
+        const off = p.count?.subscribe?.(() => this.requestUpdate(), this.ctx);
+        if (off) this.offCounts.push(off);
+      } catch (e) {
+        this.report(p, e);
+      }
     }
     const id = resolveUi(this.ctx.config.app).defaultPanel;
     // On phones the drawer covers the whole map, so it stays closed until asked for.
@@ -147,20 +169,26 @@ export class MpApp extends MpElement implements Shell {
     const closing = id === null || (toggle && prevKey === id);
     // A lazy panel's module must be defined before its element is created and focused.
     const loadDef = !closing && target ? this.panelDef(target) : undefined;
-    if (loadDef?.load) await loadDef.load().catch(() => undefined);
+    if (loadDef) await this.load(loadDef);
+    if (!this.isConnected) return; // the portal went while the code loaded
     this.open = closing ? null : target;
     this.via = closing || !def?.opens ? null : id;
     await this.updateComplete;
     if (this.open) {
       const el = this.panelEls.get(this.open);
       let handled = false;
-      if (def?.opens && el) {
-        await el.updateComplete;
-        handled = el.reveal?.(def.opens.section) ?? false;
+      try {
+        await el?.updateComplete;
+      } catch (e) {
+        if (loadDef) this.cannotShow(loadDef, e);
+        await this.updateComplete;
       }
-      if (!handled && el?.focusFirst) {
-        await el.updateComplete;
-        el.focusFirst();
+      if (!this.isConnected) return;
+      try {
+        if (def?.opens) handled = el?.reveal?.(def.opens.section) ?? false;
+        if (!handled) el?.focusFirst?.();
+      } catch (e) {
+        if (loadDef) this.report(loadDef, e);
       }
       // A panel with nothing to focus yet (an empty cart) leaves focus on the rail: use the drawer title.
       if (
@@ -285,7 +313,31 @@ export class MpApp extends MpElement implements Shell {
 
   /** Start fetching a lazy panel's code when its button is hovered or focused, so the click feels instant. */
   private preload(p: PanelDef): void {
-    void p.load?.().catch(() => undefined);
+    try {
+      void p.load?.().catch(() => undefined);
+    } catch {
+      // Opening the panel says so.
+    }
+  }
+
+  /** Panels that cannot be shown: the drawer says so instead. */
+  private unshown = new Set<string>();
+
+  private cannotShow(p: PanelDef, e: unknown): void {
+    this.report(p, e);
+    this.unshown.add(p.id);
+    this.panelEls.delete(p.id); // the next try starts afresh
+    this.requestUpdate();
+  }
+
+  /** Gets a lazy panel's code. Opening a panel that could not be shown tries again. */
+  private async load(p: PanelDef): Promise<void> {
+    this.unshown.delete(p.id);
+    try {
+      await p.load?.();
+    } catch (e) {
+      this.cannotShow(p, e);
+    }
   }
 
   /**
@@ -308,9 +360,10 @@ export class MpApp extends MpElement implements Shell {
 
   private railButton(p: PanelDef) {
     const expanded = this.railKey() === p.id;
-    const c = p.count;
-    const n = c ? c.get(this.state, this.ctx) : 0;
-    if (c) this.counts.set(p.id, n);
+    const count = this.countOf(p, this.state);
+    if (p.count) this.counts.set(p.id, count);
+    const c = count === null ? undefined : p.count;
+    const n = count ?? 0;
     // Badge mode names the count only when there is one; icon mode always does.
     const name =
       c && (c.mode === "icon" || n > 0) ? (c.name ?? ((l, k) => `${l} (${k})`))(p.label, n) : p.label;
@@ -380,7 +433,13 @@ export class MpApp extends MpElement implements Shell {
                       ${icon("close")}
                     </button>
                   </header>
-                  <div class="drawer-body">${this.panelEl(current)}</div>`
+                  <div class="drawer-body">
+                    ${
+                      this.unshown.has(current.id)
+                        ? html`<p role="alert">This panel could not be shown. Close it and try again.</p>`
+                        : this.panelEl(current)
+                    }
+                  </div>`
               : nothing
           }
         </section>

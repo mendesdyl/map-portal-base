@@ -47,13 +47,11 @@ export class MpLayersPanel extends MpElement {
     const todo = [...config.layers.values()].filter(
       (l) => l.status !== "unavailable" && registry.availability(l.source.type),
     );
-    const ask = async (l: LayerConfig) =>
-      [l.id, await checkAvailability(registry.availability(l.source.type), l, env)] as const;
-    void Promise.all(todo.map(ask)).then((rs) => {
-      const next = new Map<string, string>();
-      for (const [id, reason] of rs) if (reason) next.set(id, reason);
-      if (next.size) this.unavailable = next;
-    });
+    for (const l of todo)
+      // Each on its own: one that takes long keeps nothing from the others.
+      void checkAvailability(registry.availability(l.source.type), l, env).then((reason) => {
+        if (reason) this.unavailable = new Map(this.unavailable).set(l.id, reason);
+      });
   }
 
   /** Once, after the first render: scroll the selected (else newest) active layer's row into view. */

@@ -170,7 +170,11 @@ export function syncLayers(
         }
         if (!run && (old.date !== inst.date || (timeChanged && !inst.date)))
           ctx.active?.set(inst.uid, { index: 0, status: "trying" });
-        if (!replaced) entry.handle?.update(inst, state);
+        try {
+          if (!replaced) entry.handle?.update(inst, state);
+        } catch (e) {
+          ctx.status({ level: "error", text: `${cfg.title}: ${(e as Error).message}`, uid: inst.uid });
+        }
       }
       entry.order = i;
       present(entry);

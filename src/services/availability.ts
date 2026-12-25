@@ -1,6 +1,7 @@
 // Runtime availability of a layer, beyond the static `status` in config: a provider answers for one source
 // type (e.g. "is the snapshot file there?"), and the layer list disables layers it gives a reason for.
-// A provider that fails says nothing about the layer, so the layer is taken to be available.
+// A provider that fails says nothing about the layer, so the layer stays on offer: when it cannot be shown after
+// all, it says so itself once it is on the map.
 import type { AppConfig, LayerConfig } from "../core/types";
 import type { SnapshotClient } from "./snapshots";
 
@@ -24,7 +25,8 @@ export async function checkAvailability(
   if (!provider) return null;
   try {
     return await provider.check(cfg, env);
-  } catch {
+  } catch (e) {
+    console.error(`The availability check for "${provider.type}" broke:`, e);
     return null;
   }
 }
