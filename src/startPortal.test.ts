@@ -1,13 +1,26 @@
 // @vitest-environment happy-dom
 // Whole portals, two on one page: each with its own config, features and state, and each one gone for good
 // after dispose().
+import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
+import XYZ from "ol/source/XYZ";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pinsFeature } from "./fixtures/pinsFeature";
-import { layerTools, standardPanels, standardSources, startPortal, type Feature, type Portal } from "./index";
-import type { LayerConfig } from "./core/types";
-import type { PanelDef, PortalApi } from "./index";
-import { addLayer } from "./core/actions";
+import {
+  addLayer,
+  focusTiles,
+  isCorsHost,
+  layerTools,
+  repaintedLayer,
+  standardPanels,
+  standardSources,
+  startPortal,
+  type Feature,
+  type LayerConfig,
+  type PanelDef,
+  type Portal,
+  type PortalApi,
+} from "./index";
 
 const pins = (id: string, over: object = {}, source: object = {}): LayerConfig =>
   ({
@@ -319,6 +332,47 @@ describe("a source type that a feature brings", () => {
     expect(ctx.status.list().map((m) => [m.level, m.text])).toEqual([
       ["error", expect.stringContaining('"unheard-of"')],
     ]);
+  });
+
+  it("can draw tiles with what the public entry gives: loaded in order, or painted in our colours", async () => {
+    const tiles = (id: string, type: string) =>
+      pins(id, { style: { palette: "p", min: 0, max: 9 } }, { type, url: `/${id}/`, time: { step: "P1D" } });
+    sites["one"] = site("One", [tiles("plain", "own-plain"), tiles("painted", "own-painted")]);
+    sites["one"]["config/palettes.json"] = { palettes: [{ id: "p", swatch: ["#000000", "#ffffff"] }] };
+    const loads: string[] = [];
+    const own: Feature = {
+      id: "own-tiles",
+      setup(api) {
+        const urlOf = (cfg: LayerConfig) => (cfg.source as unknown as { url: string }).url;
+        api.source("own-plain", (cfg, _inst, _state, ctx) => {
+          if (!isCorsHost(ctx.app, urlOf(cfg))) throw new Error("not ours to read");
+          const source = new XYZ({ url: `${urlOf(cfg)}{z}/{x}/{y}.png` });
+          const layer = new TileLayer({ source });
+          return { layer, update() {}, dispose: focusTiles(source, layer, ctx) };
+        });
+        api.source(
+          "own-painted",
+          (cfg, inst, state, ctx) =>
+            repaintedLayer(cfg, inst, state, ctx, {
+              maxZoom: 3,
+              hostUrl: urlOf(cfg),
+              request: async ({ z, x, y }) => ({
+                url: `${urlOf(cfg)}${z}/${x}/${y}`,
+                decode: (r) => r,
+                load: async () => (loads.push(`${z}/${x}/${y}`), new Uint8ClampedArray(256 * 256 * 4)),
+              }),
+            }),
+          { repainted: true },
+        );
+      },
+    };
+    const { ctx } = await start("one", { features: [...standard(), own] });
+    for (const id of ["plain", "painted"]) add(ctx, id);
+    expect(ctx.status.list()).toEqual([]);
+    const [, painted] = ctx.map.dataGroup.getLayers().getArray() as TileLayer<XYZ>[];
+    const tile = painted!.getSource()!.getTile(1, 1, 0, 1, painted!.getSource()!.getProjection()!);
+    tile.load();
+    await vi.waitFor(() => expect(loads).toEqual(["1/1/0"]));
   });
 
   it("shows on the page what was said while the portal started", async () => {

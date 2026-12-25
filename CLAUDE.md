@@ -23,8 +23,8 @@ src/
   ui/       Lit web components (shell, drawer, date bar, legend, panels)
   services/ snapshots, coverage, service requests, URL sync, downloads, user data
   features/ the built-in source types, panels and layer buttons, as features
-  index.ts  the public entry (startPortal, features, types); main.ts is the demo
-demo/            a feature of the demo's own
+  index.ts  the public entry (startPortal, features, types)
+demo/            the demo: main.ts, with a feature of its own
 public/config/   JSON config (see its CLAUDE.md)
 schemas/         JSON Schemas for config
 scripts/         config validation, boundary tests

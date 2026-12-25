@@ -1,6 +1,6 @@
 // The demo: the base's own features and one of its own, on the page's address.
-import { liveReaders } from "../demo/liveReaders";
-import { layerTools, standardPanels, standardSources, startPortal } from "./index";
+import { liveReaders } from "./liveReaders";
+import { layerTools, standardPanels, standardSources, startPortal } from "../src/index";
 
 async function start(): Promise<void> {
   const mount = document.getElementById("portal");

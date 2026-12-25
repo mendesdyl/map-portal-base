@@ -169,7 +169,7 @@ describe("dependencies go one way: features -> ui -> map -> services -> core, ti
 
 describe("the demo is a portal like any other", () => {
   it("uses nothing of the base but its public entry", () => {
-    const inside = codeIn("src/main.ts", "demo").flatMap((path) =>
+    const inside = codeIn("demo").flatMap((path) =>
       importsOf(parse(path))
         .map(({ to }) => resolved(path, to))
         .filter((to) => to !== "src/index" && !to.startsWith("demo/")),
@@ -177,14 +177,12 @@ describe("the demo is a portal like any other", () => {
     expect(inside).toEqual([]);
   });
   it("is used by nothing of the base", () => {
-    const back = codeIn("src")
-      .filter((path) => rel(path) !== "src/main.ts")
-      .flatMap((path) =>
-        importsOf(parse(path))
-          .filter(({ to }) => to.startsWith("."))
-          .map(({ to }) => resolved(path, to))
-          .filter((to) => to.startsWith("demo") || to === "src/main"),
-      );
+    const back = codeIn("src").flatMap((path) =>
+      importsOf(parse(path))
+        .filter(({ to }) => to.startsWith("."))
+        .map(({ to }) => resolved(path, to))
+        .filter((to) => to.startsWith("demo")),
+    );
     expect(back).toEqual([]);
   });
 });
@@ -270,13 +268,11 @@ describe("a portal keeps everything itself", () => {
   });
 
   it("no looking for its own elements in the page", () => {
-    const found = codeIn("src")
-      .filter((path) => rel(path) !== "src/main.ts")
-      .flatMap((path) =>
-        [...readFileSync(path, "utf8").matchAll(/\bdocument\.(querySelector|getElement)\w*/g)].map(
-          (m) => `${rel(path)} ${m[0]}`,
-        ),
-      );
+    const found = codeIn("src").flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/\bdocument\.(querySelector|getElement)\w*/g)].map(
+        (m) => `${rel(path)} ${m[0]}`,
+      ),
+    );
     expect(found).toEqual([]);
   });
 });

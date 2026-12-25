@@ -27,6 +27,23 @@ export { prettyUnits, type LiveReader, type Reading } from "./services/featureLi
 export type { LiveRequest } from "./services/featurePopup";
 export type { UrlField } from "./url/layerFields";
 export { answerOf, failed, type Answer } from "./core/answer";
+
+// To draw tiles from a service of your own.
+/** A layer of tiles whose colours stand for values: you say how to get a tile, it paints it in the palette. */
+export {
+  repaintedLayer,
+  type Keyed,
+  type RepaintedSpec,
+  type TileRequest,
+} from "./map/sources/repaintedTiles";
+/** Loads a source's tiles from the middle of the view outwards, within the host's limit in app.json. */
+export { focusTiles, type FocusOptions } from "./map/tileFocus";
+/** Whether the browser lets us read an address: its host is marked `cors: true`, or it is on the site itself. */
+export { isCorsHost } from "./core/config";
+/** Puts a layer on top: `ctx.store.update((s) => addLayer(s, (id) => ctx.config.layers.get(id), id))`. */
+export { addLayer } from "./core/actions";
+
+// The state and the config.
 export type {
   AppState,
   Config,

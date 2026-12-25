@@ -16,8 +16,7 @@ src/
   features/  the built-in source types, panels and layer buttons, as features
   startPortal.ts  puts one portal together in one element
   index.ts   the public entry: startPortal, the built-in features, the types
-  main.ts    the demo
-demo/        a feature of the demo's own
+demo/        the demo: main.ts starts it, with a feature of its own
 ```
 
 Dependencies point one way. `core`, `time` and `url` must never import `ol`, `lit` or the DOM, so they unit-test in Node.
