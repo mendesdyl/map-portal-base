@@ -6,7 +6,7 @@ import * as r from "./serviceRequests";
 
 const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
 const slot = { date: day, time: null };
-const time = { code: "d", step: "P1D" };
+const time = { step: "P1D" };
 const tile = { z: 3, x: 2, y: 3 };
 const get = async (url: string) => {
   const res = await fetch(url, { headers: { Origin: "http://localhost" } });

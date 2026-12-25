@@ -3,7 +3,7 @@ import type { GibsWmtsSource } from "../core/types";
 import * as r from "./serviceRequests";
 
 const slot = { date: "2026-12-20", time: null };
-const time = { code: "d", step: "P1D" };
+const time = { step: "P1D" };
 const gibs: GibsWmtsSource = {
   type: "gibs-wmts",
   url: "https://g.example/{YYYY}-{MM}-{DD}/L7/{z}/{y}/{x}.png",
@@ -25,15 +25,5 @@ describe("requests", () => {
     expect(at).toMatchObject({ z: 3, x: 2, y: 3 });
     expect(lonOf(at.x + at.i / 256, 3)).toBeCloseTo(-72.3, 0);
     expect(latOf(at.y + at.j / 256, 3)).toBeCloseTo(31.4, 0);
-  });
-});
-
-describe("serviceRange", () => {
-  it("gives the colour range in the server's units", () => {
-    const [a, b] = r.serviceRange([273.15, 310.5], { units: { offset: 273.15 } });
-    expect(a).toBeCloseTo(0, 9);
-    expect(b).toBeCloseTo(37.35, 9);
-    expect(r.serviceRange([1, 5], {})).toEqual([1, 5]);
-    expect(r.serviceRange([1, 5], { units: { scale: -1 } })).toEqual([-5, -1]);
   });
 });

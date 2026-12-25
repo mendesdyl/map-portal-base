@@ -52,50 +52,11 @@
     "time": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["code", "step"],
+      "required": ["step"],
       "properties": {
-        "code": {
-          "enum": [
-            "d",
-            "t",
-            "p",
-            "m",
-            "w",
-            "h",
-            "c",
-            "f",
-            "z",
-            "b",
-            "x",
-            "N",
-            "S",
-            "T",
-            "e",
-            "g",
-            "o",
-            "v",
-            "u",
-            "y",
-            "D",
-            "G"
-          ]
-        },
-        "dir": {
-          "type": "string"
-        },
-        "file": {
-          "type": "string"
-        },
-        "fileBase": {
-          "type": "string"
-        },
         "step": {
           "type": "string",
           "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?)?$"
-        },
-        "lagDays": {
-          "type": "number",
-          "minimum": 0
         },
         "lagMinutes": {
           "type": "number",
@@ -192,7 +153,6 @@
       "properties": {
         "type": {
           "enum": [
-            "thredds-wms",
             "arcgis-image",
             "xyz-time",
             "gibs-wmts",
@@ -241,43 +201,6 @@
                 "$ref": "#/$defs/time"
               }
             }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "thredds-wms"
-              }
-            }
-          },
-          "then": {
-            "additionalProperties": false,
-            "required": ["base", "layer", "params", "styleSyntax", "time"],
-            "properties": {
-              "type": true,
-              "base": {
-                "$ref": "#/$defs/url",
-                "description": "WMS base. Ends in '/' except for sector-tiled (time code f) products."
-              },
-              "layer": {
-                "type": "string",
-                "minLength": 1
-              },
-              "params": {
-                "$ref": "#/$defs/params"
-              },
-              "styleSyntax": {
-                "enum": ["boxfill", "raster", "barb", "vector"]
-              },
-              "units": {
-                "$ref": "#/$defs/valueUnits"
-              },
-              "time": {
-                "$ref": "#/$defs/time"
-              }
-            },
-            "type": "object"
           }
         },
         {
@@ -364,19 +287,6 @@
               },
               "time": {
                 "$ref": "#/$defs/time"
-              },
-              "latest": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["listing"],
-                "properties": {
-                  "listing": {
-                    "$ref": "#/$defs/url"
-                  },
-                  "format": {
-                    "enum": ["YYYYDOYHHmm"]
-                  }
-                }
               }
             },
             "type": "object"
@@ -756,11 +666,6 @@
           "description": "Near real-time (NRT) or standard: science quality, reanalysis, reprocessed (STD). Absent when the provider does not say.",
           "enum": ["NRT", "STD"]
         },
-        "latencyDays": {
-          "description": "Observed publication lag of the newest file, in days (documentation and the live smoke check only; the app ignores it).",
-          "type": "number",
-          "minimum": 0
-        },
         "exclusiveGroup": {
           "type": "string"
         },
@@ -840,6 +745,12 @@
                   "enum": ["default", "extend", "transparent"]
                 }
               }
+            },
+            "bands": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 256,
+              "description": "Few colour bands instead of a smooth palette, on the map and in the colour bars."
             }
           }
         },

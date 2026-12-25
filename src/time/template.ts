@@ -2,7 +2,7 @@
 // rather than by file (xyz-time): OCView `{YYYY}/{YYYYMMDD}/{z}/{y}_{x}.png`, GOES
 // `{YYYY}{DOY}{HH}{mm}/{z}/{x}/{-y}.png`. Pure: UTC calendar arithmetic only.
 import type { IsoDate, IsoTime } from "../core/types";
-import { parts } from "./engine";
+import { parts } from "./calendar";
 
 const TIME_TOKEN = /\{(YYYYMMDD|YYYY|MM|DD|DOY|HH|mm)\}/g;
 

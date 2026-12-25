@@ -31,7 +31,7 @@
     {
       "id": "toolkit-button",
       "title": "Toolkit",
-      "text": "Station and ecosystem data sets with graphs. Shortcut: T.",
+      "text": "Themed sets of layers and links. Shortcut: T.",
       "target": ["cw-app", "button[data-panel='toolkit']"],
       "module": "toolkit"
     },

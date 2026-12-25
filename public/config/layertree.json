@@ -3,28 +3,39 @@
   "$comment": "Drawer groups. 'include' pulls in every layer whose group (and optionally kind) matches, in config file order, so new layers appear without editing this file. 'layers' lists ids explicitly and comes first.",
   "groups": [
     {
-      "id": "global-data",
-      "title": "Global data (L3/L4)",
+      "id": "data",
+      "title": "Data",
       "open": true,
       "children": [
-        { "id": "sst", "title": "Sea Surface Temperature", "include": { "group": "sst" } },
-        { "id": "ocean-color", "title": "Ocean Color", "include": { "group": "ocean-color" } },
-        { "id": "winds", "title": "Ocean Winds", "include": { "group": "winds" } },
-        { "id": "heat-content", "title": "Heat Content", "include": { "group": "heat-content" } },
-        { "id": "altimetry", "title": "Altimetry", "include": { "group": "altimetry" } },
-        { "id": "salinity", "title": "Salinity", "include": { "group": "salinity" } },
-        { "id": "ice", "title": "Ice", "include": { "group": "ice" } },
-        { "id": "models", "title": "Models", "include": { "group": "models" } },
-        { "id": "seascapes", "title": "Seascapes", "include": { "group": "seascapes" } }
+        {
+          "id": "sst",
+          "title": "Sea surface temperature",
+          "include": {
+            "group": "sst"
+          }
+        }
       ]
     },
-    { "id": "imagery", "title": "Imagery", "include": { "group": "imagery" } },
-    { "id": "swaths", "title": "Overlays & data (L1/L2)", "include": { "group": "swaths" } },
-    { "id": "reference", "title": "Reference layers", "include": { "group": "reference" } },
     {
-      "id": "toolkit",
-      "title": "Toolkit layers (water, estuaries, ponds)",
-      "include": { "group": "toolkit" }
+      "id": "imagery",
+      "title": "Imagery",
+      "include": {
+        "group": "imagery"
+      }
+    },
+    {
+      "id": "events",
+      "title": "Places and events",
+      "include": {
+        "group": "events"
+      }
+    },
+    {
+      "id": "reference",
+      "title": "Reference layers",
+      "include": {
+        "group": "reference"
+      }
     }
   ]
 }

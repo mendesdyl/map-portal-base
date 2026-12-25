@@ -1,78 +1,68 @@
 {
   "$schema": "../../schemas/toolkit.schema.json",
-  "$comment": "Toolkit modules, from the original portal's toolList.js. Layers are in layers/toolkit.json (and gridded.json for TurtleWatch). Series files are written by scripts/snapshot (series source).",
+  "$comment": "Toolkit modules: themed sets of layers, links and text.",
   "modules": [
     {
-      "id": "water",
+      "id": "places",
       "type": "services",
-      "title": "Water",
-      "summary": "Lakes, stream gauges and water temperature stations",
-      "paragraphs": [
-        "GIS services from other providers that you can add to the map. They do not follow the date bar: check the provider for what time each layer shows."
-      ],
+      "title": "Places",
+      "summary": "Cities, summits and time zones",
+      "paragraphs": ["Layers that do not follow the date bar."],
       "layers": [
         {
-          "layer": "tk-world-lakes"
+          "layer": "cities"
         },
         {
-          "layer": "tk-nwm-lakes"
+          "layer": "summits",
+          "note": "Coloured by height; the legend lists the classes."
         },
         {
-          "layer": "tk-usgs-gauges"
-        },
-        {
-          "layer": "tk-coops-water-temp"
+          "layer": "time-zones"
         }
       ]
     },
     {
-      "id": "gis",
+      "id": "services",
       "type": "links",
-      "title": "GIS Services",
-      "summary": "Directories of ArcGIS REST services",
-      "paragraphs": [
-        "These directories list ArcGIS REST services from other providers. Open one in a new tab to find a service. Dates in this portal are not adjusted to match the service's data: read the provider's documentation first."
-      ],
+      "title": "Map services",
+      "summary": "Where the demo layers come from",
+      "paragraphs": ["Directories of public map services. Read the provider's terms before you use one."],
       "links": [
         {
-          "name": "NOAA NWS Reference",
-          "url": "https://mapservices.weather.noaa.gov/static/rest/services/"
+          "name": "NASA GIBS",
+          "url": "https://nasa-gibs.github.io/gibs-api-docs/",
+          "description": "Daily satellite imagery"
         },
         {
-          "name": "NOAA NCEI",
-          "url": "https://gis.ngdc.noaa.gov/arcgis/rest/services/"
+          "name": "NASA Worldview",
+          "url": "https://worldview.earthdata.nasa.gov/"
         },
         {
-          "name": "NOAA Response Imagery",
-          "url": "https://disasters.geoplatform.gov/image/rest/services"
-        },
-        {
-          "name": "EPA EnviroMapper",
-          "url": "https://geopub.epa.gov/arcgis/rest/services"
-        },
-        {
-          "name": "USGS National Map (hydro)",
-          "url": "https://hydro.nationalmap.gov/arcgis/rest/services"
+          "name": "Esri sample server",
+          "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services"
         }
       ]
     },
     {
-      "id": "turtlewatch",
+      "id": "sea-temperature",
       "type": "info",
-      "title": "TurtleWatch",
-      "summary": "Thermal habitat of loggerhead sea turtles near Hawaii",
+      "title": "Sea surface temperature",
+      "summary": "What the two temperature layers show",
       "paragraphs": [
-        "The NOAA TurtleWatch product is a map providing up-to-date information about the thermal habitat of loggerhead sea turtles in the Pacific Ocean north of the Hawaiian Islands. It was created as an experimental product by the Pacific Islands Fisheries Science Center to help reduce inadvertent interactions between Hawaii-based longline fishing vessels and sea turtles. Derived from the best available scientific information, the TurtleWatch map displays sea surface temperature and the predicted location of waters preferred by the turtles."
+        "Both layers blend measurements from many satellites into one picture a day without gaps. The 1 km layer is still updated; the 25 km layer ended in 2020 but starts in 1981."
       ],
       "links": [
         {
-          "name": "NOAA TurtleWatch (PIFSC)",
-          "url": "https://oceanwatch.pifsc.noaa.gov/turtlewatch.html"
+          "name": "Product page",
+          "url": "https://doi.org/10.5067/GHGMR-4FJ04"
         }
       ],
       "layers": [
         {
-          "layer": "turtle-watch"
+          "layer": "sst-mur"
+        },
+        {
+          "layer": "sst-oi"
         }
       ]
     }

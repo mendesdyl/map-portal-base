@@ -3,7 +3,7 @@ import { buildConfig, isCorsHost, legacyIndex, loadConfig, resolveTree, treeLaye
 import type { AppConfig, LayerConfig } from "./types";
 
 const app = {
-  hosts: { "www.star.nesdis.noaa.gov": { cors: true }, "coastwatch.noaa.gov": { cors: false } },
+  hosts: { "open.example": { cors: true }, "closed.example": { cors: false } },
   layerFiles: ["layers/a.json"],
 } as unknown as AppConfig;
 const layer = (id: string, legacyId?: string): LayerConfig => ({
@@ -107,8 +107,8 @@ describe("config", () => {
     expect(() => buildConfig(app, [layer("x"), layer("x")], [], [])).toThrow(/Duplicate/);
   });
   it("only allows crossOrigin on hosts marked CORS", () => {
-    expect(isCorsHost(app, "https://www.star.nesdis.noaa.gov/a.png")).toBe(true);
-    expect(isCorsHost(app, "https://coastwatch.noaa.gov/thredds/wms")).toBe(false);
+    expect(isCorsHost(app, "https://open.example/a.png")).toBe(true);
+    expect(isCorsHost(app, "https://closed.example/wms")).toBe(false);
     expect(isCorsHost(app, "https://unknown.example/x")).toBe(false);
     expect(isCorsHost(app, "not a url")).toBe(false);
   });

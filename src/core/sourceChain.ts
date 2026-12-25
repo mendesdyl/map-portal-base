@@ -4,7 +4,6 @@ import type { Config, IsoDate, LayerConfig, LayerFallback, LayerSource, ServiceC
 
 /** URL that identifies a source's host, whatever the source family calls it. */
 export function sourceUrl(source: LayerSource): string | null {
-  if ("base" in source) return source.base;
   if ("url" in source) return source.url;
   return "origin" in source ? (source.origin ?? null) : null;
 }

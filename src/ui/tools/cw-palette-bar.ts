@@ -5,11 +5,11 @@
 import { html, css, nothing } from "lit";
 import { CwElement } from "../base";
 import type { AppState, LayerConfig, LayerInstance } from "../../core/types";
-import { activeCrop, effectiveStyle } from "../../map/sources/threddsParams";
+import { activeCrop, effectiveStyle } from "../../core/layerStyle";
 import { buildPaletteBar, type PaletteBarModel } from "./paletteBar";
 import { openPaletteEditor } from "./paletteEditor";
 import { paletteFor } from "../../core/palettes";
-import { bandsFor, canStyle } from "./styleLogic";
+import { canStyle } from "./styleLogic";
 import { unitLabel, unitStyles } from "../tooltip";
 
 export class CwPaletteBar extends CwElement {
@@ -54,13 +54,13 @@ export class CwPaletteBar extends CwElement {
     if (!canStyle(cfg, drawn)) return null;
     const st = effectiveStyle(cfg, inst);
     return buildPaletteBar({
-      palette: paletteFor(config.palettes, st.palette, drawn.source),
+      palette: paletteFor(config.palettes, st.palette),
       range: st.range,
-      crop: activeCrop(drawn, inst, config.app),
+      crop: activeCrop(drawn, inst),
       scale: st.scale,
       units: cfg.style.units,
       glossary: config.units,
-      bands: bandsFor(cfg),
+      ...(cfg.style.bands ? { bands: cfg.style.bands } : {}),
     });
   }
 

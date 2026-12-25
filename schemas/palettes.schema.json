@@ -6,8 +6,12 @@
   "additionalProperties": false,
   "required": ["palettes"],
   "properties": {
-    "$schema": { "type": "string" },
-    "$comment": { "type": "string" },
+    "$schema": {
+      "type": "string"
+    },
+    "$comment": {
+      "type": "string"
+    },
     "palettes": {
       "type": "array",
       "items": {
@@ -15,27 +19,31 @@
         "additionalProperties": false,
         "required": ["id", "title", "swatch"],
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "title": { "type": "string" },
-          "featured": { "type": "boolean" },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "featured": {
+            "type": "boolean"
+          },
           "swatch": {
             "type": "array",
             "minItems": 2,
-            "items": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
           },
           "stops": {
-            "description": "The portal's original server palette sampled evenly from low to high; colour bars and repainted services use these, falling back to swatch.",
+            "description": "Colours sampled evenly from low to high: they paint the map and the colour bars (else swatch).",
             "type": "array",
             "minItems": 2,
-            "items": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
-          },
-          "hostStops": {
-            "description": "Colours of this palette on hosts whose version visibly differs from stops (scripts/gen-palette-stops.mjs).",
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "minItems": 2,
-              "items": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
             }
           }
         }

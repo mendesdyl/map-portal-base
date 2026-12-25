@@ -6,7 +6,6 @@ import type {
   IsoDate,
   IsoTime,
   LayerInstance,
-  ThreddsWmsSource,
   TimeTemplate,
   ValueUnits,
 } from "../core/types";
@@ -37,18 +36,6 @@ export interface TileCoord {
 
 export const toLayerUnits = (v: number, u: ValueUnits | undefined): number =>
   v * (u?.scale ?? 1) + (u?.offset ?? 0);
-export const toServiceUnits = (v: number, u: ValueUnits | undefined): number =>
-  (v - (u?.offset ?? 0)) / (u?.scale ?? 1);
-
-/** The layer's colour range as a map server that works in other units wants it, lowest first. */
-export function serviceRange(
-  range: readonly [number, number],
-  src: Pick<ThreddsWmsSource, "units">,
-): [number, number] {
-  const [a, b] = [toServiceUnits(range[0], src.units), toServiceUnits(range[1], src.units)];
-  return a <= b ? [a, b] : [b, a];
-}
-
 // ---------- Web Mercator tiles ----------
 
 /** The tile holding a point, and the pixel inside it. */

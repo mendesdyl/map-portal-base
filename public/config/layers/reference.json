@@ -1,405 +1,232 @@
 {
   "$schema": "../../../schemas/layers.schema.json",
-  "$comment": "Hand-written reference layers (not generated; the catalog has no entry for them). The EEZ layer comes from gridded.json via scripts/config-overrides.json; the Sun/Moon track is in swaths.json.",
+  "$comment": "Demo reference layers and features: one per remaining source type.",
   "layers": [
     {
-      "id": "ref-graticules",
-      "legacyId": "graticules",
-      "title": "Graticules",
+      "id": "land-cover",
+      "title": "Land cover, United States (2001)",
+      "shortTitle": "Land cover",
       "group": "reference",
       "kind": "reference",
       "status": "active",
-      "source": {
-        "type": "arcgis-mapserver",
-        "url": "https://gis.ngdc.noaa.gov/arcgis/rest/services/graticule/MapServer"
+      "description": "National Land Cover Database classes for the 48 states.",
+      "info": {
+        "url": "https://www.mrlc.gov/data"
       },
-      "attribution": "NOAA NCEI graticule service"
+      "attribution": "MRLC NLCD 2001 via Esri",
+      "source": {
+        "type": "arcgis-image",
+        "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/NLCDLandCover2001/ImageServer/exportImage",
+        "params": {
+          "f": "image",
+          "format": "png32"
+        }
+      }
     },
     {
-      "id": "ref-mpa",
+      "id": "time-zones",
+      "title": "Time zones",
+      "group": "reference",
+      "kind": "reference",
+      "status": "active",
+      "description": "World time zones. Click one for its offset.",
+      "attribution": "Esri",
+      "source": {
+        "type": "arcgis-mapserver",
+        "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/WorldTimeZones/MapServer",
+        "layers": "show:1"
+      },
       "popup": {
         "title": [
-          "{Site_Name}"
+          "UTC{ZONE}",
+          "Time zone"
         ],
         "fields": [
           {
-            "field": "Gov_Level",
-            "label": "Government level"
+            "field": "ZONE",
+            "label": "Hours from UTC"
+          }
+        ],
+        "query": {
+          "layer": 1
+        }
+      }
+    },
+    {
+      "id": "cities",
+      "title": "Cities of the world",
+      "shortTitle": "Cities",
+      "group": "reference",
+      "kind": "overlay",
+      "status": "active",
+      "description": "Large cities, read from a KMZ file.",
+      "attribution": "Esri",
+      "source": {
+        "type": "kml",
+        "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/SampleWorldCities/MapServer/0/query?where=1%3D1&outFields=*&f=kmz",
+        "format": "kmz"
+      },
+      "popup": {
+        "description": "fields"
+      }
+    },
+    {
+      "id": "earthquakes",
+      "title": "Earthquakes, last 30 days",
+      "shortTitle": "Earthquakes",
+      "group": "events",
+      "kind": "overlay",
+      "status": "active",
+      "description": "Recent earthquakes from the USGS feed.",
+      "info": {
+        "url": "https://earthquake.usgs.gov/earthquakes/feed/"
+      },
+      "attribution": "USGS via Esri Living Atlas",
+      "source": {
+        "type": "arcgis-featureserver",
+        "url": "https://services9.arcgis.com/RHVPKKiFTONKtxq3/arcgis/rest/services/USGS_Seismic_Data_v1/FeatureServer/0",
+        "symbol": {
+          "radius": 5,
+          "fill": "#d7301f",
+          "stroke": "#ffffff",
+          "strokeWidth": 1
+        }
+      },
+      "popup": {
+        "title": [
+          "M {mag}, {place}",
+          "{place}"
+        ],
+        "fields": [
+          {
+            "field": "eventTime",
+            "label": "Time",
+            "format": "datetime"
           },
           {
-            "field": "State",
-            "label": "State"
+            "field": "mag",
+            "label": "Magnitude",
+            "format": "number"
           },
           {
-            "field": "Mgmt_Agen",
-            "label": "Managed by"
-          },
-          {
-            "field": "Prot_Lvl",
-            "label": "Protection level"
-          },
-          {
-            "field": "Fish_Rstr",
-            "label": "Fishing"
-          },
-          {
-            "field": "Pri_Con_Fo",
-            "label": "Conservation focus"
-          },
-          {
-            "field": "Estab_Yr",
-            "label": "Established"
-          },
-          {
-            "field": "AreaMar",
-            "label": "Marine area",
-            "units": "km²",
+            "field": "depth",
+            "label": "Depth",
+            "units": "km",
             "format": "number"
           }
         ],
         "links": [
           {
-            "href": "{URL}",
-            "label": "Website"
+            "href": "{url}",
+            "label": "USGS event page"
           }
         ]
-      },
-      "legacyId": "NMS",
-      "title": "US Marine Protected Areas and National Marine Sanctuaries",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "source": {
-        "type": "arcgis-featureserver",
-        "url": "https://services2.arcgis.com/C8EMgrsFcRFL6LrL/ArcGIS/rest/services/MPAI_2020_WMS/FeatureServer/0",
-        "symbol": {
-          "stroke": "#c6c6c6",
-          "strokeWidth": 1.5
-        }
-      },
-      "minZoom": 3,
-      "attribution": "NOAA Marine Protected Areas Center (MPA Inventory 2020)",
-      "statusNote": "Shown from zoom 3 in, loaded per view. Uses the MPAI 2020 service the original portal uses; newer inventories (2023) exist but are not wired in."
+      }
     },
     {
-      "id": "ref-lme",
-      "popup": {
-        "description": "fields",
-        "hide": [
-          "FID",
-          "LME_NAME",
-          "SUM_GIS_KM",
-          "Shape_Leng",
-          "InPoly_FID",
-          "SimPgnFlag",
-          "MaxSimpTol",
-          "MinSimpTol"
-        ]
-      },
-      "legacyId": "LME",
-      "title": "Large Marine Ecosystems",
-      "group": "reference",
-      "kind": "reference",
+      "id": "antennas",
+      "title": "Deep Space Network antennas",
+      "shortTitle": "Antennas",
+      "group": "events",
+      "kind": "overlay",
       "status": "active",
-      "source": {
-        "type": "kml",
-        "url": "https://www.star.nesdis.noaa.gov/socd/coastwatch/L2demo/LME_overlay.kmz",
-        "format": "kmz",
-        "symbol": {
-          "stroke": "#ffd34d",
-          "strokeWidth": 1.5
-        }
-      },
-      "attribution": "LME boundaries simplified by NOAA CoastWatch from University of Rhode Island shapefiles"
-    },
-    {
-      "id": "ref-contours",
-      "legacyId": "contours",
-      "title": "GEBCO 2019 contours",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "source": {
-        "type": "arcgis-mapserver",
-        "url": "https://gis.ngdc.noaa.gov/arcgis/rest/services/wgs84/gebco_2019_contours/MapServer"
-      },
-      "attribution": "GEBCO 2019 via NOAA NCEI",
-      "statusNote": "Dynamic MapServer (the service no longer has a tile cache)."
-    },
-    {
-      "id": "ref-coastline",
-      "legacyId": "coasts",
-      "title": "Coastlines (NASA GIBS, OpenStreetMap)",
-      "shortTitle": "Coastlines",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "description": "Coastline outlines from NASA GIBS (Worldview's Coastlines layer, OpenStreetMap data). Replaces the NGDC reference/coastlines service, which is gone.",
-      "attribution": "NASA EOSDIS GIBS, OpenStreetMap contributors",
+      "description": "The three stations NASA talks to its spacecraft with. A GeoJSON file shipped with the site.",
       "info": {
-        "url": "https://nasa-gibs.github.io/gibs-api-docs/available-visualizations/#visualization-product-catalog"
+        "url": "https://www.nasa.gov/communicating-with-missions/dsn/"
       },
-      "source": {
-        "type": "xyz-time",
-        "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Coastlines/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png",
-        "projection": "EPSG:3857",
-        "tileSize": 256,
-        "minZoom": 0,
-        "maxZoom": 9
-      },
-      "statusNote": "Repointed on 2026-12-15 from NGDC reference/coastlines (404 Service not found) to NASA GIBS Coastlines."
-    },
-    {
-      "id": "ref-countries",
-      "legacyId": "countries",
-      "title": "Borders and coastlines (NASA GIBS, OpenStreetMap)",
-      "shortTitle": "Borders and coastlines",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "description": "Country borders with coastlines from NASA GIBS (Worldview's Reference Features layer, OpenStreetMap data). Replaces the NGDC reference/world_countries_overlay service, which is gone.",
-      "attribution": "NASA EOSDIS GIBS, OpenStreetMap contributors",
-      "info": {
-        "url": "https://nasa-gibs.github.io/gibs-api-docs/available-visualizations/#visualization-product-catalog"
-      },
-      "source": {
-        "type": "xyz-time",
-        "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Reference_Features/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png",
-        "projection": "EPSG:3857",
-        "tileSize": 256,
-        "minZoom": 0,
-        "maxZoom": 9
-      },
-      "statusNote": "Repointed on 2026-12-15 from NGDC reference/world_countries_overlay (404 Service not found) to NASA GIBS Reference_Features."
-    },
-    {
-      "id": "ref-currents",
-      "popup": {
-        "title": [
-          "{NAME}"
-        ],
-        "fields": [
-          {
-            "field": "TEMP",
-            "label": "Temperature"
-          }
-        ]
-      },
-      "legacyId": "gcurrents",
-      "title": "Global common currents",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "source": {
-        "type": "arcgis-featureserver",
-        "url": "https://services1.arcgis.com/VAI453sU9tG9rSmh/ArcGIS/rest/services/WorldGeo_Physical_Climate_features/FeatureServer/11",
-        "symbol": {
-          "stroke": "#2b8cbe",
-          "strokeWidth": 1,
-          "fill": "rgba(43,140,190,0.35)"
-        }
-      },
-      "attribution": "Esri, derived from NOAA National Weather Service and US Army data"
-    },
-    {
-      "id": "ref-mgrs",
-      "popup": {
-        "description": false
-      },
-      "legacyId": "S2regions",
-      "title": "Military Grid Reference System (Sentinel-2 / Landsat tiles)",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "source": {
-        "type": "kml",
-        "url": "https://www.star.nesdis.noaa.gov/socd/coastwatch/L2demo/S2/kml/S2_MGRS.kmz",
-        "format": "kmz"
-      },
-      "attribution": "Subset of National Geospatial-Intelligence Agency data"
-    },
-    {
-      "id": "ref-regions",
-      "popup": {
-        "title": [
-          "VIIRS sector {name}"
-        ]
-      },
-      "legacyId": "cwregions",
-      "title": "CoastWatch regions (VIIRS sectors)",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "attribution": "NOAA CoastWatch",
-      "source": {
-        "type": "kml",
-        "url": "https://www.star.nesdis.noaa.gov/socd/coastwatch/viirs/KML/VIIRS_regions2.kml",
-        "format": "kml"
-      }
-    },
-    {
-      "id": "ref-olci-sectors",
-      "legacyId": "OLCIregions",
-      "title": "CoastWatch OLCI sectors",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "attribution": "NOAA CoastWatch",
-      "source": {
-        "type": "kml",
-        "url": "https://www.star.nesdis.noaa.gov/socd/coastwatch/L2demo/OLCI_sectors.kml",
-        "format": "kml"
-      }
-    },
-    {
-      "id": "ref-moby",
-      "legacyId": "MOBY",
-      "title": "MOBY nominal position",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "attribution": "NOAA STAR, MOBY (Marine Optical Buoy)",
-      "source": {
-        "type": "kml",
-        "url": "https://www.star.nesdis.noaa.gov/socd/coastwatch/L2demo/moby.kml",
-        "format": "kml"
-      }
-    },
-    {
-      "id": "ref-cruise-track",
-      "popup": {
-        "title": [
-          "Cruise track"
-        ],
-        "description": "fields",
-        "hide": [
-          "FID",
-          "Shape_Leng"
-        ]
-      },
-      "legacyId": "ctrack",
-      "title": "NOAA ocean color cruise track (2019)",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "source": {
-        "type": "kml",
-        "url": "https://www.star.nesdis.noaa.gov/socd/coastwatch/L2demo/Cruise_track.kmz",
-        "format": "kmz"
-      },
-      "attribution": "Ship location data courtesy NOAA OMAO"
-    },
-    {
-      "id": "ref-cruise-stations",
-      "popup": {
-        "title": [
-          "Station {name}"
-        ],
-        "description": "fields",
-        "hide": [
-          "FID",
-          "Station",
-          "Date_FULL"
-        ]
-      },
-      "legacyId": "cpoint",
-      "title": "NOAA ocean color cruise stations (2019)",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "source": {
-        "type": "kml",
-        "url": "https://www.star.nesdis.noaa.gov/socd/coastwatch/L2demo/Cruise_points.kmz",
-        "format": "kmz"
-      },
-      "attribution": "Ship location data courtesy NOAA OMAO"
-    },
-    {
-      "id": "ref-ndbc",
-      "popup": {
-        "title": [
-          "{name} ({id})",
-          "{id}"
-        ],
-        "fields": [
-          {
-            "field": "obs",
-            "label": "Observed",
-            "split": "; "
-          }
-        ],
-        "linksField": "links",
-        "description": false
-      },
-      "legacyId": "NDBCbuoys",
-      "title": "NDBC buoy observations (by owner)",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
+      "attribution": "NASA",
       "source": {
         "type": "snapshot-vector",
-        "file": "ndbc-buoys.geojson",
+        "file": "antennas.geojson",
         "format": "geojson",
-        "origin": "https://www.ndbc.noaa.gov/kml/marineobs_as_kml.php?sort=owner",
         "symbol": {
-          "fill": "#0b5394",
+          "radius": 6,
+          "fill": "#0b3d91",
           "stroke": "#ffffff",
-          "radius": 4
+          "strokeWidth": 1.5
         }
       },
-      "attribution": "NOAA National Data Buoy Center",
-      "statusNote": "Needs a snapshot: ndbc.noaa.gov sends no CORS headers. The snapshot action condenses the NDBC KML (marineobs_as_kml.php?sort=owner) into public/snapshots/ndbc-buoys.geojson: one Point per station, owner as an index into the top-level owners array."
-    },
-    {
-      "id": "ref-goes-fire",
-      "legacyId": "goesfire",
-      "title": "GOES-West active fire detections",
-      "group": "reference",
-      "kind": "reference",
-      "status": "active",
-      "source": {
-        "type": "snapshot-vector",
-        "file": "goes-fire.kmz",
-        "format": "kmz",
-        "origin": "https://www.ospo.noaa.gov/data/spl/kmlfiles/fire/GOESWfire.kmz"
-      },
-      "attribution": "NOAA NESDIS OSPO",
-      "statusNote": "Needs a snapshot: the OSPO file allows only earth.google.com. The origin file itself was last modified 2021-01-25, so the data may be stale."
-    },
-    {
-      "id": "ref-storms",
       "popup": {
         "title": [
-          "{stormName}",
           "{name}"
         ],
         "fields": [
           {
-            "field": "kind",
-            "label": "Type"
+            "field": "country",
+            "label": "Country"
+          },
+          {
+            "field": "dish",
+            "label": "Largest dish",
+            "units": "m"
           }
-        ],
-        "description": false
-      },
-      "legacyId": "cyclone",
-      "title": "Tropical cyclones (NHC Storm Watcher)",
-      "group": "reference",
-      "kind": "reference",
+        ]
+      }
+    },
+    {
+      "id": "summits",
+      "title": "Highest summit of each continent",
+      "shortTitle": "Summits",
+      "group": "events",
+      "kind": "overlay",
       "status": "active",
+      "description": "Seven summits, coloured by height. A JSON file shipped with the site.",
+      "attribution": "Public domain",
       "source": {
-        "type": "snapshot-vector",
-        "file": "nhc-storms.geojson",
-        "format": "geojson",
-        "origin": "https://www.nhc.noaa.gov/gis/",
+        "type": "snapshot-points",
+        "file": "summits.json",
+        "records": "summits",
         "symbol": {
-          "stroke": "#e31a1c",
-          "strokeWidth": 2,
-          "fill": "rgba(227,26,28,0.12)",
-          "radius": 5
+          "radius": 7,
+          "stroke": "#14202b",
+          "strokeWidth": 1
+        },
+        "classes": {
+          "field": "height",
+          "title": "Height",
+          "unit": "m",
+          "breaks": [
+            {
+              "label": "High",
+              "min": 0,
+              "max": 5000,
+              "color": "#fdcc8a"
+            },
+            {
+              "label": "Higher",
+              "min": 5000,
+              "max": 7000,
+              "color": "#fc8d59"
+            },
+            {
+              "label": "Highest",
+              "min": 7000,
+              "color": "#d7301f"
+            }
+          ],
+          "missing": {
+            "label": "Not known",
+            "color": "#9aa5b1"
+          }
         }
       },
-      "attribution": "NOAA National Hurricane Center",
-      "statusNote": "Seasonal. Needs a snapshot: nhc.noaa.gov sends no CORS headers. The snapshot action merges the active storms' cone, track and best-track KMZ into public/snapshots/nhc-storms.geojson (an empty FeatureCollection when no storm is active)."
+      "popup": {
+        "title": [
+          "{name}"
+        ],
+        "fields": [
+          {
+            "field": "continent",
+            "label": "Continent"
+          },
+          {
+            "field": "height",
+            "label": "Height",
+            "units": "m",
+            "format": "number"
+          }
+        ]
+      }
     }
   ]
 }

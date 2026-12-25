@@ -25,27 +25,9 @@ export interface BasemapConfig {
   thumbnail?: string;
 }
 
-/**
- * How a host's WMS spells styles, when it differs from the names in our config and URLs. Applied to
- * requests only (src/map/sources/threddsParams.ts); palette ids in state and permalinks never change.
- */
-export interface WmsStyleDialect {
-  /** Style syntax (`boxfill`, `raster`, `barb`, `vector`) to the server's style name. */
-  prefixes?: Record<string, string>;
-  /** Our palette id to the server's palette name; ids not listed are sent as they are. */
-  palettes?: Record<string, string>;
-}
-
 export interface HostPolicy {
   /** True when the host sends Access-Control-Allow-Origin, so images can use crossOrigin="anonymous". */
   cors: boolean;
-  /**
-   * True when the host's WMS honours BELOWMINCOLOR / ABOVEMAXCOLOR (verified live, see
-   * reports/palette-params-live.md). Missing = not verified: the "outside the range" control is hidden.
-   */
-  outsideRange?: boolean;
-  /** Missing = the host takes our style and palette names unchanged. */
-  wmsStyles?: WmsStyleDialect;
   /**
    * Most tile requests to keep open at once (6 = the browser's limit per HTTP/1.1 host). Further tiles
    * wait in the app, where the nearest to the view centre goes first. Missing = no limit (HTTP/2 hosts).
@@ -191,8 +173,7 @@ export type LayerStatus = "active" | "test" | "ended" | "unavailable";
 export type LayerKind = "data" | "imagery" | "overlay" | "reference";
 export type ScaleType = "linear" | "log";
 /**
- * What a gridded layer draws for values outside the colour range: "default" is the server's own
- * behaviour (opaque black), "extend" paints the palette's end colour, "transparent" draws nothing.
+ * What a gridded layer draws for values outside the colour range: "default" is opaque black, "extend" paints the palette's end colour, "transparent" draws nothing.
  */
 export type OutsideMode = "default" | "extend" | "transparent";
 export interface OutsideRange {
@@ -208,25 +189,17 @@ export interface LayerStyle {
   sliderMin: number;
   sliderMax: number;
   units: string;
+  /** Few colour bands instead of a smooth palette, on the map and in the colour bars. */
+  bands?: number;
   /** Default for values outside min..max; each side missing = "default" (server behaviour). */
   outside?: Partial<OutsideRange>;
 }
 
-/** How a date becomes a file path or a request parameter. See src/time/CLAUDE.md. */
+/** How often a layer has new data. Its URL carries the date itself (tokens of src/time/template.ts). */
 export interface TimeTemplate {
-  /** Time code from the portal's dataset id (d, t, p, m, w, h, c, f, z, b, x, N, S, T, e, g, o, v, y). */
-  code: string;
-  /** Directory template (portal `threddsDateDir`), e.g. "YYYY/". Default "". */
-  dir?: string;
-  /** Date-token template (portal `fileBaseFormat`), substituted into `fileBase` at <fbftag>. Default "". */
-  file?: string;
-  /** Portal `fileBase`: literal file name used by some codes in place of `file`. */
-  fileBase?: string;
-  /** Native step of the product, used by the date bar ("P1D", "PT10M", "P1M", ...). */
+  /** ISO 8601 step, used by the date bar ("P1D", "PT10M", "P1M", ...). */
   step: string;
-  /** Latest-date lag in days the UI should assume before snapshots load. */
-  lagDays?: number;
-  /** Latest-slot lag in minutes for sub-daily layers (GOES tiles appear 20 to 50 minutes late). */
+  /** Minutes until a sub-daily slot can be asked for, since data arrives late. */
   lagMinutes?: number;
 }
 
@@ -280,8 +253,6 @@ interface LayerBase {
   version?: string;
   /** Absent when the provider does not say. */
   dataType?: DataType;
-  /** Observed lag of the newest file in days. Documentation and the live smoke check only; the app ignores it. */
-  latencyDays?: number;
   /** Layers sharing an exclusive group behave like a radio set (one active at a time). */
   exclusiveGroup?: string;
   description?: string;
@@ -289,20 +260,6 @@ interface LayerBase {
   attribution?: string;
   minZoom?: number;
   maxZoom?: number;
-}
-
-export interface ThreddsWmsSource {
-  type: "thredds-wms";
-  /** WMS base, ending in "/"; the time engine appends the dated file path. */
-  base: string;
-  layer: string;
-  /** Extra WMS params copied from the portal's wmsString (NUMCOLORBANDS, LOGSCALE, ...). */
-  params: Record<string, string>;
-  /** STYLES prefix: STYLES={styleSyntax}/{palette}. "barb" and "vector" are wind/current arrows. */
-  styleSyntax: "boxfill" | "raster" | "barb" | "vector";
-  /** How the server's values become the layer's units (a stand-in may serve °C for a layer in kelvin). */
-  units?: ValueUnits;
-  time: TimeTemplate;
 }
 
 export interface ArcGisImageSource {
@@ -324,15 +281,6 @@ export interface XyzTimeSource {
   /** Tile grid origin and resolutions for non-standard grids (OCView 4326, 512 px). */
   grid?: { origin: LonLat; extent: Extent4326; levels: number; zoomOffset: number };
   time?: TimeTemplate;
-  /**
-   * CORS-readable directory listing that names the available dates as `YYYYMMDD/` entries; the
-   * template may use {YYYY}. Lets the app find the latest date with data (services/latestDate.ts).
-   */
-  latest?: {
-    listing: string;
-    /** "YYYYDOYHHmm": entries are time slots (GOES), so the listing also gives the latest time of day. */
-    format?: "YYYYDOYHHmm";
-  };
 }
 
 export interface KmlSource {
@@ -366,8 +314,8 @@ export interface ArcGisServiceSource {
 }
 
 /**
- * A vector file the scheduled Action mirrors into public/snapshots/ because its origin sends no
- * CORS headers (NDBC buoys, NHC storms, GOES fire). Unavailable when the file is missing.
+ * A vector file shipped with the site under the snapshots folder, for data whose origin sends no CORS headers.
+ * Unavailable when the file is missing.
  */
 export interface SnapshotVectorSource {
   type: "snapshot-vector";
@@ -443,7 +391,6 @@ export interface GibsWmtsSource {
 }
 
 export type LayerSource =
-  | ThreddsWmsSource
   | ArcGisImageSource
   | XyzTimeSource
   | GibsWmtsSource
@@ -523,14 +470,12 @@ export interface LayerTreeNode {
 export interface PaletteConfig {
   id: string;
   title: string;
-  /** Offered first in the palette picker (the original portal's palette buttons). */
+  /** Offered first in the palette picker. */
   featured?: boolean;
   /** CSS gradient stops used to draw the swatch in the UI. */
   swatch: string[];
-  /** The portal's original server palette sampled low to high; colour bars draw from these (else `swatch`). */
+  /** Colours low to high: they paint the map and the colour bars (else `swatch`). */
   stops?: string[];
-  /** Hosts whose own version of this palette looks different, sampled the same way (core/palettes.ts). */
-  hostStops?: Record<string, string[]>;
 }
 
 // ---------- toolkit.json ----------

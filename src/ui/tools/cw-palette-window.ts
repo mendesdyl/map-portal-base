@@ -21,7 +21,7 @@ import { paletteFor } from "../../core/palettes";
 import { serviceOf } from "../../core/sourceChain";
 import { effectiveOutside } from "../../core/outsideRange";
 import { clampCrop, toCropMode, toStretchMode } from "../../core/crop";
-import { activeCrop, effectiveStyle, supportsOutsideRange } from "../../map/sources/threddsParams";
+import { activeCrop, effectiveStyle, supportsOutsideRange } from "../../core/layerStyle";
 import type { AppContext } from "../context";
 import "../cw-float-window";
 import type { CwFloatWindow } from "../cw-float-window";
@@ -41,7 +41,6 @@ import {
   type Which,
 } from "./paletteWindow";
 import {
-  bandsFor,
   canStyle,
   checkManualCrop,
   checkManualRange,
@@ -241,8 +240,8 @@ export class CwPaletteWindow extends CwElement {
     const inst = this.instance();
     if (!inst) return null;
     const st = effectiveStyle(this.cfg, inst);
-    const canCrop = supportsOutsideRange(this.drawn, this.ctx.config.app);
-    const crop = activeCrop(this.drawn, inst, this.ctx.config.app);
+    const canCrop = supportsOutsideRange(this.drawn);
+    const crop = activeCrop(this.drawn, inst);
     const cropMode = canCrop && (this.cropChoice ?? crop !== null);
     // In crop mode the handles edit the crop window on a track that is the (fixed) colour range.
     if (cropMode)
@@ -410,7 +409,7 @@ export class CwPaletteWindow extends CwElement {
 
   /** "Below minimum" / "Above maximum": what the server draws outside the colour range (hosts that support it). */
   protected renderOutsideRange(inst: LayerInstance): unknown {
-    if (!supportsOutsideRange(this.drawn, this.ctx.config.app)) return nothing;
+    if (!supportsOutsideRange(this.drawn)) return nothing;
     if (this.geometry()?.cropMode)
       return html`<p class="muted crop-note">Values outside the crop are not drawn.</p>`;
     const cur = effectiveOutside(this.cfg, inst);
@@ -442,7 +441,7 @@ export class CwPaletteWindow extends CwElement {
 
   /** Small cap beside an end of the bar showing what is drawn outside the range there. */
   private renderCap(side: "below" | "above", inst: LayerInstance, colors: string[]) {
-    if (!supportsOutsideRange(this.drawn, this.ctx.config.app) || this.geometry()?.cropMode) return nothing;
+    if (!supportsOutsideRange(this.drawn) || this.geometry()?.cropMode) return nothing;
     const mode = effectiveOutside(this.cfg, inst)[side];
     const end = (side === "below" ? colors[0] : colors[colors.length - 1]) ?? "#000000";
     const cls = mode === "transparent" ? "cap checker" : "cap";
@@ -458,13 +457,13 @@ export class CwPaletteWindow extends CwElement {
     const { st, range, b } = g;
     const units = this.cfg.style?.units;
     const crop = g.cropMode;
-    const palette = paletteFor(this.ctx.config.palettes, st.palette, this.drawn.source);
+    const palette = paletteFor(this.ctx.config.palettes, st.palette);
     const input = {
       palette,
       scale: st.scale,
       units,
       glossary: this.ctx.config.units,
-      bands: bandsFor(this.cfg),
+      ...(this.cfg.style?.bands ? { bands: this.cfg.style.bands } : {}),
     };
     const mid = buildPaletteBar({ ...input, range: crop ? st.range : range, crop: crop ? range : undefined });
     const axis = buildPaletteBar({ ...input, range: trackRange(b, st.scale) });
@@ -626,7 +625,7 @@ export class CwPaletteWindow extends CwElement {
                 <span
                   class="swatch"
                   aria-hidden="true"
-                  style=${`background:linear-gradient(90deg,${paletteColors(paletteFor(this.ctx.config.palettes, p.id, this.drawn.source)).join(",")})`}
+                  style=${`background:linear-gradient(90deg,${paletteColors(p).join(",")})`}
                 ></span>
                 <span>${p.title}</span>
               </button>`,

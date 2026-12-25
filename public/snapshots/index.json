@@ -1,80 +1,25 @@
 {
- "generated": "2026-12-24T20:32:07.262Z",
- "files": {
-  "coverage.json": {
-   "generated": "2026-12-24T20:32:07.262Z",
-   "ok": true,
-   "note": "140/157 layers checked, 52 without their own data; dates of 50 services, 17 errors"
-  },
-  "epa-estuaries.json": {
-   "generated": "2026-12-14T23:02:15.433Z",
-   "ok": true,
-   "note": "84 estuaries"
-  },
-  "epa-series.json": {
-   "generated": "2026-12-15T04:04:14.296Z",
-   "ok": true,
-   "note": "84 series"
-  },
-  "erddap.json": {
-   "generated": "2026-12-16T01:15:02.018Z",
-   "ok": true,
-   "note": "42 datasets from 2/2 servers, 12 unknown"
-  },
-  "goes-fire.kmz": {
-   "generated": "2026-12-14T23:07:00.258Z",
-   "ok": true,
-   "note": "1355 bytes; STALE: origin last modified Mon, 25 Jan 2021 20:02:09 GMT"
-  },
-  "latest.json": {
-   "generated": "2026-12-24T20:16:50.852Z",
-   "ok": true,
-   "note": "79/136 layers refreshed, 77 with a start date"
-  },
-  "ndbc-buoys.geojson": {
-   "generated": "2026-12-14T23:13:21.598Z",
-   "ok": true,
-   "note": "1630 stations, 110 owners"
-  },
-  "nhc-storms.geojson": {
-   "generated": "2026-12-14T23:07:00.258Z",
-   "ok": true,
-   "note": "0 active storms, 0 features"
-  },
-  "sdd-ponds.json": {
-   "generated": "2026-12-14T23:02:15.433Z",
-   "ok": true,
-   "note": "193 ponds"
-  },
-  "sdd-series.json": {
-   "generated": "2026-12-15T04:04:14.296Z",
-   "ok": true,
-   "note": "193 series"
-  },
-  "sectors/chl300-olcio.json": {
-   "generated": "2026-12-14T23:02:15.433Z",
-   "ok": true,
-   "note": "216/216 sectors, 14 dates"
-  },
-  "sectors/chl750-olciv.json": {
-   "generated": "2026-12-14T23:02:15.433Z",
-   "ok": true,
-   "note": "23/24 sectors, 14 dates"
-  },
-  "sectors/chl750-viirsv.json": {
-   "generated": "2026-12-14T23:02:15.433Z",
-   "ok": true,
-   "note": "23/24 sectors, 14 dates"
-  },
-  "sectors/chl750sci-viirsv.json": {
-   "generated": "2026-12-14T23:02:15.433Z",
-   "ok": true,
-   "note": "23/24 sectors, 14 dates"
-  },
-  "slots.json": {
-   "generated": "2026-12-16T00:09:58.205Z",
-   "ok": true,
-   "note": "12/12 layers, 10 days, 6625 slots"
+  "generated": "2026-12-24T00:00:00.000Z",
+  "files": {
+    "antennas.geojson": {
+      "generated": "2026-12-24T00:00:00.000Z",
+      "ok": true
+    },
+    "coverage.json": {
+      "generated": "2026-12-24T00:00:00.000Z",
+      "ok": true
+    },
+    "latest.json": {
+      "generated": "2026-12-24T00:00:00.000Z",
+      "ok": true
+    },
+    "slots.json": {
+      "generated": "2026-12-24T00:00:00.000Z",
+      "ok": true
+    },
+    "summits.json": {
+      "generated": "2026-12-24T00:00:00.000Z",
+      "ok": true
+    }
   }
- }
 }

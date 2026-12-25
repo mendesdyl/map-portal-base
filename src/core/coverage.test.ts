@@ -4,9 +4,9 @@ import type { LayerConfig, LayerFallback } from "./types";
 
 const TCHP = "https://a.example/TCHP/ImageServer";
 const weekly = (over: Partial<LayerFallback> = {}): LayerFallback => ({
-  service: "nnvl",
+  service: "backup",
   product: "Weekly heat potential",
-  source: { type: "arcgis-image", url: `${TCHP}/exportImage`, params: {}, time: { code: "z", step: "P7D" } },
+  source: { type: "arcgis-image", url: `${TCHP}/exportImage`, params: {}, time: { step: "P7D" } },
   start: "1993-01-04",
   end: "2026-09-06",
   ...over,
@@ -17,7 +17,7 @@ const layer = (over: Partial<LayerConfig> = {}): LayerConfig =>
     title: "Heat content",
     kind: "data",
     status: "active",
-    source: { type: "thredds-wms", base: "https://h/thredds/wms/OHC/", time: { code: "d", step: "P1D" } },
+    source: { type: "arcgis-image", url: "https://h/OHC/exportImage", params: {}, time: { step: "P1D" } },
     ...over,
   }) as unknown as LayerConfig;
 const own = { start: "2024-01-15", latest: "2026-12-13" };

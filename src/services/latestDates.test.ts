@@ -38,7 +38,7 @@ const TILES =
 const LAG = {
   id: "lag",
   title: "Lagging layer",
-  source: { type: "thredds-wms", base: "https://h/thredds/wms/lag/" },
+  source: { type: "arcgis-image", url: "https://h/lag/exportImage" },
 };
 const config = { layers: new Map([["lag", LAG]]) } as unknown as Config;
 
@@ -183,7 +183,7 @@ describe("sub-daily defaults", () => {
     layers: new Map<string, unknown>([
       ["goes", { ...sub("PT10M", 60), id: "goes" }],
       ["ahi", { ...sub("PT1H", 180), id: "ahi" }],
-      ["sst", { id: "sst", title: "sst", source: { type: "thredds-wms", time: { code: "d", step: "P1D" } } }],
+      ["sst", { id: "sst", title: "sst", source: { type: "gibs-wmts", time: { step: "P1D" } } }],
     ]),
   } as unknown as Config;
   const snap = createLatestDates({

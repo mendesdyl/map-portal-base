@@ -2,29 +2,23 @@
   "$schema": "../../schemas/units.schema.json",
   "$comment": "Full names for the units layers show (style.units). Key = the raw style.units string exactly as written in layers/*.json; name = what the tooltip says (US spelling, lower case unless a proper name). If the short text the app shows already equals the name, no tooltip is drawn. pnpm validate:config fails when a layer uses a unit with no entry here.",
   "units": {
-    "Kelvin": { "name": "kelvin" },
-    "K": { "name": "kelvin" },
-    "Kelvin / km": { "name": "kelvin per kilometer" },
-    "m": { "name": "meters" },
-    "meters": { "name": "meters" },
-    "m/s": { "name": "meters per second" },
-    "m^-1": { "name": "per meter" },
-    "m-1": { "name": "per meter" },
-    "degrees Celsius": { "name": "degrees Celsius" },
-    "degrees C": { "name": "degrees Celsius" },
-    "deg C": { "name": "degrees Celsius" },
-    "mg/l": { "name": "milligrams per liter" },
-    "µmol/L": { "name": "micromoles per liter" },
-    "mg m-3": { "name": "milligrams per cubic meter" },
-    "W m^-2 um^-1 sr^-1": { "name": "watts per square meter per micrometer per steradian" },
-    "kJ cm^-2": { "name": "kilojoules per square centimeter" },
-    "psu": { "name": "practical salinity units" },
-    "DU": { "name": "Dobson units" },
-    "sigma": { "name": "normalized radar cross section (sigma naught)" },
-    "Integral of potl.temp": { "name": "integral of potential temperature" },
-    "index": { "name": "dimensionless index" },
-    "Classes": { "name": "class number" },
-    "Probability": { "name": "probability" },
-    "probability": { "name": "probability" }
+    "K": {
+      "name": "kelvin"
+    },
+    "m": {
+      "name": "meters"
+    },
+    "m/s": {
+      "name": "meters per second"
+    },
+    "degrees Celsius": {
+      "name": "degrees Celsius"
+    },
+    "mg m-3": {
+      "name": "milligrams per cubic meter"
+    },
+    "index": {
+      "name": "dimensionless index"
+    }
   }
 }

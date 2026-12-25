@@ -8,7 +8,7 @@ import type Tile from "ol/Tile";
 import TileState from "ol/TileState";
 import { isCorsHost } from "../../core/config";
 import type { ArcGisImageSource, LayerConfig, LayerInstance, AppState } from "../../core/types";
-import { millis } from "../../time/engine";
+import { millis } from "../../time/calendar";
 import { registerLayerFactory } from "../registry";
 import { focusTiles } from "../tileFocus";
 import { reportTiles } from "./tileReports";

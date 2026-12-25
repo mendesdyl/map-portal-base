@@ -11,7 +11,7 @@ const latest = createLatestDates({
   layers: { lag: { latest: "2026-12-10" }, hourly: { latest: "2026-12-11", latestTime: "23:50" } },
 });
 const coverage = createCoverage(latest, null);
-const source = { type: "thredds-wms", base: "https://h/thredds/wms/x/" } as LayerConfig["source"];
+const source = { type: "arcgis-image", url: "https://h/x/exportImage", params: {} } as LayerConfig["source"];
 const layers = new Map<string, Partial<LayerConfig>>([
   ["lag", { source, id: "lag", title: "Lagging layer" }],
   ["hourly", { source, id: "hourly", title: "Hourly layer" }],

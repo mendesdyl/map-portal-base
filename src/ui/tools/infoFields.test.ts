@@ -26,12 +26,10 @@ const cfg: LayerConfig = {
     coverageUrl: "https://example.test/coverage.xml",
   },
   source: {
-    type: "thredds-wms",
-    base: "https://example.test/wms/",
-    layer: "v",
+    type: "arcgis-image",
+    url: "https://example.test/exportImage",
     params: {},
-    styleSyntax: "boxfill",
-    time: { code: "d", step: "P1D" },
+    time: { step: "P1D" },
   },
   style: { palette: "p", min: 0, max: 1, scale: "linear", sliderMin: 0, sliderMax: 1, units: "degC" },
 };
@@ -120,7 +118,7 @@ describe("service rows", () => {
     expect(r.via).toEqual({ name: "example.test", url: "https://example.test/" });
   });
   it("uses the replacement's time step and drops the usual source's latest date", () => {
-    const labels = infoContent({ ...cfg, attribution: "NOAA" }, "today", spare).facts;
+    const labels = infoContent({ ...cfg, attribution: "Data Office" }, "today", spare).facts;
     expect(labels).toContainEqual({ label: "Time step", value: "Monthly" });
     expect(labels.map((f) => f.label)).not.toContain("Latest available");
     expect(labels.map((f) => f.label)).not.toContain("Source");

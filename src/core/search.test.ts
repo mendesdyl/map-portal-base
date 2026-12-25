@@ -12,8 +12,8 @@ const L = (id: string, title: string, extra: Partial<LayerConfig> = {}): LayerCo
   ...extra,
 });
 const layers = [
-  L("sst-blended", "Blended SST Night", { legacyId: "ghrsstBlendedOSPOd" }),
-  L("chl-n20", "Chlorophyll NOAA-20", { group: "oc", description: "<p>Ocean <b>colour</b> from VIIRS</p>" }),
+  L("sst-blended", "Blended SST Night", { legacyId: "nightSSTblended" }),
+  L("chl-n20", "Chlorophyll VIIRS", { group: "oc", description: "<p>Ocean <b>colour</b> from space</p>" }),
   L("sst-old", "Old SST product", { status: "ended" }),
 ];
 
@@ -23,8 +23,8 @@ describe("searchLayers", () => {
     expect(searchLayers(layers, "blended chlorophyll")).toEqual([]);
   });
   it("matches ids, legacy ids and descriptions without HTML", () => {
-    expect(searchLayers(layers, "ghrsst").map((l) => l.id)).toEqual(["sst-blended"]);
-    expect(searchLayers(layers, "colour viirs").map((l) => l.id)).toEqual(["chl-n20"]);
+    expect(searchLayers(layers, "nightsst").map((l) => l.id)).toEqual(["sst-blended"]);
+    expect(searchLayers(layers, "colour space").map((l) => l.id)).toEqual(["chl-n20"]);
     expect(searchLayers(layers, "b>")).toEqual([]);
   });
   it("ranks title hits and active layers first", () => {

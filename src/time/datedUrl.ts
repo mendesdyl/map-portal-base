@@ -1,7 +1,7 @@
 // Daily file URLs for the KML/KMZ overlays: `{base}{YYYYMMDD}{addon}.{ext}`, or the portal's rolling
 // `today` file for the current UTC date. Pure; the caller passes "today" so tests are deterministic.
 import type { IsoDate } from "../core/types";
-import { parts } from "./engine";
+import { parts } from "./calendar";
 
 export interface DatedUrlSource {
   url: string;

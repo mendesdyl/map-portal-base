@@ -1,0 +1,53 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "goldstone",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -116.89,
+          35.4259
+        ]
+      },
+      "properties": {
+        "name": "Goldstone",
+        "country": "United States",
+        "dish": 70
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "madrid",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -4.248,
+          40.4314
+        ]
+      },
+      "properties": {
+        "name": "Madrid",
+        "country": "Spain",
+        "dish": 70
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "canberra",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          148.9813,
+          -35.4024
+        ]
+      },
+      "properties": {
+        "name": "Canberra",
+        "country": "Australia",
+        "dish": 70
+      }
+    }
+  ]
+}

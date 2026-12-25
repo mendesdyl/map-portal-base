@@ -163,37 +163,10 @@
           "cors": {
             "type": "boolean"
           },
-          "outsideRange": {
-            "type": "boolean"
-          },
           "maxConnections": {
             "type": "integer",
             "minimum": 1,
             "description": "Most tile requests open at once for this host; further tiles wait in the app, nearest the view centre first. Omit for HTTP/2 hosts."
-          },
-          "wmsStyles": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "The host's WMS names for our style syntaxes and palette ids; applied to requests only.",
-            "properties": {
-              "prefixes": {
-                "type": "object",
-                "propertyNames": {
-                  "enum": ["boxfill", "raster", "barb", "vector"]
-                },
-                "additionalProperties": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "palettes": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              }
-            }
           },
           "service": {
             "type": "string",
@@ -237,19 +210,6 @@
     },
     "snapshotsPath": {
       "type": "string"
-    },
-    "snapshots": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "slotDays": {
-          "description": "Days (ending today, UTC) of sub-daily slot availability kept in slots.json.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 31,
-          "default": 10
-        }
-      }
     },
     "links": {
       "type": "array",
