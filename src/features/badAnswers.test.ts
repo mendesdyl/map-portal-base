@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Every reader of what a service or a data file sends, against every bad answer that one can get. A reader may say
 // that it failed, or that it does not know. It must never say that there is nothing: only a true empty answer does.
+// The good answers come in the shapes that services and programs really send, so that none is refused by mistake.
 // (What the browser itself reads, pictures and real XML, is in e2e/bad-answers.spec.ts.)
 import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,12 +42,14 @@ interface Reader {
   name: string;
   /** Asks the service, which answers as the test says, and gives what the user is told. */
   read(silent?: boolean): Promise<Outcome>;
-  /** An answer with data, and what is said about it when that is not "something". */
-  good: Body;
+  /** Answers with data, and what is said about them when that is not "something". */
+  good: Body[];
   saysGood?: Outcome;
-  /** An answer that says there is nothing; left out where the service has no such answer. */
-  empty?: Body;
+  /** Answers that say there is nothing; left out where the service has no such answer. */
+  empty?: Body[];
   saysEmpty?: Outcome;
+  /** Whole files that do not say whether there is something. */
+  unsure?: Body[];
   /** Whole and readable, but not what was asked for. */
   wrong: Body[];
   /** What it says about a bad answer. */
@@ -72,18 +75,61 @@ const KML = (inside: string) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${inside}</Document></kml>\n`;
 const place = (inside: string) => `<Placemark><name>Alpha</name>${inside}</Placemark>`;
 const POINT = `<Point><coordinates>${HERE.join()}</coordinates></Point>`;
+const NAME_ONLY = place("");
+const LINK = "<NetworkLink><name>Alpha</name><Link><href>files/more.kml</href></Link></NetworkLink>";
 const GOOD_KML = KML(place(POINT));
-const kmz = (doc: string) => zipSync({ "doc.kml": strToU8(doc) });
+const NAMESPACE = ` xmlns="http://www.opengis.net/kml/2.2"`;
+const kmz = (doc: Body) => zipSync({ "doc.kml": bytesOf(doc) });
+const GOOD_KMLS = [
+  GOOD_KML,
+  GOOD_KML.replace("www.opengis.net/kml/2.2", "earth.google.com/kml/2.0"),
+  GOOD_KML.replace("www.opengis.net/kml/2.2", "earth.google.com/kml/2.1"),
+  GOOD_KML.replace(NAMESPACE, ""),
+  GOOD_KML.replace(/(<\/?)(\w)/g, "$1kml:$2").replace("xmlns=", "xmlns:kml="),
+  KML(place(`<gx:drawOrder>1</gx:drawOrder>${POINT}`)), // a prefix that it never declares
+  KML(`<!-- ${place(POINT)} -->${place(POINT)}`),
+  // The parser of these tests knows no CDATA: that is in the browser's.
+  KML(place(`<description>one &lt;Placemark&gt; per site</description>${POINT}`)),
+  KML(`<Folder><Folder>${NAME_ONLY}${place(POINT)}</Folder></Folder>`),
+  KML(LINK + place(POINT)),
+  `\uFEFF${GOOD_KML}`,
+  Uint8Array.from(GOOD_KML.replace("UTF-8", "ISO-8859-1").replace("Alpha", "Alph\u00e9"), (c) =>
+    c.charCodeAt(0),
+  ),
+  `<Document${NAMESPACE}>${place(POINT)}</Document>`,
+  `<Folder>${place(POINT)}</Folder>`,
+  place(POINT),
+];
+const EMPTY_KMLS = [KML(""), KML("<name>Closed areas</name><Folder></Folder>"), KML(NAME_ONLY + NAME_ONLY)];
+const ONLY_LINKS = [KML(LINK), KML(`<Folder>${LINK}${LINK}</Folder>`)];
 const GPX = `<?xml version="1.0"?><gpx version="1.1" creator="x"><wpt lat="20" lon="10"><name>Alpha</name></wpt></gpx>`;
+const GOOD_KMZS = [
+  ...GOOD_KMLS.map(kmz),
+  zipSync({ "files/x.png": new Uint8Array(99), "places.kml": strToU8(GOOD_KML) }),
+  zipSync({ "a.kml": strToU8(KML("")), "doc.kml": strToU8(GOOD_KML) }),
+];
 const WRONG_KML = [
   GPX,
   KML(place("<Point><coordinates>here</coordinates></Point>")), // a place that cannot be read
   GOOD_KML.replace("kml/2.2", "kml/9.9"), // not a version that can be read
 ];
 const collection = (features: Body) => ({ type: "FeatureCollection", features });
-const GOOD_GEOJSON = collection([
-  { type: "Feature", properties: { name: "Alpha" }, geometry: { type: "Point", coordinates: HERE } },
-]);
+const SPOT = { type: "Point", coordinates: HERE };
+const ALPHA = { type: "Feature", properties: { name: "Alpha" }, geometry: SPOT };
+const NO_PLACE = { ...ALPHA, geometry: null }; // RFC 7946, 3.2
+const GOOD_GEOJSONS = [
+  collection([ALPHA]),
+  collection([
+    NO_PLACE,
+    ALPHA,
+    { ...ALPHA, id: 7, properties: null, geometry: { ...SPOT, coordinates: [50, 50, 0] } },
+  ]),
+  { ...collection([ALPHA]), crs: { type: "name", properties: { name: "urn:ogc:def:crs:OGC:1.3:CRS84" } } },
+  ALPHA,
+  SPOT,
+  `\uFEFF${JSON.stringify(collection([ALPHA]), null, 2)}\n`,
+];
+const EMPTY_GEOJSONS = [collection([]), collection([NO_PLACE, NO_PLACE]), NO_PLACE];
 const WRONG_LISTS = [{}, [], null, "text", 7, { features: null }, { features: {} }, { features: "none" }];
 const WRONG_GEOJSON = [
   ...WRONG_LISTS,
@@ -99,6 +145,7 @@ const esriList = (features: Body) => ({
   spatialReference: { wkid: 3857 },
   features,
 });
+const ESRI_ALPHA = { attributes: { name: "Alpha" }, geometry: { x: 1113194.9, y: 2273030.9 } };
 const WRONG_ESRI = [
   ...WRONG_LISTS,
   esriList([{}]),
@@ -112,8 +159,9 @@ const WRONG_ESRI = [
 const drawn = (name: string, type: string, over: object, answers: Partial<Reader>): Reader => ({
   name: `layer: ${name}`,
   bad: "failed",
-  good: GOOD_KML,
-  empty: KML(""),
+  good: GOOD_KMLS,
+  empty: EMPTY_KMLS,
+  unsure: ONLY_LINKS,
   wrong: WRONG_KML,
   ...answers,
   async read(silent) {
@@ -152,8 +200,10 @@ const LAYERS: Reader[] = [
     "kml",
     { source: { url: `${CORS}/x.kmz`, format: "kmz" } },
     {
-      good: kmz(GOOD_KML),
-      empty: kmz(KML("")),
+      good: GOOD_KMZS,
+      empty: EMPTY_KMLS.map(kmz),
+      // The usual file of this kind points to another one in the archive.
+      unsure: [zipSync({ "doc.kml": strToU8(KML(LINK)), "files/more.kml": strToU8(GOOD_KML) })],
       wrong: [...WRONG_KML.map(kmz), zipSync({ "readme.txt": strToU8("Alpha") })],
     },
   ),
@@ -162,15 +212,21 @@ const LAYERS: Reader[] = [
     "arcgis-featureserver",
     {},
     {
-      good: esriList([{ attributes: { name: "Alpha" }, geometry: { x: 1113194.9, y: 2273030.9 } }]),
-      empty: esriList([]),
+      good: [
+        esriList([ESRI_ALPHA]),
+        esriList([{ attributes: { name: "Beta" } }, ESRI_ALPHA]),
+        { objectIdFieldName: "OBJECTID", fields: [], ...esriList([ESRI_ALPHA]) },
+      ],
+      empty: [esriList([]), { objectIdFieldName: "OBJECTID", fields: [], ...esriList([]) }],
+      unsure: [],
       wrong: WRONG_ESRI,
     },
   ),
   drawn("snapshot-vector, KML", "snapshot-vector", FILE("kml"), {}),
   drawn("snapshot-vector, GeoJSON", "snapshot-vector", FILE("geojson"), {
-    good: GOOD_GEOJSON,
-    empty: collection([]),
+    good: GOOD_GEOJSONS,
+    empty: EMPTY_GEOJSONS,
+    unsure: [],
     wrong: WRONG_GEOJSON,
   }),
   drawn(
@@ -178,8 +234,12 @@ const LAYERS: Reader[] = [
     "snapshot-points",
     {},
     {
-      good: { points: [{ id: "1", name: "Alpha", lon: HERE[0], lat: HERE[1] }] },
-      empty: { points: [] },
+      good: [
+        { points: [{ id: "1", name: "Alpha", lon: HERE[0], lat: HERE[1] }] },
+        { generated: DAY, points: [{ name: "Beta" }, { name: "Alpha", lon: HERE[0], lat: HERE[1] }] },
+      ],
+      empty: [{ points: [] }, { generated: DAY, points: [] }],
+      unsure: [],
       wrong: [
         ...[{}, [], null, "text", 7, { points: null }, { points: {} }, { points: "none" }],
         { points: [{ id: "1", lon: "10", lat: "20" }] },
@@ -192,8 +252,9 @@ const LAYERS: Reader[] = [
     "user",
     {},
     {
-      good: GOOD_GEOJSON,
-      empty: collection([]),
+      good: GOOD_GEOJSONS,
+      empty: EMPTY_GEOJSONS,
+      unsure: [],
       wrong: WRONG_GEOJSON,
     },
   ),
@@ -217,6 +278,7 @@ const file = (
       tools.addUrl(`${CORS}/x.${format}`).then((r): Outcome => {
         if (r.ok) return "something";
         expect(tools.data.store.get().layers).toEqual([]);
+        if (/only links to other files/.test(r.error)) return "unknown";
         return /has no (features|data rows)/.test(r.error) ? "none" : "failed";
       }),
     );
@@ -224,13 +286,25 @@ const file = (
 });
 const CSV = "lat,lon,name\n20,10,Alpha\n21,11,Beta\n22,12,Gamma\n";
 const FILES: Reader[] = [
-  file("kml", { good: GOOD_KML, empty: KML(""), wrong: WRONG_KML }),
-  file("kmz", { good: kmz(GOOD_KML), empty: kmz(KML("")), wrong: WRONG_KML.map(kmz) }),
+  file("kml", { good: GOOD_KMLS, empty: EMPTY_KMLS, unsure: ONLY_LINKS, wrong: WRONG_KML }),
+  file("kmz", {
+    good: GOOD_KMZS,
+    empty: EMPTY_KMLS.map(kmz),
+    unsure: ONLY_LINKS.map(kmz),
+    wrong: WRONG_KML.map(kmz),
+  }),
   // With entries that have no usable place, the panel says just that.
-  file("geojson", { good: GOOD_GEOJSON, empty: collection([]), wrong: WRONG_GEOJSON.slice(0, 10) }),
+  file("geojson", { good: GOOD_GEOJSONS, empty: EMPTY_GEOJSONS, wrong: WRONG_GEOJSON.slice(0, 10) }),
   file("csv", {
-    good: CSV,
-    empty: "lat,lon,name\n",
+    good: [
+      CSV,
+      ...[";", "\t", "|"].map((sign) => CSV.replaceAll(",", sign)),
+      CSV.replace(/\w+/g, '"$&"').replace('Alpha"', 'Alpha, the ""first"""'),
+      `\uFEFF${CSV}`,
+      CSV.replaceAll("\n", "\r\n"),
+      CSV.replace("lat,lon", "Latitude,Longitude"),
+    ],
+    empty: ["lat,lon,name\n", "\uFEFFlat;lon;name\r\n"],
     wrong: ["name,colour\nAlpha,red\n", "lat,lon\nnorth,east\n"],
     cutLooksWhole: "nothing in a CSV says where it ends",
   }),
@@ -299,23 +373,27 @@ const POINTS: Reader[] = [
   {
     name: "point value: the colour map",
     bad: "failed",
-    good: GOOD_COLOURS,
+    good: [GOOD_COLOURS, `<?xml version="1.0" encoding="UTF-8"?>\n<!-- v1.3 -->\n${GOOD_COLOURS}`],
     wrong: [GPX, COLOURS(), COLOURS(colour("1,2,3", "[0,1)"))],
     read: pointValue((url) => (url.endsWith(".png") ? picture("40,50,60,255") : undefined)),
   },
   {
     name: "point value: the picture",
     bad: "failed",
-    good: picture("40,50,60,255"),
-    empty: picture("0,0,0,0"),
+    good: [picture("40,50,60,255"), picture("1,2,3,255")],
+    empty: [picture("0,0,0,0"), picture("9,9,9,255")], // transparent, and the colour for no data
     wrong: [picture("200,200,200,255"), picture("40,50,60,255", 1)],
     read: pointValue((url) => (url.endsWith(".xml") ? GOOD_COLOURS : undefined)),
   },
   {
     name: "features of a picture layer (ArcGIS query)",
     bad: "failed",
-    good: { features: [{ attributes: { OBJECTID: 1, name: "Alpha" } }] },
-    empty: { features: [] },
+    good: [
+      { features: [{ attributes: { OBJECTID: 1, name: "Alpha" } }] },
+      { displayFieldName: "name", fields: [], features: [{ attributes: { name: null }, geometry: null }] },
+      { exceededTransferLimit: true, ...esriList([ESRI_ALPHA]) },
+    ],
+    empty: [{ features: [] }, { displayFieldName: "", fields: [], features: [] }],
     wrong: [
       ...WRONG_LISTS,
       { features: [{}] },
@@ -349,8 +427,12 @@ const series = (...values: Body[]) => ({
 });
 const LIVE: Reader[] = [
   live("usgs-iv", (json) => parseUsgsIv(json), {
-    good: series({ value: "1.5", dateTime: `${DAY}T10:00:00Z` }),
-    empty: series(),
+    good: [
+      series({ value: "1.5", dateTime: `${DAY}T10:00:00Z` }),
+      series({ value: "1.5", qualifiers: ["P"], dateTime: `${DAY}T05:15:00.000-05:00` }),
+      series({ value: 0, dateTime: `${DAY}T10:00:00Z` }),
+    ],
+    empty: [series(), { value: { timeSeries: [] } }],
     wrong: [
       ...[
         {},
@@ -371,8 +453,14 @@ const LIVE: Reader[] = [
     ],
   }),
   live("coops-latest", (json, r) => parseCoopsLatest(json, r.units), {
-    good: { data: [{ t: `${DAY} 10:00`, v: "1.5" }] },
-    empty: { error: { message: "No data was found. This product may not be offered at this station." } },
+    good: [
+      { data: [{ t: `${DAY} 10:00`, v: "1.5" }] },
+      {
+        metadata: { id: "1", name: "Alpha" },
+        data: [{ t: `${DAY} 10:00`, v: "-0.21", s: "", f: "0,0", q: "p" }],
+      },
+    ],
+    empty: [{ error: { message: "No data was found. This product may not be offered at this station." } }],
     wrong: [
       ...[{}, [], null, "text", 7, { data: {} }, { data: [{}] }, { data: [null] }],
       { data: [{ t: `${DAY} 10:00`, v: "high" }] },
@@ -381,8 +469,14 @@ const LIVE: Reader[] = [
     ],
   }),
   live("one that lets everything through", (json) => json as never, {
-    good: [{ label: "", value: 1, units: "", time: NOW }],
-    empty: [],
+    good: [
+      [{ label: "", value: 1, units: "", time: NOW }],
+      [
+        { label: "Flow", value: 0, units: "m", time: NOW },
+        { label: "Level", value: -1, units: "m", time: NOW },
+      ],
+    ],
+    empty: [[]],
     wrong: [{}, null, "text", 7, [{}], [null], [{ label: "", value: "1", units: "", time: "now" }]],
   }),
 ];
@@ -410,17 +504,23 @@ const SITE_FILES: Reader[] = [
     // "none" is the claim that the layer's file is not there, which takes the layer off the list.
     name: "availability (index.json)",
     bad: "unknown",
-    good: { generated: DAY, files: { "x.json": { generated: DAY, ok: true } } },
+    good: [
+      { generated: DAY, files: { "x.json": { generated: DAY, ok: true } } },
+      { files: { "x.json": {} } },
+    ],
     saysGood: "unknown",
-    empty: { generated: DAY, files: {} },
+    empty: [{ generated: DAY, files: {} }, { files: { "y.json": {} } }],
     wrong: [...NO_FILES, { files: null }, { files: [] }, { files: "x" }],
     read: () => soon(snapshotMissing(client(), "x.json").then((why) => (why ? "none" : "unknown"))),
   },
   {
     name: "latest dates (latest.json)",
     bad: "unknown",
-    good: { generated: DAY, layers: { sst: { latest: DAY } } },
-    empty: { generated: DAY, layers: {} },
+    good: [
+      { generated: DAY, layers: { sst: { latest: DAY } } },
+      { layers: { sst: { latest: DAY, first: "2002-06-01" }, other: { latest: null } } },
+    ],
+    empty: [{ generated: DAY, layers: {} }],
     saysEmpty: "unknown",
     wrong: [
       ...NO_FILES,
@@ -433,9 +533,13 @@ const SITE_FILES: Reader[] = [
     // "none" is the claim that no service has the day.
     name: "coverage (coverage.json), the dates",
     bad: "unknown",
-    good: spans({ start: "2020-01-01", end: "2020-12-31" }),
+    good: [
+      spans({ start: "2020-01-01", end: "2020-12-31" }),
+      spans({ start: "2020-01-01", end: "2030-12-31", gaps: [DAY] }),
+      spans({ start: "2020-01-01", end: "2030-12-31", gaps: ["2026-12-01/2026-12-31"] }),
+    ],
     saysGood: "none",
-    empty: { generated: DAY, down: {}, sources: {} },
+    empty: [{ generated: DAY, down: {}, sources: {} }],
     saysEmpty: "unknown",
     wrong: [
       ...NO_FILES,
@@ -463,7 +567,10 @@ const SITE_FILES: Reader[] = [
   {
     name: "coverage (coverage.json), a source that is gone",
     bad: "unknown",
-    good: { generated: DAY, down: { sst: { state: "removed" } }, sources: {} },
+    good: [
+      { generated: DAY, down: { sst: { state: "removed" } }, sources: {} },
+      { down: { sst: { state: "removed", since: DAY, note: "x" } } },
+    ],
     saysGood: "none",
     wrong: [
       ...[
@@ -485,8 +592,8 @@ const SITE_FILES: Reader[] = [
   {
     name: "time slots (slots.json)",
     bad: "unknown",
-    good: times({ [DAY]: "0000,0100" }),
-    empty: times({ [DAY]: "" }),
+    good: [times({ [DAY]: "0000,0100" }), times({ [DAY]: "0000", "2026-12-11": "" })],
+    empty: [times({ [DAY]: "" })],
     wrong: [
       ...NO_FILES,
       ...[
@@ -530,12 +637,25 @@ const words = (
 });
 const WORDS: Reader[] = [
   words("worldview-html", {
-    good: "<h1>Temperature</h1><p>What the satellite saw of the sea, day by day.</p>",
+    good: [
+      "<h1>Temperature</h1><p>What the satellite saw of the sea, day by day.</p>",
+      "What the satellite saw of the sea.\n",
+      `\n<!-- v2 --><div class="x"><p>What the satellite saw of <a href="https://x.test">the sea</a>.</p></div>`,
+    ],
     wrong: [{}, [], { title: "x" }, GPX],
     cutLooksWhole: "it is a piece of a page, without an end of its own",
   }),
   words("stac", {
-    good: { title: "T", description: "What the satellite saw." },
+    good: [
+      { title: "T", description: "What the satellite saw." },
+      {
+        type: "Collection",
+        stac_version: "1.0.0",
+        links: [],
+        description: "What the satellite saw.",
+        title: "T",
+      },
+    ],
     wrong: [{}, [], null, "text", 7, { description: "" }, { description: 7 }],
   }),
 ];
@@ -558,7 +678,7 @@ const BAD: Record<string, (reader: Reader) => (() => Response | Promise<Response
       ),
   ],
   "an empty body": () => [() => send("")],
-  "a file cut off half way": ({ good }) => [() => send(half(good))],
+  "a file cut off half way": ({ good }) => good.map((body) => () => send(half(body))),
   "data of the wrong shape": ({ wrong }) => wrong.map((body) => () => send(body)),
   "no answer at all": () => [() => new Promise<Response>(() => {})],
   "no connection": () => [() => Promise.reject(new TypeError("Failed to fetch"))],
@@ -574,9 +694,14 @@ describe.each([...LAYERS, ...FILES, ...POINTS, ...LIVE, ...SITE_FILES, ...WORDS]
     return reader.read(silent);
   };
 
-  it("with data, and with a true empty answer", async () => {
-    expect(await reads(() => send(reader.good))).toBe(reader.saysGood ?? "something");
-    if ("empty" in reader) expect(await reads(() => send(reader.empty))).toBe(reader.saysEmpty ?? "none");
+  it.each<[string, Body[] | undefined, Outcome]>([
+    ["with data", reader.good, reader.saysGood ?? "something"],
+    ["a true empty answer", reader.empty, reader.saysEmpty ?? "none"],
+    ["a file that does not say whether there is something", reader.unsure, "unknown"],
+  ])("%s", async (_what, bodies = [], expected) => {
+    const outcomes: string[] = [];
+    for (const [i, body] of bodies.entries()) outcomes.push(`${i}: ${await reads(() => send(body))}`);
+    expect(outcomes).toEqual(bodies.map((_, i) => `${i}: ${expected}`));
   });
 
   it.each(Object.entries(BAD))("%s", async (what, answersOf) => {
