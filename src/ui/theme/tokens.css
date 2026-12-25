@@ -91,7 +91,7 @@
   /* Behind a dialog, where nothing can be used. */
   --mp-dim: rgb(0 0 0 / 0.42);
   /* Round the part that the tour points at: that can still be used, so its text has to stay readable. */
-  --mp-dim-live: rgb(0 0 0 / 0.22);
+  --mp-dim-live: rgb(0 0 0 / 0.18);
 
   /* ---- Colours that mean the same in both themes ---- */
   /* Legend images from map servers mostly have black text on a white or clear background. */
