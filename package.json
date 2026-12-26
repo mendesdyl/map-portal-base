@@ -31,8 +31,7 @@
     "schemas",
     "scripts/check-config.mjs",
     "scripts/validate-config.mjs",
-    "NOTICE",
-    "THIRD-PARTY-NOTICES"
+    "NOTICE"
   ],
   "sideEffects": [
     "./src/ui/**",
