@@ -84,6 +84,8 @@ test("a layer that is removed while it loads leaves no message behind", async ({
 
 test("the site has the licence texts of what is in it", async ({ request }) => {
   const texts = await (await request.get("/licenses.md")).text();
-  for (const name of ["map-portal-base", "ol", "lit"])
+  // Only packages are listed. With BASE_SRC, to try a change of the base, the base is none.
+  const base = process.env.BASE_SRC ? [] : ["map-portal-base"];
+  for (const name of [...base, "ol", "lit"])
     expect(texts).toMatch(new RegExp(`^## ${name} - `, "m"));
 });
