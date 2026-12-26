@@ -3,10 +3,12 @@
 A map portal built on [Map Portal Base](https://github.com/mendesdyl/map-portal-base). You need Node 24 or newer.
 
 ```sh
-corepack enable
-pnpm install
-pnpm dev          # the portal on a local address, which it prints
+npx pnpm@12 install
+npx pnpm@12 dev     # the portal on a local address, which it prints
 ```
+
+`npx` comes with Node; it fetches pnpm, and asks before it does so the first time. The commands below are shorter with pnpm installed
+(`npm install --global pnpm`). Without it, write `npx pnpm@12` where they say `pnpm`.
 
 It shows a satellite picture of the day from NASA GIBS and a few made-up weather stations. Click a station to read its value.
 
@@ -43,3 +45,8 @@ minor version (0.3 to 0.4) may break something: its notes then say how to move. 
 checks. Commit `package.json` and `pnpm-lock.yaml`: the lockfile holds the hash of the file, and refuses any other.
 
 To try a change of the base before it is released, take it from its source: `BASE_SRC=../map-portal-base pnpm dev`.
+
+## Licence
+
+The starter is under the Apache License 2.0, like the base: see `LICENSE`. `pnpm build` writes the licence texts of everything that is inside
+your site to `dist/licenses.md`. They ask to be handed out with it, so publish that file too.

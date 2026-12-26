@@ -1,27 +1,71 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addressOf, commitsSince, notesOf, previousTag, problemsOf, readCommit } from "./release.mjs";
+import { addressOf, commitsSince, notesOf, previousRelease, problemsOf, readCommit } from "./release.mjs";
 
-const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+const { version, packageManager } = JSON.parse(readFileSync("package.json", "utf8"));
 
-it("the starter installs the version that package.json names", () => {
+describe("the starter", () => {
   const starter = JSON.parse(readFileSync("templates/starter/package.json", "utf8"));
-  expect(starter.dependencies["map-portal-base"]).toBe(addressOf(version));
+  it("installs the version that package.json names", () => {
+    expect(starter.dependencies["map-portal-base"]).toBe(addressOf(version));
+  });
+  it("has a licence, for it is handed out on its own too", () => {
+    expect(readFileSync("templates/starter/LICENSE", "utf8")).toBe(readFileSync("LICENSE", "utf8"));
+  });
+  it.each(["README.md", "CONTRIBUTING.md", "templates/starter/README.md"])(
+    "%s names the pnpm that is used, and nothing that Node 25 and later leave out",
+    (file) => {
+      const text = readFileSync(file, "utf8");
+      expect(starter.packageManager).toBe(packageManager);
+      const major = /^pnpm@(\d+)\./.exec(packageManager)?.[1];
+      expect(new Set(text.match(/npx pnpm[\w.@]*/g))).toEqual(new Set([`npx pnpm@${major}`]));
+      expect(text).not.toMatch(/corepack/i);
+    },
+  );
 });
 
-it("only the last job of the workflow may write, only for a tag, and it runs no code of the repository", () => {
+describe("the workflow", () => {
   const workflow = readFileSync(".github/workflows/release.yml", "utf8");
   const [before, publish] = workflow.split(/^ {2}publish:$/m);
-  expect(before).not.toMatch(/: write\b/);
-  expect(before).toMatch(/^permissions:\n {2}contents: read$/m);
-  expect(publish.match(/\w+: write\b/g)).toEqual(["contents: write"]);
-  expect(publish).toMatch(/^ {4}if: github\.event_name == 'push'$/m);
-  expect(publish).not.toMatch(/checkout|node |pnpm/);
-  // Nothing else starts it than a tag or a hand.
-  expect(/^on:\n([\s\S]+?)\n\n/m.exec(workflow)?.[1]).toBe('  push:\n    tags: ["v*"]\n  workflow_dispatch:');
+  /** The condition under which a command runs. */
+  const conditionOf = (command) =>
+    workflow.split(`- run: ${command}\n`)[1]?.match(/^ {8}if: (.+)$/m)?.[1] ?? "never found";
+
+  it("starts with a tag, or by hand as a dry run", () => {
+    expect(/^on:\n([\s\S]+?)\n\n/m.exec(workflow)?.[1]).toBe(
+      '  push:\n    tags: ["v*"]\n  workflow_dispatch:',
+    );
+    expect(conditionOf('node scripts/release.mjs verify --tag "$GITHUB_REF_NAME"')).toBe(
+      "github.event_name == 'push'",
+    );
+    expect(conditionOf("node scripts/release.mjs verify --dry-run")).toBe("github.event_name != 'push'");
+  });
+  it("does one thing after the other: verify, every check, the files, the release", () => {
+    const needs = [...workflow.matchAll(/^ {2}(\w+):\n(?: {4}name: .+\n)?(?: {4}needs: (.+)\n)?/gm)];
+    expect(needs.map(([, job, first]) => [job, first]).slice(-4)).toEqual([
+      ["verify", undefined],
+      ["checks", "verify"],
+      ["assets", "checks"],
+      ["publish", "assets"],
+    ]);
+    expect(before).toContain("uses: ./.github/workflows/ci.yml");
+  });
+  it("writes only in the last job, only for a tag, and runs no code of the repository there", () => {
+    expect(before).not.toMatch(/: write\b/);
+    expect(before).toMatch(/^permissions:\n {2}contents: read$/m);
+    expect(publish.match(/\w+: write\b/g)).toEqual(["contents: write"]);
+    expect(publish).toMatch(/^ {4}if: github\.event_name == 'push'$/m);
+    expect(publish).not.toMatch(/checkout|node |pnpm/);
+  });
+  it("compares the files with their hashes before it makes the release", () => {
+    expect([...publish.matchAll(/- run: (\S+ \S+ \S+)/g)].map(([, command]) => command)).toEqual([
+      "sha256sum --check --strict",
+      "gh release create",
+    ]);
+  });
 });
 
 describe("a repository with releases", () => {
@@ -50,8 +94,10 @@ describe("a repository with releases", () => {
       commit(`feat: for ${tag}`);
       git("tag", tag);
     }
-    git("push", "-q", "origin", "main", "--tags");
-    git("tag", "v0.99.0"); // never pushed
+    git("checkout", "-q", "-b", "side");
+    commit("fix: side");
+    git("tag", "v0.10.1");
+    git("checkout", "-q", "main");
     commit("fix: after");
     commit("feat(map)!: new\n\nBREAKING CHANGE: rename a\nto b.\n\nCo-Authored-By: x <x@example.org>");
     git("push", "-q", "origin", "main");
@@ -71,14 +117,44 @@ describe("a repository with releases", () => {
     setVersion("0.11.0");
   });
   it("cannot be released from a commit that is not on main", () => {
-    git("checkout", "-q", "-b", "side");
-    commit("feat: side");
+    git("checkout", "-q", "side");
     expect(problemsOf("v0.11.0", dir)).toEqual([expect.stringMatching(/^the commit \w+ is not on main$/)]);
     git("checkout", "-q", "main");
   });
-  it("finds the release before it: by number, and only what is on GitHub", () => {
-    expect(previousTag("v0.11.0", dir)).toBe("v0.10.0");
-    expect(previousTag("v0.10.0", dir)).toBe("v0.9.0");
+  it("stops the workflow with an error, and a dry run without one", () => {
+    // The script as it is, in this repository.
+    for (const file of ["release.mjs", "package/main.mjs"])
+      cpSync(path.join("scripts", file), path.join(dir, "scripts", file));
+    const verify = (...args) =>
+      spawnSync(process.execPath, ["scripts/release.mjs", "verify", ...args], { cwd: dir, encoding: "utf8" });
+    expect(verify("--tag", "v0.11.0")).toMatchObject({ status: 0, stderr: "" });
+    expect(verify("--tag", "v0.12.0")).toMatchObject({
+      status: 1,
+      stderr: "No release: the tag is v0.12.0, but package.json says 0.11.0\n",
+    });
+    expect(verify("--tag", "v0.12.0", "--dry-run")).toMatchObject({
+      status: 0,
+      stderr: expect.stringMatching(/^A real release would stop: the tag/),
+    });
+    git("checkout", "-q", "side");
+    expect(verify("--tag", "v0.11.0").status).toBe(1);
+    git("checkout", "-q", "main");
+  });
+  it("finds the release before it by number", () => {
+    const releases = ["v0.10.0", "v0.9.0", "nightly"];
+    expect(previousRelease("v0.11.0", releases, dir)).toBe("v0.10.0");
+    expect(previousRelease("v0.11.0", [...releases, "v0.11.0"], dir)).toBe("v0.10.0");
+    expect(previousRelease("v0.10.0", releases, dir)).toBe("v0.9.0");
+    expect(previousRelease("v0.11.0", [], dir)).toBeUndefined();
+  });
+  it("takes no tag for a release: the notes after one that failed have its changes too", () => {
+    const previous = previousRelease("v0.11.0", ["v0.9.0"], dir);
+    expect(previous).toBe("v0.9.0");
+    expect(commitsSince(previous, dir).map(({ subject }) => subject)).toContain("feat: for v0.10.0");
+  });
+  it("leaves out a release that this commit does not come after, and stops at one whose tag is not here", () => {
+    expect(previousRelease("v0.11.0", ["v0.10.0", "v0.10.1"], dir)).toBe("v0.10.0"); // v0.10.1 is on side
+    expect(() => previousRelease("v0.11.0", ["v0.10.0", "v0.10.9"], dir)).toThrow("v0.10.9");
   });
   it("reads the commits since", () => {
     expect(commitsSince("v0.10.0", dir).map(readCommit)).toEqual([

@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { inlineCss, reachable, withExtension } from "./build.mjs";
+import { inlineCss, notices, reachable, withExtension } from "./build.mjs";
 import { problemsOf } from "./check.mjs";
 
 describe("reachable", () => {
@@ -66,6 +66,12 @@ describe("the style sheet", () => {
     expect(css).toMatch(/^\/\* a \*\/\n[\s\S]*\.ol-box[\s\S]*b \{\}\na \{\}\n$/);
     expect(inlineCss("src/theme.css")).not.toContain("@import");
   });
+});
+
+it("the notices have the licence of OpenLayers in full, whose styles are in the package", () => {
+  const licence = readFileSync("node_modules/ol/LICENSE.md", "utf8");
+  expect(licence).toContain("Redistributions in binary form must reproduce the above copyright notice");
+  expect(notices()).toContain(licence);
 });
 
 describe("a packed base", () => {

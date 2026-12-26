@@ -81,3 +81,9 @@ test("a layer that is removed while it loads leaves no message behind", async ({
   await waitForRender(page);
   await expect(messages(page)).toHaveCount(0);
 });
+
+test("the site has the licence texts of what is in it", async ({ request }) => {
+  const texts = await (await request.get("/licenses.md")).text();
+  for (const name of ["map-portal-base", "ol", "lit"])
+    expect(texts).toMatch(new RegExp(`^## ${name} - `, "m"));
+});

@@ -5,10 +5,10 @@ Thanks for helping. This is a static, provider-neutral map portal that other sit
 
 ## Set up
 
-You need Node 24 or newer. pnpm is pinned by the `packageManager` field in `package.json`, so use corepack:
+You need Node 24 or newer, and pnpm: `npm install --global pnpm`, or write `npx pnpm@12` where a command says `pnpm`. Either way the version
+in the `packageManager` field of `package.json` is used.
 
 ```
-corepack enable
 pnpm install
 pnpm dev          # local dev server
 ```
@@ -56,7 +56,7 @@ the folder you are changing.
 
 ## Workflow
 
-- `main` is protected: changes arrive by pull request, and the `check` CI job must pass. It is green only when every other job succeeded.
+- Changes reach `main` by pull request only, and only when the CI job `check` is green, which it is when every other job succeeded.
 - Work on a branch (`feat/legend-units`, `fix/date-clamp`), keep commits small (one logical change each) and write
   them as [Conventional Commits](https://www.conventionalcommits.org/) (`feat(time): ...`, `fix(url): ...`,
   `test(map): ...`, `docs: ...`). Commits must be signed.

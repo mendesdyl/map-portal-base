@@ -15,7 +15,8 @@ import { isMain } from "./package/main.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const OUT = path.join(root, "release");
-const REPO = "https://github.com/mendesdyl/map-portal-base";
+const NAME = "mendesdyl/map-portal-base";
+const REPO = `https://github.com/${NAME}`;
 const STARTER = "map-portal-starter.tgz";
 
 /** The version has one place, package.json. */
@@ -32,7 +33,9 @@ const isAncestor = (git, commit, of) => {
   try {
     git("merge-base", "--is-ancestor", commit, of);
     return true;
-  } catch {
+  } catch (e) {
+    // 1 is git's "no". Anything else means that it does not know, such as a tag that was not fetched.
+    if (e.status !== 1) throw e;
     return false;
   }
 };
@@ -50,13 +53,25 @@ export function problemsOf(tag, dir = root) {
   return problems;
 }
 
-/** The release before `tag`: the newest one on GitHub that this commit comes after. Tags kept only here do not count. */
-export function previousTag(tag, dir = root) {
+/** The tags of the releases on GitHub. Fails without an answer: "none" would mean that this is the first release. */
+const releasesOnGitHub = () =>
+  JSON.parse(
+    execFileSync(
+      "gh",
+      ["release", "list", "--repo", NAME, "--exclude-drafts", "--limit", "1000", "--json", "tagName"],
+      { encoding: "utf8" },
+    ),
+  ).map((release) => release.tagName);
+
+/**
+ * The release before `tag`: the newest of `releases` that this commit comes after. A tag alone does not count: when its
+ * release failed, nobody was told of its changes, so they belong in the next notes.
+ */
+export function previousRelease(tag, releases, dir = root) {
   const git = gitIn(dir);
-  const tags = git("ls-remote", "--tags", "--refs", "origin", "v*");
-  return [...tags.matchAll(/^(\w+)\trefs\/tags\/(v\d+\.\d+\.\d+)$/gm)]
-    .filter(([, commit, name]) => name !== tag && isAncestor(git, commit, "HEAD"))
-    .map(([, , name]) => name)
+  return releases
+    .filter((name) => /^v\d+\.\d+\.\d+$/.test(name) && name !== tag)
+    .filter((name) => isAncestor(git, `refs/tags/${name}`, "HEAD"))
     .sort(new Intl.Collator("en", { numeric: true }).compare)
     .at(-1);
 }
@@ -121,7 +136,7 @@ function makeAssets() {
   );
   const sums = files.map((file) => `${sha256(file)}  ${path.basename(file)}\n`);
   writeFileSync(path.join(OUT, "SHA256SUMS"), sums.join(""));
-  const previous = previousTag(`v${version}`);
+  const previous = previousRelease(`v${version}`, releasesOnGitHub());
   const commits = previous ? commitsSince(previous) : [];
   const notes = notesOf({ version, sha256: sha256(tarball), previous, commits });
   writeFileSync(path.join(OUT, "notes.md"), notes);

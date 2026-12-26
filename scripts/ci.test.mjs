@@ -48,6 +48,18 @@ describe("the job check", () => {
   });
 });
 
+it("a command that fails, or that did not run, turns its job red", () => {
+  const release = readFileSync(".github/workflows/release.yml", "utf8");
+  const others = ci.replace(check, "");
+  const commands = [...(others + release).matchAll(/- run: (.*)$/gm)].map(([, command]) => command);
+  expect(commands.length).toBeGreaterThan(20);
+  // "pnpm test || true" is green, and so is "pnpm test; echo done". Of a pipe only the last part counts.
+  for (const command of commands) expect(command).not.toMatch(/[|;&]/);
+  // A step that is left out is green too. Only what comes after a failure may have a condition.
+  const conditions = [...others.matchAll(/^ +if: (.+)$/gm)].map(([, condition]) => condition);
+  for (const condition of conditions) expect(condition).toMatch(/^failure\(\)/);
+});
+
 it("every browser test runs in one of the jobs", () => {
   const commands = [...ci.matchAll(/((?:--project \w+ ?)+)(?:--shard (\d+)\/(\d+))?$/gm)];
   const parts = Map.groupBy(commands, ([, projects]) => projects);

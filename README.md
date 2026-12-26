@@ -20,14 +20,14 @@ This is not an official product of NOAA, NASA or Esri. It is not affiliated with
 
 ## Start a portal of your own
 
-You need Node 24 or newer. The starter is a small portal in a folder of its own, which installs this base as a package:
+You need Node 24 or newer, and nothing else: `npx`, which comes with it, fetches pnpm and asks before it does so the first time. The starter is a small
+portal in a folder of its own, which installs this base as a package:
 
 ```sh
 curl -fL https://github.com/mendesdyl/map-portal-base/releases/latest/download/map-portal-starter.tgz | tar xz
 cd my-portal
-corepack enable
-pnpm install
-pnpm dev
+npx pnpm@12 install
+npx pnpm@12 dev
 ```
 
 Its [README](templates/starter/README.md) says what to change to make it yours, and how to update the base later. What you may import from
@@ -38,19 +38,19 @@ Without a release, or to try a change of the base, make the package yourself:
 ```sh
 git clone https://github.com/mendesdyl/map-portal-base.git
 cd map-portal-base
-corepack enable
-pnpm install
-pnpm package
+npx pnpm@12 install
+npx pnpm@12 package
 cp -R templates/starter ../my-portal
 cd ../my-portal
-pnpm add ../map-portal-base/release/map-portal-base-*.tgz
-pnpm dev
+npx pnpm@12 add ../map-portal-base/release/map-portal-base-*.tgz
+npx pnpm@12 dev
 ```
 
 ## Work on the base
 
+Install pnpm once with `npm install --global pnpm`, or write `npx pnpm@12` where it says `pnpm`. Either way the version that `package.json` names is used.
+
 ```sh
-corepack enable
 pnpm install
 pnpm dev        # the demo on a local dev server
 pnpm check      # format, types, lint, unit tests

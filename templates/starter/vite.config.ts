@@ -5,5 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   base: process.env.BASE_PATH ?? "/",
   plugins: [mapPortal()],
+  // The licences of what is inside the site ask for their texts to come along: https://your.site/licenses.md
+  build: { license: { fileName: "licenses.md" } },
   test: { include: ["src/**/*.test.ts"] },
 });

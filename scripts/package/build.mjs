@@ -122,7 +122,7 @@ function compile() {
 }
 
 /** Whose work is inside the package itself, with the licences that ask to come along. */
-const notices = () => `This package contains work of others:
+export const notices = () => `This package contains work of others:
 
 - lib/theme.css begins with the style sheet of OpenLayers (https://openlayers.org/), under the licence below.
 - lib/src/ui/icons.js has shapes of Material Icons (https://github.com/google/material-design-icons), under the
