@@ -7,6 +7,8 @@ import {
   crossChecks,
   readerChecks,
   DATE_TOKENS,
+  gridChecks,
+  projectionAdvice,
   serviceChecks,
   timeChecks,
   toolkitChecks,
@@ -16,7 +18,9 @@ import {
   validate,
   WINDOW_TOKENS,
   withSource,
+  WORLDS,
 } from "./validate-config.mjs";
+import { worldOf } from "../src/core/projection";
 import * as template from "../src/time/template";
 
 const base = () =>
@@ -299,6 +303,83 @@ describe("timeChecks", () => {
   });
 });
 
+describe("projections and tile grids", () => {
+  const HALF = 20037508.342789244;
+  const degrees = {
+    origin: [-180, 90],
+    extent: [-180, -90, 180, 90],
+    levels: 7,
+    zoomOffset: 0,
+    resolution: 0.5625,
+  };
+  const metres = { origin: [-HALF, HALF], extent: [-HALF, -HALF, HALF, HALF], levels: 7, zoomOffset: 0 };
+  const files = (source, more = {}) => {
+    const app = { layerFiles: ["a.json"], ...more };
+    return [
+      app,
+      new Map([
+        ["app.json", app],
+        ["a.json", { layers: [{ id: "x", source }] }],
+      ]),
+    ];
+  };
+  const inDegrees = { type: "gibs-wmts", projection: "EPSG:4326", tileSize: 512, maxZoom: 6, grid: degrees };
+  const grid = (change, source = inDegrees) =>
+    gridChecks(...files({ ...source, grid: { ...source.grid, ...change } })).join("\n");
+
+  it("knows the worlds that the map draws", () => {
+    for (const [code, world] of Object.entries(WORLDS))
+      world.forEach((v, i) => expect(v).toBeCloseTo(worldOf(code).extent[i], 6));
+  });
+
+  it("accepts the usual tiles, a grid in either projection, and one that reaches over the edge", () => {
+    expect(gridChecks(...files({ type: "xyz-time", projection: "EPSG:4326", tileSize: 512 }))).toEqual([]);
+    expect(grid({})).toBe("");
+    expect(grid({ extent: [-180, -198, 396, 90], resolution: undefined })).toBe("");
+    expect(grid({}, { type: "gibs-wmts", maxZoom: 6, grid: metres })).toBe("");
+    expect(grid({ extent: [1e6, 5e6, 1.2e6, 5.3e6] }, { type: "xyz-time", grid: metres })).toBe("");
+  });
+
+  it.each([
+    [
+      { extent: metres.extent, origin: metres.origin },
+      "extent: [",
+      "is not in degrees, the units of EPSG:4326",
+    ],
+    [{ extent: [-180, 90, 180, -90] }, "extent: goes from left to right", "[left, bottom, right, top]"],
+    [{ origin: [-180, -90] }, "origin: [-180,-90]", "not the top left corner"],
+    [{ resolution: 156543 }, "resolution: 156543", "is not in degrees per pixel"],
+    [{ levels: 9 }, "levels: 9 levels go from 0 to 8", "but maxZoom is 6"],
+  ])("refuses a grid in degrees that cannot be: %o", (change, ...parts) => {
+    for (const part of ["a.json x: grid.", ...parts]) expect(grid(change)).toContain(part);
+  });
+
+  it("refuses degrees in a grid of metres, also of a basemap and a replacement", () => {
+    const source = { type: "xyz-time", projection: "EPSG:3857", grid: { ...degrees } };
+    expect(grid({}, source)).toContain("is not in metres, the units of EPSG:3857");
+    const [app, docs] = files({ type: "kml" }, { basemaps: [{ id: "b", maxZoom: 6, grid: degrees }] });
+    docs.get("a.json").layers[0].fallbacks = [{ source }];
+    expect(gridChecks(app, docs).map((e) => e.split(":")[0])).toEqual([
+      "app.json basemap b",
+      "a.json x fallbacks[0]",
+    ]);
+  });
+
+  it("advises against tiles in another projection than the map's, and says so of nothing else", () => {
+    const basemaps = [{ id: "b" }, { id: "c", projection: "EPSG:4326" }];
+    const named = (source, map) =>
+      projectionAdvice(...files(source, { basemaps, ...(map ? { map: { projection: map } } : {}) })).map(
+        (a) => a.split(":")[0],
+      );
+    expect(named(inDegrees)).toEqual(["app.json basemap c", "a.json x"]);
+    expect(named(inDegrees, "EPSG:4326")).toEqual(["app.json basemap b"]);
+    // These are asked for in the projection of the map, whatever it is.
+    for (const type of ["arcgis-image", "arcgis-mapserver", "arcgis-featureserver", "kml", "pins"])
+      expect(named({ type }, "EPSG:4326"), type).toEqual(["app.json basemap b"]);
+    expect(named({ type: "arcgis-mapserver", tiled: true }, "EPSG:4326")).toContain("a.json x");
+  });
+});
+
 describe("readerChecks", () => {
   const app = { layerFiles: ["a.json"] };
   const docs = (parser) =>
@@ -466,6 +547,26 @@ describe("what a portal adds to the config", () => {
     );
     await writeFile(views, JSON.stringify({ $schema: "../schemas/views.schema.json", views: [] }));
     expect((await validate({ configDir, schemas })).errors).toEqual([]);
+  });
+
+  it("the projection of the map, and advice about each layer in the other one", async () => {
+    expect(await validate({ configDir })).toMatchObject({ errors: [], advice: [] });
+    await edit("app.json", (app) => (app.map = { projection: "EPSG:4326" }));
+    const { errors, advice } = await validate({ configDir });
+    expect(errors).toEqual([]);
+    expect(advice.join("\n")).toContain("layers/gridded.json sst-mur: its tiles are in EPSG:3857");
+    await edit("layers/gridded.json", ({ layers }) => {
+      const { source } = layers.find((l) => l.id === "sst-mur");
+      const grid = { origin: [-180, 90], extent: [-180, -90, 180, 90], levels: 8, zoomOffset: 0 };
+      Object.assign(source, { projection: "EPSG:4326", tileSize: 512, grid, maxZoom: 7 });
+    });
+    const better = await validate({ configDir });
+    expect(better.errors).toEqual([]);
+    expect(better.advice.join("\n")).not.toContain("sst-mur");
+    await edit("app.json", (app) => (app.map = { projection: "EPSG:32633" }));
+    expect((await validate({ configDir })).errors.join()).toContain(
+      "app.json/map/projection: must be equal to one",
+    );
   });
 
   it("the command says what is wrong and fails, also when it is started through a link", async () => {

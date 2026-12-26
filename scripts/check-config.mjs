@@ -30,7 +30,7 @@ async function main() {
     },
   });
   if (values.help) return console.log(HELP);
-  const { errors, files } = await validate({
+  const { errors, advice, files } = await validate({
     configDir: path.resolve(values.config),
     sources: values.source,
     readers: values.reader,
@@ -38,6 +38,7 @@ async function main() {
     appFields: values.app,
     schemas: values.schema,
   });
+  for (const a of advice) console.log(`Advice: ${a}`);
   if (!errors.length) return console.log(`Config OK: ${files} files`);
   console.error(`Config invalid (${errors.length} problem${errors.length === 1 ? "" : "s"}):`);
   for (const e of errors.slice(0, 200)) console.error(`  - ${e}`);
