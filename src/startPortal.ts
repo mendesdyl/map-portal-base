@@ -195,7 +195,10 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     const search = urlSync ? window.location.search : "";
     const fields = registry.urlFields();
     const initial = stateFromUrl(search, defaultState(config), config, undefined, fields);
-    const store = createStore(applyLatestDate(initial, latest, hasDate(search), config));
+    // Whoever changes the state cannot answer for all who follow it, and thrown there an error would reach the console
+    // as it is, with the address it quotes.
+    const listenerBroke = (e: unknown) => report("Something that follows the portal's state", e);
+    const store = createStore(applyLatestDate(initial, latest, hasDate(search), config), listenerBroke);
     if (urlSync) undo.push(startUrlSync(store, config, { fields }));
 
     const status = createStatusBus(5, clean);

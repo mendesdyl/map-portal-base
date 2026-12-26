@@ -925,6 +925,18 @@ describe("the user's key in an error of a feature", () => {
     ],
     ["an address field", (api) => api.urlField({ key: "bad", encode: () => "", decode: boom }), () => {}],
     [
+      "something that follows the state",
+      () => {},
+      ({ ctx }) => {
+        ctx.store.subscribe(boom);
+        const heard = vi.fn();
+        ctx.store.subscribe(heard);
+        // Nobody catches what comes out of an update: thrown, it would reach the console as it is.
+        expect(() => add(ctx, "bad2")).not.toThrow();
+        expect(heard, "the others still hear of the change").toHaveBeenCalled();
+      },
+    ],
+    [
       "cleaning up",
       (api) => api.source("frail2", () => ({ layer: new VectorLayer(), update() {}, dispose: boom })),
       ({ ctx }) => {
