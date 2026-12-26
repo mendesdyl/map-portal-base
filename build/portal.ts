@@ -13,8 +13,8 @@ import {
 } from "./gtm.ts";
 
 const NAME = "map-portal-base";
-/** Packages that both the base and a portal's own features import. A page with two copies of one breaks quietly. */
-const SHARED = ["ol", "lit"];
+/** Packages that a portal shares with its features, which may come from packages of their own. Two copies break a page. */
+const SHARED = ["ol", "lit", NAME];
 
 export interface MapPortalOptions {
   /** The folder with app.json. Its title and description go into %APP_TITLE% and %APP_DESCRIPTION% of index.html. */
@@ -76,7 +76,7 @@ export function sourceOf(from: string | undefined, root = process.cwd()): UserCo
 
 /** What is wrong with a built page that has these modules, or nothing. */
 export function problemIn(modules: readonly string[]): string | undefined {
-  for (const name of ["ol", "lit-html", "@lit/reactive-element"]) {
+  for (const name of [NAME, "ol", "lit-html", "@lit/reactive-element"]) {
     const copies = new Set(
       modules.flatMap(
         (id) => new RegExp(`^(.*/node_modules/${name})/`).exec(id.replaceAll("\\", "/"))?.[1] ?? [],
@@ -85,7 +85,8 @@ export function problemIn(modules: readonly string[]): string | undefined {
     if (copies.size > 1)
       return (
         `two copies of ${name} in one page, which breaks quietly:\n  ${[...copies].join("\n  ")}\n` +
-        `Give the portal's package.json one version of "ol" and "lit", in the range that ${NAME} asks for.`
+        `Give the portal's package.json one version of ${SHARED.map((n) => `"${n}"`).join(", ")}, and let the packages ` +
+        `of its features ask for them as peer dependencies.`
       );
   }
   if (
