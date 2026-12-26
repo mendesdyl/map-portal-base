@@ -152,7 +152,21 @@ export interface ContactConfig {
   url: string;
 }
 
-export interface AppConfig {
+/**
+ * The fields that a portal adds to app.json. It says what they are, once, and then reads them from `config.app` like
+ * any other. The config check wants the same from their schema (`--app-fields`):
+ *
+ *     declare module "map-portal-base" {
+ *       interface OwnAppFields { flights?: { file: string } }
+ *     }
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- a portal fills it
+export interface OwnAppFields {}
+/** The same for the fields that a portal adds to its layers (`--layer-fields`), which it reads from the LayerConfig. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- a portal fills it
+export interface OwnLayerFields {}
+
+export interface AppConfig extends OwnAppFields {
   title: string;
   shortTitle: string;
   /** The page's description for search engines and link previews. Read at build time. */
@@ -299,7 +313,7 @@ export interface PopupConfig {
 /** How the provider processed the data: near real-time, or standard (science quality, reanalysis, reprocessed). */
 export type DataType = "NRT" | "STD";
 
-interface LayerBase {
+interface LayerBase extends OwnLayerFields {
   /** Feature popup settings; `false` turns the popup off. See PopupConfig. */
   popup?: PopupConfig | false;
   id: string;

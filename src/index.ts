@@ -109,6 +109,8 @@ export type {
   LayerInstance,
   LayerSource,
   LonLat,
+  OwnAppFields,
+  OwnLayerFields,
   ProjectionCode,
   SourceTraits,
   Tiling,
