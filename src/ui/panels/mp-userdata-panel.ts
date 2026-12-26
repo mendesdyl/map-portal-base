@@ -2,9 +2,10 @@
 // draw points with an icon and track lines, and export it all. Everything stays in this browser; nothing is
 // uploaded. The drop target is the map itself (see map/userData.ts) and this panel; the file picker is the
 // keyboard path for both. The panel holds only UI state; the layers live in services/userDataStore.ts.
+import { isNarrow } from "../theme/size";
 import { css, html, nothing, svg } from "lit";
 import { MpElement } from "../base";
-import type { MarkerChoice } from "../../map/userData";
+import { FALLBACK_COLOUR, type MarkerChoice } from "../../map/userData";
 import { icon } from "../icons";
 import { hideDrawerForDrawing } from "../tools/dataAccessState";
 import { UserDataElement } from "../tools/userDataBase";
@@ -127,7 +128,7 @@ export class MpUserDataPanel extends UserDataElement {
     if (!t || !marker) return;
     if (t.isDrawing() === kind) return t.cancelDraw();
     // Phones: the drawer covers the map, so close it and draw one item, then bring it back.
-    const phone = window.matchMedia?.("(max-width: 640px)").matches ?? false;
+    const phone = isNarrow(this.ctx.scope);
     const restore = phone ? hideDrawerForDrawing(this.ctx) : () => {};
     t.draw(kind, marker, { once: phone });
     if (phone) {
@@ -158,7 +159,7 @@ export class MpUserDataPanel extends UserDataElement {
     const t = this.tools;
     const m = this.marker;
     if (!t || !m) return nothing;
-    const colour = t.cfg.colors.find((c) => c.id === m.color)?.value ?? "#1a73e8";
+    const colour = t.cfg.colors.find((c) => c.id === m.color)?.value ?? FALLBACK_COLOUR;
     return html`<fieldset>
       <legend>Point icon</legend>
       <div class="icons">
@@ -439,17 +440,17 @@ export class MpUserDataPanel extends UserDataElement {
         display: block;
       }
       .wrap {
-        padding: 8px 12px 20px;
+        padding: 2px 18px 20px;
         display: grid;
         gap: 14px;
         font-size: 13px;
       }
       .wrap.over {
-        outline: 3px dashed var(--mp-accent);
+        outline: 3px dashed var(--mp-accent-mark);
         outline-offset: -3px;
       }
       .pad {
-        padding: 16px;
+        padding: 16px 18px;
       }
       h3 {
         margin: 0 0 6px;
@@ -460,15 +461,16 @@ export class MpUserDataPanel extends UserDataElement {
       }
       .privacy {
         padding: 8px 10px;
-        border-radius: 8px;
-        background: var(--mp-accent-bg);
+        border: 1px solid var(--mp-well-line);
+        border-radius: var(--mp-r-field);
+        background: var(--mp-well);
       }
       .small {
         font-size: 12px;
       }
       .drop {
-        border: 2px dashed var(--mp-border);
-        border-radius: 10px;
+        border: 2px dashed var(--mp-field-line);
+        border-radius: var(--mp-r-well);
         padding: 10px;
         margin-block-end: 10px;
         display: grid;
@@ -483,15 +485,14 @@ export class MpUserDataPanel extends UserDataElement {
       input[type="text"] {
         flex: 1;
         min-inline-size: 0;
-        padding: 6px 8px;
-        border-radius: 8px;
-        border: 1px solid var(--mp-border);
-        background: var(--mp-surface);
       }
       .row {
         display: flex;
         gap: 6px;
         align-items: center;
+      }
+      .row + .small {
+        margin-block-start: 6px;
       }
       .wrapbtn {
         flex-wrap: wrap;
@@ -541,9 +542,9 @@ export class MpUserDataPanel extends UserDataElement {
         display: grid;
         place-items: center;
         block-size: 40px;
-        border: 1px solid var(--mp-border);
+        border: 1px solid var(--mp-line);
         border-radius: 8px;
-        background: var(--mp-surface-2);
+        background: var(--mp-well);
         color: var(--mp-fg);
       }
       .face svg {
@@ -551,8 +552,8 @@ export class MpUserDataPanel extends UserDataElement {
         block-size: 24px;
       }
       input:checked + .face {
-        border-color: var(--mp-accent);
-        box-shadow: 0 0 0 2px var(--mp-accent);
+        border-color: var(--mp-accent-mark);
+        box-shadow: 0 0 0 2px var(--mp-accent-mark);
         background: var(--mp-accent-bg);
       }
       input:focus-visible + .face,
@@ -574,12 +575,12 @@ export class MpUserDataPanel extends UserDataElement {
         inline-size: 32px;
         block-size: 32px;
         border-radius: 50%;
-        border: 2px solid var(--mp-border);
+        border: 2px solid var(--mp-line);
       }
       input:checked + .chip {
         border-color: var(--mp-fg);
         box-shadow:
-          0 0 0 2px var(--mp-bg),
+          0 0 0 2px var(--mp-tint),
           0 0 0 4px var(--mp-fg);
       }
       .size {
@@ -601,12 +602,7 @@ export class MpUserDataPanel extends UserDataElement {
       }
       .btn[aria-pressed="true"] {
         background: var(--mp-accent-bg);
-        border-color: var(--mp-accent);
-        color: var(--mp-accent);
-      }
-      .btn:disabled {
-        opacity: 0.5;
-        cursor: default;
+        border-color: var(--mp-accent-mark);
       }
       ul {
         list-style: none;
@@ -618,10 +614,10 @@ export class MpUserDataPanel extends UserDataElement {
         gap: 6px;
       }
       .layers > li {
-        border: 1px solid var(--mp-border);
-        border-radius: 10px;
+        border-radius: var(--mp-r-well);
         padding: 4px;
-        background: var(--mp-surface-2);
+        border: 1px solid var(--mp-well-line);
+        background: var(--mp-well);
       }
       .lrow {
         display: flex;
@@ -641,7 +637,7 @@ export class MpUserDataPanel extends UserDataElement {
         align-items: center;
         justify-content: space-between;
       }
-      @media (max-width: 640px) {
+      @media (pointer: coarse) {
         .btn,
         .icon-btn {
           min-block-size: 44px;

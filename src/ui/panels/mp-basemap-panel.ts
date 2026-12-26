@@ -43,7 +43,7 @@ export class MpBasemapPanel extends MpElement {
       fieldset {
         border: 0;
         margin: 0;
-        padding: 8px;
+        padding: 0 9px 12px;
         display: grid;
         gap: 4px;
       }
@@ -52,7 +52,7 @@ export class MpBasemapPanel extends MpElement {
         gap: 10px;
         align-items: flex-start;
         padding: 8px;
-        border-radius: 8px;
+        border-radius: var(--mp-r-field);
         cursor: pointer;
         font-size: 14px;
       }
@@ -60,8 +60,7 @@ export class MpBasemapPanel extends MpElement {
         background: var(--mp-hover);
       }
       .opt input {
-        accent-color: var(--mp-accent);
-        margin-block-start: 3px;
+        margin-block-start: 1px; /* level with the first line */
       }
       small {
         display: block;

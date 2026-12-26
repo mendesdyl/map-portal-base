@@ -3,7 +3,9 @@ import OlMap from "ol/Map";
 import View from "ol/View";
 import LayerGroup from "ol/layer/Group";
 import { defaults as defaultControls, ScaleLine } from "ol/control";
+import DragPan from "ol/interaction/DragPan";
 import { defaults as defaultInteractions } from "ol/interaction/defaults";
+import Kinetic from "ol/Kinetic";
 import { fromLonLat, toLonLat } from "ol/proj";
 import { runAll } from "../core/cleanup";
 import type { Store } from "../core/store";
@@ -27,12 +29,31 @@ export interface MapApi {
   destroy(): void;
 }
 
+/** A sign for a zoom button. As a letter it would be as thin or as low as the font of the system has it. */
+function sign(d: string): HTMLElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "21");
+  svg.setAttribute("height", "21");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "currentColor");
+  svg.append(path);
+  const label = document.createElement("span");
+  label.append(svg);
+  return label;
+}
+
 export function createMap(
   target: HTMLElement,
   config: Config,
   store: Store<AppState>,
   ctx: LayerContext,
   scope: Scope,
+  /** The user wants no movement: the view goes where it is sent at once, and stops when a drag ends. */
+  still: () => boolean = () => false,
 ): MapApi {
   const { app } = config;
   const s = store.get();
@@ -43,6 +64,15 @@ export function createMap(
     maxZoom: app.view.maxZoom,
     constrainResolution: false,
   });
+  // Every animation of the view goes through this one method: ours, the zoom buttons', the wheel's and the keys'.
+  const animate = view.animateInternal.bind(view);
+  view.animateInternal = (...steps) =>
+    animate(...steps.map((s) => (typeof s === "object" && still() ? { ...s, duration: 0 } : s)));
+  const kinetic = new Kinetic(-0.005, 0.05, 100); // OpenLayers' own values
+  const glides = kinetic.end.bind(kinetic);
+  kinetic.end = () => !still() && glides();
+  const interactions = defaultInteractions({ onFocusOnly: false, dragPan: false });
+  interactions.insertAt(0, new DragPan({ kinetic }));
   const dataGroup = new LayerGroup({ zIndex: 100, properties: { role: "data" } });
   const { basemap, labels, dispose: unsubBasemap } = createBasemapLayers(app, store);
   const map = new OlMap({
@@ -50,14 +80,21 @@ export function createMap(
     view,
     layers: [basemap, dataGroup, labels],
     // Credits are shown by <mp-attribution> ("Source: …"), not by OL's Attribution control.
-    controls: defaultControls({ attribution: false, rotate: false, zoom: true }).extend([
+    controls: defaultControls({
+      attribution: false,
+      rotate: false,
+      zoomOptions: {
+        zoomInLabel: sign("M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"),
+        zoomOutLabel: sign("M5 11h14v2H5z"),
+      },
+    }).extend([
       new ScaleLine({ units: "metric", className: "mp-scale-metric" }),
       new ScaleLine({ units: "imperial", className: "mp-scale-imperial" }),
     ]),
     // OL's Map defaults to onFocusOnly interactions, which (because the map has a tabindex for keyboard
     // users) makes the first mouse drag do nothing. Pointer gestures always work; keyboard pan/zoom
     // still only react when the map is focused, since key events target the map element.
-    interactions: defaultInteractions({ onFocusOnly: false }),
+    interactions,
     // Above OL's 16: tiles held for a capped host (tileFocus) occupy slots without using a
     // connection, and must not starve the basemap and other fast hosts.
     maxTilesLoading: 32,

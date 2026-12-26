@@ -27,7 +27,7 @@ import type { AppContext } from "../context";
 import "../mp-float-window";
 import type { MpFloatWindow } from "../mp-float-window";
 import { isRepainted } from "../registry";
-import { buildPaletteBar, gradientCss, paletteColors } from "./paletteBar";
+import { buildPaletteBar, gradientCss, paletteColors, SERVER_COLOUR } from "./paletteBar";
 import { renderUnits, unitLabel, unitStyles } from "../tooltip";
 import {
   COMMIT_DELAY_MS,
@@ -451,9 +451,9 @@ export class MpPaletteWindow extends MpElement {
   private renderCap(side: "below" | "above", inst: LayerInstance, colors: string[]) {
     if (!this.repainted || this.geometry()?.cropMode) return nothing;
     const mode = effectiveOutside(this.cfg, inst)[side];
-    const end = (side === "below" ? colors[0] : colors[colors.length - 1]) ?? "#000000";
+    const end = (side === "below" ? colors[0] : colors[colors.length - 1]) ?? SERVER_COLOUR;
     const cls = mode === "transparent" ? "cap checker" : "cap";
-    const bg = mode === "extend" ? end : mode === "default" ? "#000000" : "";
+    const bg = mode === "extend" ? end : mode === "default" ? SERVER_COLOUR : "";
     return html`<span
       class="${cls} ${side}"
       aria-hidden="true"
@@ -531,7 +531,7 @@ export class MpPaletteWindow extends MpElement {
                   <div class="seg cut" style=${`left:${hi}%;width:${100 - hi}%`}></div>`
               : html`<div
                     class="seg"
-                    style=${`left:0;width:${lo}%;background:${colors[0] ?? "var(--mp-surface-3)"}`}
+                    style=${`left:0;width:${lo}%;background:${colors[0] ?? "var(--mp-well)"}`}
                   ></div>
                   <div
                     class="seg"
@@ -539,7 +539,7 @@ export class MpPaletteWindow extends MpElement {
                   ></div>
                   <div
                     class="seg"
-                    style=${`left:${hi}%;width:${100 - hi}%;background:${colors[colors.length - 1] ?? "var(--mp-surface-3)"}`}
+                    style=${`left:${hi}%;width:${100 - hi}%;background:${colors[colors.length - 1] ?? "var(--mp-well)"}`}
                   ></div>`
           }
         </div>
@@ -739,7 +739,7 @@ export class MpPaletteWindow extends MpElement {
         display: grid;
         gap: 14px;
         align-content: start;
-        padding: 12px 14px 16px;
+        padding: 12px 18px 18px;
       }
       .study {
         font-size: 12px;
@@ -777,7 +777,7 @@ export class MpPaletteWindow extends MpElement {
         border-radius: 0 4px 4px 0;
       }
       .checker {
-        background: repeating-conic-gradient(#999 0 25%, #fff 0 50%) 50% / 8px 8px;
+        background: var(--mp-checker);
       }
       .outside-row {
         display: grid;
@@ -793,7 +793,7 @@ export class MpPaletteWindow extends MpElement {
       }
       /* Crop mode: the part of the colour range that is cut off. */
       .seg.cut {
-        background: repeating-conic-gradient(#999 0 25%, #fff 0 50%) 50% / 8px 8px;
+        background: var(--mp-checker);
         opacity: 0.85;
       }
       .crop-note {
@@ -813,7 +813,7 @@ export class MpPaletteWindow extends MpElement {
         position: absolute;
         inset-block: 2px;
         inset-inline: 7px;
-        background: var(--mp-surface);
+        background: var(--mp-tint);
         border: 2px solid var(--mp-fg);
         border-radius: 5px;
         box-shadow: var(--mp-shadow);
@@ -830,14 +830,8 @@ export class MpPaletteWindow extends MpElement {
         position: fixed;
         z-index: 1000;
         transform: translateX(-50%);
-        padding: 4px 8px;
-        border-radius: 6px;
-        font-size: 12px;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
-        background: var(--mp-fg);
-        color: var(--mp-bg);
-        box-shadow: var(--mp-shadow);
         pointer-events: none;
         visibility: hidden;
         opacity: 0;
@@ -845,11 +839,7 @@ export class MpPaletteWindow extends MpElement {
       .tip[data-show] {
         visibility: visible;
         opacity: 1;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        .tip[data-show] {
-          transition: opacity 0.12s;
-        }
+        transition: opacity calc(0.12s * var(--mp-motion));
       }
       .axis {
         position: relative;
@@ -882,8 +872,8 @@ export class MpPaletteWindow extends MpElement {
         display: grid;
         gap: 4px;
         padding: 5px;
-        border: 1px solid var(--mp-border);
-        border-radius: 8px;
+        border: 1px solid var(--mp-line);
+        border-radius: var(--mp-r-field);
         text-align: start;
         font-size: 12px;
       }
@@ -891,7 +881,7 @@ export class MpPaletteWindow extends MpElement {
         background: var(--mp-hover);
       }
       .palette-btn[aria-pressed="true"] {
-        border-color: var(--mp-accent);
+        border-color: var(--mp-accent-mark);
         background: var(--mp-accent-bg);
       }
       .palette-btn .swatch {
@@ -959,7 +949,7 @@ export class MpPaletteWindow extends MpElement {
         display: flex;
         justify-content: flex-end;
       }
-      @media (pointer: coarse), (max-width: 640px) {
+      @media (pointer: coarse) {
         .handle {
           inline-size: 44px;
           margin-inline-start: -22px;

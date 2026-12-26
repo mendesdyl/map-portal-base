@@ -120,7 +120,7 @@ export class MpDataMenu extends MpElement {
     const when = requestFor(this.ctx, inst);
     const links = linksFor(this.ctx, inst, cfg);
     return html`<div
-      class="menu"
+      class="menu glass"
       role="dialog"
       aria-label=${`Download ${cfg.title}`}
       ?hidden=${this.hiddenWhileDrawing}
@@ -136,52 +136,54 @@ export class MpDataMenu extends MpElement {
           ${icon("close")}
         </button>
       </header>
-      <p class="what">${cfg.title}<br /><span class="muted">${whenText(when)}</span></p>
-      <mp-extent-setting .ctx=${this.ctx}></mp-extent-setting>
-      ${
-        links.length
-          ? html`<ul class="methods">
-              ${links.map(
-                (l) =>
-                  html`<li>
-                    <div class="m-title">${l.label}</div>
-                    ${l.help ? html`<div class="muted m-help">${l.help}</div>` : nothing}
-                    <code class="url" tabindex="0" aria-label=${`${l.label} URL`}>${l.url}</code>
-                    <div class="row">
-                      <button
-                        class="btn primary"
-                        data-act="download"
-                        aria-label=${`Download ${l.label}`}
-                        @click=${() => {
-                          triggerDownload(l.url, l.filename);
-                          this.notice = `Download started: ${l.filename}`;
-                        }}
-                      >
-                        ${icon("download")} Download
-                      </button>
-                      <button
-                        class="btn"
-                        data-act="copy"
-                        aria-label=${`Copy URL for ${l.label}`}
-                        @click=${() => this.copy(l.url)}
-                      >
-                        ${icon("copy")} Copy URL
-                      </button>
-                      <button
-                        class="btn"
-                        data-act="cart"
-                        aria-label=${`Add to cart: ${l.label}`}
-                        @click=${() => (this.notice = addToCart(this.ctx, cfg, l))}
-                      >
-                        ${icon("cart")} Add to cart
-                      </button>
-                    </div>
-                  </li>`,
-              )}
-            </ul>`
-          : html`<p class="muted">No download is available for this product on this date.</p>`
-      }
-      <p class="notice muted" role="status">${this.notice || nothing}</p>
+      <div class="scroll">
+        <p class="what">${cfg.title}<br /><span class="muted">${whenText(when)}</span></p>
+        <mp-extent-setting .ctx=${this.ctx}></mp-extent-setting>
+        ${
+          links.length
+            ? html`<ul class="methods">
+                ${links.map(
+                  (l) =>
+                    html`<li>
+                      <div class="m-title">${l.label}</div>
+                      ${l.help ? html`<div class="muted m-help">${l.help}</div>` : nothing}
+                      <code class="url" tabindex="0" aria-label=${`${l.label} URL`}>${l.url}</code>
+                      <div class="row">
+                        <button
+                          class="btn primary"
+                          data-act="download"
+                          aria-label=${`Download ${l.label}`}
+                          @click=${() => {
+                            triggerDownload(l.url, l.filename);
+                            this.notice = `Download started: ${l.filename}`;
+                          }}
+                        >
+                          ${icon("download")} Download
+                        </button>
+                        <button
+                          class="btn"
+                          data-act="copy"
+                          aria-label=${`Copy URL for ${l.label}`}
+                          @click=${() => this.copy(l.url)}
+                        >
+                          ${icon("copy")} Copy URL
+                        </button>
+                        <button
+                          class="btn"
+                          data-act="cart"
+                          aria-label=${`Add to cart: ${l.label}`}
+                          @click=${() => (this.notice = addToCart(this.ctx, cfg, l))}
+                        >
+                          ${icon("cart")} Add to cart
+                        </button>
+                      </div>
+                    </li>`,
+                )}
+              </ul>`
+            : html`<p class="muted">No download is available for this product on this date.</p>`
+        }
+        <p class="notice muted" role="status">${this.notice || nothing}</p>
+      </div>
     </div>`;
   }
 
@@ -201,18 +203,26 @@ export class MpDataMenu extends MpElement {
         pointer-events: auto;
         position: fixed;
         /* Opens under its button but never past the drawer cap (app.json ui.maxPanelWidth). */
-        --menu-w: min(380px, calc(100vw - 16px), calc(var(--mp-panel-max) - 8px));
+        --menu-w: min(380px, calc(100cqw - 16px), calc(var(--mp-panel-max) - 8px));
         inset-inline-start: min(var(--x, 8px), calc(var(--mp-panel-max) - var(--menu-w)));
         inset-block-start: var(--y, 8px);
         inline-size: var(--menu-w);
-        max-block-size: calc(100vh - 16px);
+        max-block-size: calc(100cqh - 16px);
+        display: flex;
+        flex-direction: column;
+        font-size: 13.5px;
+      }
+      .menu > header {
+        flex: none;
+        padding: 8px 9px 4px 17px;
+      }
+      .scroll {
+        min-block-size: 0;
         overflow: auto;
         overscroll-behavior: contain;
-        background: light-dark(#ffffff, #111820);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
-        padding: 4px 12px 12px;
+        padding: 0 17px 17px;
+        border-end-start-radius: var(--mp-r-card);
+        border-end-end-radius: var(--mp-r-card);
         display: grid;
         gap: 8px;
         font-size: 13px;
@@ -237,12 +247,12 @@ export class MpDataMenu extends MpElement {
         gap: 8px;
       }
       .methods li {
-        border: 1px solid var(--mp-border);
-        border-radius: 10px;
-        padding: 8px;
-        background: var(--mp-surface-2);
+        border-radius: var(--mp-r-well);
+        padding: 10px 12px 12px;
+        border: 1px solid var(--mp-well-line);
+        background: var(--mp-well);
         display: grid;
-        gap: 4px;
+        gap: 6px;
       }
       .m-title {
         font-weight: 600;
@@ -253,34 +263,31 @@ export class MpDataMenu extends MpElement {
       .url {
         display: block;
         font: 11px/1.3 var(--mp-mono);
-        max-block-size: 3.9em;
+        max-block-size: calc(3lh + 8px); /* whole lines, with its padding and edges */
         overflow: auto;
         overflow-wrap: anywhere;
-        padding: 4px 6px;
+        padding: 4px 6px 2px; /* a fourth line would show in more */
         border-radius: 6px;
-        background: var(--mp-bg);
-        border: 1px solid var(--mp-border-soft);
+        border: 1px solid var(--mp-line);
       }
       .row {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
       }
-      .btn {
-        min-block-size: 36px;
-      }
       .notice {
         margin: 0;
-        min-block-size: 1.4em;
         font-size: 12px;
       }
-      @media (max-width: 640px) {
+      .notice:empty {
+        margin-block-start: -8px; /* no gap for what is not there */
+      }
+      @container (max-width: 720px) {
         .menu {
-          inset-inline: 0;
-          inset-block: auto 0;
+          inset-inline: var(--mp-inset);
+          inset-block: auto calc(var(--mp-attr-h) + var(--mp-inset));
           inline-size: auto;
-          max-block-size: 85vh;
-          border-radius: 12px 12px 0 0;
+          max-block-size: 85cqh;
         }
       }
     `,

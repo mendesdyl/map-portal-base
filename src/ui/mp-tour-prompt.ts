@@ -48,16 +48,14 @@ export class MpTourPrompt extends MpElement {
       }
       .prompt {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
-        padding: 6px 6px 6px 12px;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
+        justify-content: flex-end;
+        gap: 6px 8px;
+        padding: 6px 7px 6px 25px;
       }
       .msg {
-        flex: 1 1 auto;
+        flex: 1 1 150px;
       }
     `,
   ];

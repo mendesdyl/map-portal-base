@@ -94,13 +94,21 @@ export interface FallbackPolicy {
 
 export type ThemeMode = "system" | "dark" | "light";
 
+/** A portal's own colours, "#rrggbb" for each theme. Left out: the base's neutral ones. */
+export interface LookConfig {
+  /** Buttons, the selected day, counts. The text on it is black or white, whichever reads better. */
+  accent?: { light?: string; dark?: string };
+  /** The colour of the glass: near white for light, near black for dark. */
+  tint?: { light?: string; dark?: string };
+}
+
 /** One movable window's size and first position, from app.json `ui.windows.<id>`. All fields optional. */
 export interface WindowConfig {
   width?: number;
   height?: number;
   minWidth?: number;
   minHeight?: number;
-  /** CSS height of the bottom sheet on phones (<= 640px), e.g. "60vh". */
+  /** Height of the bottom sheet in a narrow portal: px, or a share of the portal's height, e.g. "60vh". */
   phoneHeight?: string;
   /** Where the window first appears; a remembered position wins. */
   anchor?: "left" | "center" | "right" | "drawer";
@@ -134,14 +142,16 @@ export interface AppConfig {
   ui?: {
     defaultPanel?: string | null;
     theme?: ThemeMode;
+    /** The portal's accent and glass colours; see lookTokens(). */
+    look?: LookConfig;
     dateStrip?: { days?: number };
     /** Colour bar under each active layer in the Layers panel (default true). */
     layerListPalette?: boolean;
     /** Date bar behaviour: `collapseBelowHeight` (CSS px, default 420, 0 = never) retracts it to its pill on short screens. */
     dateBar?: { collapseBelowHeight?: number };
-    /** Widest the drawer (and menus opening from it) may reach from the left edge, as a fraction of the viewport width. */
+    /** Widest the drawer (and menus opening from it) may reach from the left edge, as a fraction of the portal's width. */
     maxPanelWidth?: number;
-    /** Tallest the left drawer may be, as a fraction of the viewport height. */
+    /** Tallest the left drawer may be, as a fraction of the portal's height. */
     maxPanelHeight?: number;
     /** Legend: `startCollapsed` (default true) loads it showing only its toggle and close buttons. */
     legend?: { startCollapsed?: boolean };

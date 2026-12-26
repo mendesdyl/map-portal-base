@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "shots": "gh run download $(gh run list --workflow ci.yml --branch $(git branch --show-current) --limit 1 --json databaseId --jq '.[0].databaseId') --name shots --dir e2e/visual/shots",
     "validate:config": "node scripts/validate-config.mjs --reader usgs-iv --reader coops-latest",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test"

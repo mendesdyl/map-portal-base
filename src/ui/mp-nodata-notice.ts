@@ -1,7 +1,7 @@
 // "This layer has no data for this date": one notice per layer instance, just above the date bar, with a
 // button that jumps to the layer's last day of data. It appears with a Dock-style bounce (two or three
-// hops of decreasing height, then rest); with prefers-reduced-motion it only fades in. The model (which
-// status messages count, where the jump goes) is pure and lives in services/noData.ts.
+// hops of decreasing height, then rest), or without any when movement is off. The model (which status
+// messages count, where the jump goes) is pure and lives in services/noData.ts.
 import { html, css, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { MpElement } from "./base";
@@ -9,7 +9,7 @@ import { setWhen } from "../core/actions";
 import { windowAt } from "../core/steps";
 import type { AppState } from "../core/types";
 import type { StatusEntry } from "../services/status";
-import { anchorOffset, jumpName, noDataNotices, type NoDataNotice } from "../services/noData";
+import { jumpName, noDataNotices, type NoDataNotice } from "../services/noData";
 import { icon } from "./icons";
 import { openInfo } from "./tools/infoDialog";
 
@@ -17,8 +17,6 @@ export class MpNodataNotice extends MpElement {
   static override properties = { ...MpElement.properties, entries: { state: true } };
   declare entries: StatusEntry[];
   private off: (() => void) | null = null;
-  private ro: ResizeObserver | null = null;
-  private watched: Element[] = [];
 
   constructor() {
     super();
@@ -30,18 +28,10 @@ export class MpNodataNotice extends MpElement {
     return next.layers !== prev.layers;
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    window.addEventListener("resize", this.place);
-  }
-
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.off?.();
     this.off = null;
-    this.ro?.disconnect();
-    this.ro = null;
-    window.removeEventListener("resize", this.place);
   }
 
   protected override firstUpdated(): void {
@@ -49,28 +39,11 @@ export class MpNodataNotice extends MpElement {
     this.off = this.ctx.status.subscribe((l) => {
       this.entries = l.filter((e) => e.noData);
     });
-    // The notices sit on the date bar's top edge wherever the bar is: open, retracted to its pill,
-    // wrapped on a phone, or moved by the legend. Watch the bar, its row and the window.
-    const root = this.getRootNode() as ParentNode;
-    const bar = root.querySelector("mp-datebar");
-    this.watched = [bar, bar?.parentElement].filter((e): e is Element => Boolean(e));
-    this.ro = new ResizeObserver(this.place);
-    this.watched.forEach((e) => this.ro?.observe(e));
-    this.place();
   }
 
-  /** Put the notices' bottom edge on the date bar's top edge (a CSS variable; the gap is in CSS). */
-  private place = (): void => {
-    const bar = this.watched[0];
-    const r = bar?.getBoundingClientRect();
-    const f = this.ctx.scope.frame();
-    const off = anchorOffset(f.height, r ? { top: r.top - f.top, height: r.height } : null);
-    if (off === null) this.style.removeProperty("--mp-nd-anchor");
-    else this.style.setProperty("--mp-nd-anchor", `${off}px`);
-  };
-
   protected override updated(): void {
-    this.place();
+    this.toggleAttribute("quiet", !this.renderRoot.querySelector(".notice"));
+    this.askForRoom();
   }
 
   private jump(n: NoDataNotice): void {
@@ -96,34 +69,40 @@ export class MpNodataNotice extends MpElement {
         list,
         (n) => n.key,
         (n) =>
-          html`<div class="notice" data-layer=${n.key}>
+          html`<div
+            class="notice glass"
+            data-layer=${n.key}
+            @animationend=${(e: Event) => (e.currentTarget as Element).classList.add("seen")}
+          >
             <span class="text">${n.text}</span>
-            ${
-              n.jump
-                ? html`<button class="btn jump" aria-label=${jumpName(n)} @click=${() => this.jump(n)}>
-                    Jump to ${n.jump.label}
-                  </button>`
-                : nothing
-            }
-            ${
-              n.explain
-                ? html`<button
-                    class="btn why"
-                    aria-label=${`See why ${n.title} has no data`}
-                    @click=${() => n.explain && openInfo(this.ctx, n.explain, undefined, { explain: true })}
-                  >
-                    See why
-                  </button>`
-                : nothing
-            }
-            <button
-              class="icon-btn dismiss"
-              aria-label=${`Dismiss: ${n.title} has no data`}
-              title="Dismiss"
-              @click=${() => this.ctx.status.clear(n.statusId)}
-            >
-              ${icon("close")}
-            </button>
+            <span class="acts">
+              ${
+                n.jump
+                  ? html`<button class="btn jump" aria-label=${jumpName(n)} @click=${() => this.jump(n)}>
+                      Jump to ${n.jump.label}
+                    </button>`
+                  : nothing
+              }
+              ${
+                n.explain
+                  ? html`<button
+                      class="btn why"
+                      aria-label=${`See why ${n.title} has no data`}
+                      @click=${() => n.explain && openInfo(this.ctx, n.explain, undefined, { explain: true })}
+                    >
+                      See why
+                    </button>`
+                  : nothing
+              }
+              <button
+                class="icon-btn dismiss"
+                aria-label=${`Dismiss: ${n.title} has no data`}
+                title="Dismiss"
+                @click=${() => this.ctx.status.clear(n.statusId)}
+              >
+                ${icon("close")}
+              </button>
+            </span>
           </div>`,
       )}
     </div>`;
@@ -132,17 +111,11 @@ export class MpNodataNotice extends MpElement {
   static override styles = [
     ...MpElement.styles,
     css`
-      /* Centred over the date bar's row (the bar is centred in it), bottom edge a gap above the bar's top
-         edge; the shell lays the host out and --mp-nd-anchor is measured from the bar. */
+      /* Centred in the cell that the shell gives it, above the date bar. */
       :host {
-        position: absolute;
-        inset-inline: calc(var(--mp-bl-x) + var(--mp-bl-w) + 8px) 0;
-        inset-block-end: calc(var(--mp-nd-anchor, var(--mp-attr-h)) + var(--mp-nd-gap, 8px));
         display: flex;
         justify-content: center;
-        padding-inline: 8px;
-        pointer-events: none;
-        z-index: 1;
+        min-inline-size: 0;
       }
       .list {
         display: flex;
@@ -156,20 +129,38 @@ export class MpNodataNotice extends MpElement {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        justify-content: center;
         gap: 4px 10px;
-        padding: 6px 4px 6px 14px;
-        border-radius: 12px;
-        background: var(--mp-surface);
-        color: var(--mp-fg);
-        border: 1px solid var(--mp-border);
-        border-inline-start: 4px solid var(--mp-warn);
-        box-shadow: var(--mp-shadow);
-        font-size: 13px;
-        animation: dock-bounce 1s ease-out;
+        padding: 6px 6px 6px 18px;
+        font-size: 13.5px;
+        animation: dock-bounce calc(1s * var(--mp-motion)) ease-out;
+      }
+      /* It would bounce again each time the shell tries out whether there is room for it. */
+      .notice.seen {
+        animation-duration: 0s;
+      }
+      .notice::before {
+        border: max(1px, var(--mp-edge-w)) solid var(--mp-warn);
       }
       .text {
         overflow-wrap: anywhere;
+      }
+      /* Beside the text, or on a line of their own under it: the cross is always at the end. */
+      .acts {
+        flex: 1 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .dismiss {
+        margin-inline-start: auto;
+      }
+      /* The shell has too little room (roomKeeper.ts). */
+      :host([squeezed]) .list {
+        max-block-size: 100%;
+        border-radius: var(--mp-r-card);
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--mp-fg-muted) transparent;
       }
       .jump,
       .why {
@@ -184,10 +175,6 @@ export class MpNodataNotice extends MpElement {
       @keyframes dock-bounce {
         0% {
           transform: translateY(0);
-          opacity: 0;
-        }
-        8% {
-          opacity: 1;
         }
         20% {
           transform: translateY(-28px);
@@ -212,18 +199,9 @@ export class MpNodataNotice extends MpElement {
           transform: translateY(0);
         }
       }
-      @keyframes fade {
-        from {
-          opacity: 0;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .notice {
-          animation: fade 150ms linear;
-        }
-      }
-      @media (pointer: coarse), (max-width: 640px) {
-        .jump {
+      @media (pointer: coarse) {
+        .jump,
+        .why {
           min-block-size: 44px;
         }
         .dismiss {
@@ -231,18 +209,10 @@ export class MpNodataNotice extends MpElement {
           block-size: 44px;
         }
       }
-      @media (max-width: 640px) {
-        /* The drawer covers the whole map on phones; the notice sits over it, above the date bar. */
-        :host {
-          inset-inline: 0;
-          z-index: 3;
-        }
-        .list {
-          inline-size: 100%;
-        }
+      @container (max-width: 720px) {
+        .list,
         .notice {
           inline-size: 100%;
-          justify-content: space-between;
         }
       }
     `,

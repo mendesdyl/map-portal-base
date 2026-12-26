@@ -18,6 +18,7 @@ import type { StatusBus, StatusMessage } from "../services/status";
 import type { PortalStorages } from "../services/storage";
 import type { TourState } from "../services/tourState";
 import type { Registry } from "./registry";
+import type { Display } from "./theme/display";
 
 /** What other components ask of the shell (mp-app). */
 export interface Shell {
@@ -60,6 +61,8 @@ export interface AppContext {
   downloads: DownloadSettingsStore;
   notices: NoticeState;
   tour: TourState;
+  /** Colours, surfaces and movement: what the user chose, else what the system asks for. */
+  display: Display;
 }
 
 export type { StatusMessage };

@@ -10,7 +10,6 @@ import {
   resolveFeaturePopup,
   resolveUi,
   resolveWindow,
-  themeAttribute,
 } from "./ui";
 
 describe("resolveUi", () => {
@@ -58,16 +57,16 @@ describe("resolveUi", () => {
     expect(normalisePanelFraction(5)).toBe(1);
     expect(normalisePanelFraction(0.01)).toBe(0.3);
     expect(normalisePanelFraction("x")).toBe(2 / 3);
-    expect(panelMaxCss(2 / 3)).toBe("66.667vw");
-    expect(panelMaxCss(0.5)).toBe("50vw");
+    expect(panelMaxCss(2 / 3)).toBe("66.667cqw");
+    expect(panelMaxCss(0.5)).toBe("50cqw");
   });
   it("reads ui.maxPanelHeight as a fraction, 0.3 to 1, default 0.6", () => {
     expect(resolveUi({ ui: { maxPanelHeight: 0.5 } }).maxPanelHeightFraction).toBe(0.5);
     expect(normalisePanelHeightFraction(5)).toBe(1);
     expect(normalisePanelHeightFraction(0.01)).toBe(0.3);
     expect(normalisePanelHeightFraction("x")).toBe(0.6);
-    expect(panelMaxHeightCss(0.6)).toBe("60vh");
-    expect(panelMaxHeightCss(0.5)).toBe("50vh");
+    expect(panelMaxHeightCss(0.6)).toBe("60cqh");
+    expect(panelMaxHeightCss(0.5)).toBe("50cqh");
   });
   it("reads ui.legend.startCollapsed, default true", () => {
     expect(resolveUi({ ui: { legend: { startCollapsed: false } } }).legendStartCollapsed).toBe(false);
@@ -76,14 +75,6 @@ describe("resolveUi", () => {
   });
   it("ignores an unknown theme", () => {
     expect(resolveUi({ ui: { theme: "sepia" as never } }).theme).toBe("system");
-  });
-});
-
-describe("themeAttribute", () => {
-  it("leaves the attribute off for system and forces dark or light", () => {
-    expect(themeAttribute("system")).toBeNull();
-    expect(themeAttribute("dark")).toBe("dark");
-    expect(themeAttribute("light")).toBe("light");
   });
 });
 
@@ -111,7 +102,7 @@ describe("resolveWindow", () => {
       width: 600,
       height: 500,
       minWidth: 300,
-      phoneHeight: "70vh",
+      phoneHeight: "70cqh",
       anchor: "center",
     });
     expect(resolveWindow(app, "other")).toEqual(DEFAULT_WINDOW);
@@ -137,7 +128,7 @@ describe("resolveWindow", () => {
     expect(w.height).toBe(DEFAULT_WINDOW.height);
     expect(w.minWidth).toBe(900);
     expect(w.width).toBe(900);
-    expect(w.phoneHeight).toBe("60vh");
+    expect(w.phoneHeight).toBe("60cqh");
     expect(w.anchor).toBe("right");
     expect(w.x).toBe(12);
     expect(w.y).toBeNull();

@@ -88,11 +88,9 @@ export class MpHelpExtras extends MpElement {
         line-height: 1.5;
       }
       h3 {
-        font-size: 13px;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--mp-fg-muted);
-        margin: 16px 0 8px;
+        font-size: 14px;
+        font-weight: 700;
+        margin: 16px 0 6px;
       }
       p {
         margin: 0 0 8px;
@@ -102,7 +100,7 @@ export class MpHelpExtras extends MpElement {
         padding-inline-start: 18px;
       }
       a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
       }
       .keys li {
         margin-block-end: 8px;
@@ -110,7 +108,7 @@ export class MpHelpExtras extends MpElement {
       .keys li span {
         display: block;
       }
-      @media (pointer: coarse), (max-width: 640px) {
+      @media (pointer: coarse) {
         .keys .btn {
           min-block-size: 44px;
         }

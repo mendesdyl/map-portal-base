@@ -8,6 +8,12 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
+  snapshotPathTemplate: "e2e/visual/shots/{arg}{ext}",
+  // A picture that is missing fails: written on the first try, it would pass on the second.
+  updateSnapshots: "none",
+  // Two machines may round a colour differently, by one or two steps of 255. Once a pixel on the edge of a round corner
+  // was 5 apart, so ten pixels may differ by more. One other digit in a small text is about 40.
+  expect: { toHaveScreenshot: { threshold: 0.01, maxDiffPixels: 10, animations: "disabled" } },
   use: {
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
@@ -20,7 +26,8 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    // The tests of the look set the size of the portal themselves.
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: "visual/**" },
   ],
   webServer: {
     command: `pnpm build && pnpm preview --port ${port} --strictPort`,

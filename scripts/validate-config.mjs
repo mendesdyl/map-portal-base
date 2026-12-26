@@ -55,7 +55,7 @@ export function withSource(layers, name, schema) {
  */
 export async function validate({ configDir = demoConfig, sources = [], readers = [] } = {}) {
   const errors = [];
-  const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true });
+  const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true, verbose: true });
   addFormats(ajv);
   ajv.addKeyword({ keyword: REPAINTED, schemaType: "boolean" });
   const schemaDir = path.join(root, "schemas");
@@ -95,12 +95,17 @@ export async function validate({ configDir = demoConfig, sources = [], readers =
     const check = ajv.getSchema(schemaRef);
     if (!check) continue; // schema not written yet
     if (!check(doc)) {
-      for (const e of check.errors)
-        errors.push(`${rel}${e.instancePath}: ${e.message}${e.params ? ` ${JSON.stringify(e.params)}` : ""}`);
+      for (const e of check.errors) errors.push(`${rel}${e.instancePath}: ${sayWhy(e)}`);
     }
   }
   errors.push(...crossChecks(docs, repainted, readers));
   return { errors, files: docs.size };
+}
+
+/** What is wrong, and for a text of the wrong form what the schema says about it: a pattern alone tells nobody why. */
+function sayWhy({ keyword, message, params, parentSchema }) {
+  const why = keyword === "pattern" && parentSchema?.description;
+  return `${message}${params ? ` ${JSON.stringify(params)}` : ""}${why ? `. ${why}` : ""}`;
 }
 
 /** Rules a JSON Schema can't express: references between files. */

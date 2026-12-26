@@ -87,6 +87,7 @@ export class MpKeyDialog extends LitElement {
     if (!key) return nothing;
     const saved = this.keys.get(this.service.id);
     return html`<dialog
+      class="glass"
       aria-labelledby="key-title"
       @close=${this.closed}
       @keydown=${(e: KeyboardEvent) => {
@@ -159,27 +160,31 @@ export class MpKeyDialog extends LitElement {
   }
 
   static override styles = [
-    sharedStyles,
+    ...sharedStyles,
     css`
+      /* Modal, so in the top layer: this belongs to the window and not to the portal. What is in it scrolls. */
       dialog {
+        position: fixed;
         inline-size: min(480px, calc(100vw - 24px));
         max-block-size: calc(100dvh - 24px);
         padding: 0;
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        background: var(--mp-surface-2);
-        color: var(--mp-fg);
-        box-shadow: var(--mp-shadow);
-        overflow: auto;
-        font-size: 14px;
+        border: 0;
+        background: none;
+        overflow: visible;
         line-height: 1.5;
       }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
       dialog::backdrop {
-        background: rgb(0 0 0 / 0.5);
+        background: var(--mp-dim);
       }
       /* Fills the dialog, so a click on its padding is not taken for a backdrop click. */
       .box {
-        padding: 16px;
+        min-block-size: 0;
+        overflow: auto;
+        padding: 18px 20px 20px;
       }
       header {
         display: flex;
@@ -189,7 +194,8 @@ export class MpKeyDialog extends LitElement {
       h2 {
         flex: 1;
         margin: 0 0 8px;
-        font-size: 16px;
+        font-size: 18px;
+        font-weight: 700;
       }
       p {
         margin: 0 0 8px;
@@ -211,14 +217,14 @@ export class MpKeyDialog extends LitElement {
         flex: 1;
         min-inline-size: 0;
         min-block-size: 36px;
-        padding: 6px 10px;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-radius: 8px;
+        padding: 6px 11px;
+        background: var(--mp-well);
+        border: 1px solid var(--mp-field-line);
+        border-radius: var(--mp-r-field);
       }
       .btn[aria-pressed="true"] {
         background: var(--mp-accent-bg);
-        color: var(--mp-accent);
+        border-color: var(--mp-accent-mark);
       }
       .error {
         color: var(--mp-error);
@@ -229,9 +235,9 @@ export class MpKeyDialog extends LitElement {
         gap: 8px;
       }
       a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
       }
-      @media (pointer: coarse), (max-width: 640px) {
+      @media (pointer: coarse) {
         .btn,
         input {
           min-block-size: 44px;

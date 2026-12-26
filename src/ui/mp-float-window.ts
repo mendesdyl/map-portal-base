@@ -5,7 +5,7 @@
 //   - The grip in the bottom-right corner resizes with the pointer, down to the spec's minimum.
 //   - Clicking anywhere in the window brings it to the front. Position and size are remembered per
 //     window id in sessionStorage.
-//   - On phones (<= 640px wide) it is a bottom sheet of `spec.phoneHeight`; no dragging.
+//   - In a narrow portal (theme/size.ts) it is a bottom sheet of `spec.phoneHeight`; no dragging.
 //   - `spec.anchor: "drawer"` docks it beside the open drawer (same top, width and height, `spec.gap` px to
 //     its right; over the drawer on phones). Every open and retarget (`redock()`) docks again, a stored
 //     position is never used, and while the user has not moved it it follows the drawer's size.
@@ -17,6 +17,7 @@ import { DEFAULT_WINDOW } from "../core/ui";
 import type { Frame } from "../services/scope";
 import type { AppContext } from "./context";
 import { icon } from "./icons";
+import { NARROW_PX } from "./theme/size";
 import {
   arrowDelta,
   clampRect,
@@ -29,7 +30,6 @@ import {
 } from "./floatMath";
 import { sharedStyles } from "./styles";
 
-const PHONE_QUERY = "(max-width: 640px)";
 const KEY = (id: string) => `mp.window.${id}`;
 /** On the host element of every window, so that windows can stack among themselves. */
 const WINDOW_MARK = "mpWindow";
@@ -67,7 +67,7 @@ export class MpFloatWindow extends LitElement {
   private drawerObserver: ResizeObserver | null = null;
   private observed: Element | null = null;
   private gesture: Gesture | null = null;
-  private mq = window.matchMedia(PHONE_QUERY);
+  private readonly resize = new ResizeObserver(() => this.onResize());
   private uid = Math.random().toString(36).slice(2, 8);
 
   constructor() {
@@ -78,13 +78,13 @@ export class MpFloatWindow extends LitElement {
     this.spec = DEFAULT_WINDOW;
     this.trigger = null;
     this.rect = null;
-    this.phone = this.mq.matches;
+    this.phone = false;
     this.dragging = false;
     this.docked = false;
   }
 
   static override styles = [
-    sharedStyles,
+    ...sharedStyles,
     css`
       :host {
         position: fixed;
@@ -101,28 +101,22 @@ export class MpFloatWindow extends LitElement {
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        background: light-dark(#ffffff, #111820);
-        color: var(--mp-fg);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
-        overflow: hidden;
-        font-size: 13px;
+        border-radius: var(--mp-r-card);
       }
       .win.sheet {
         inset: auto 0 0 0;
         inline-size: auto;
-        block-size: var(--sheet-h, 60vh);
-        max-block-size: 92vh;
-        border-radius: 12px 12px 0 0;
+        block-size: var(--sheet-h);
+        max-block-size: 92cqh;
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+        animation: mp-sheet-in calc(140ms * var(--mp-motion)) ease-out;
       }
       .bar {
         display: flex;
         align-items: center;
         gap: 4px;
-        padding: 2px 4px 2px 12px;
-        background: var(--mp-surface-2);
-        border-block-end: 1px solid var(--mp-border-soft);
+        padding: 7px 8px 4px 14px;
         cursor: grab;
         touch-action: none;
         user-select: none;
@@ -140,8 +134,8 @@ export class MpFloatWindow extends LitElement {
         min-inline-size: 0;
         margin: 0;
         padding: 6px 4px;
-        font-size: 15px;
-        font-weight: 600;
+        font-size: 16px;
+        font-weight: 700;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -153,6 +147,8 @@ export class MpFloatWindow extends LitElement {
         overscroll-behavior: contain;
         display: flex;
         flex-direction: column;
+        border-end-start-radius: var(--mp-r-card);
+        border-end-end-radius: var(--mp-r-card);
       }
       /* Content keeps its natural height and the window scrolls; content that should fill (an iframe) sets its own flex. */
       ::slotted(*) {
@@ -160,8 +156,8 @@ export class MpFloatWindow extends LitElement {
       }
       .grip {
         position: absolute;
-        inset-block-end: 0;
-        inset-inline-end: 0;
+        inset-block-end: 4px;
+        inset-inline-end: 4px;
         inline-size: 18px;
         block-size: 18px;
         cursor: nwse-resize;
@@ -179,15 +175,10 @@ export class MpFloatWindow extends LitElement {
       .fixed .grip {
         display: none;
       }
-      @media (pointer: coarse), (max-width: 640px) {
+      @media (pointer: coarse) {
         .bar .icon-btn {
           min-inline-size: 44px;
           min-block-size: 44px;
-        }
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        .win.sheet {
-          animation: mp-sheet-in 140ms ease-out;
         }
       }
       @keyframes mp-sheet-in {
@@ -200,16 +191,14 @@ export class MpFloatWindow extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.mq.addEventListener("change", this.onMq);
-    window.addEventListener("resize", this.onResize);
+    this.resize.observe(this.ctx?.scope.root ?? document.documentElement);
     this.addEventListener("pointerdown", this.raise, true);
     this.raise();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.mq.removeEventListener("change", this.onMq);
-    window.removeEventListener("resize", this.onResize);
+    this.resize.disconnect();
     this.drawerObserver?.disconnect();
     this.drawerObserver = null;
     this.observed = null;
@@ -217,7 +206,9 @@ export class MpFloatWindow extends LitElement {
   }
 
   protected override willUpdate(): void {
-    if (!this.rect) this.rect = this.place();
+    if (this.rect) return;
+    this.phone = this.vp.width <= NARROW_PX;
+    this.rect = this.place();
   }
 
   private get vp() {
@@ -294,16 +285,14 @@ export class MpFloatWindow extends LitElement {
     if (this.rect && !this.docksToDrawer) this.memory?.setItem(KEY(this.windowId), JSON.stringify(this.rect));
   }
 
-  private onMq = () => {
-    this.phone = this.mq.matches;
-    if (this.docksToDrawer) requestAnimationFrame(() => this.redock());
-  };
-
-  private onResize = () => {
-    if (this.rect) this.rect = clampRect(this.rect, this.vp, this.spec);
-    // The drawer re-lays out with the viewport: dock to where it ended up.
-    if (this.docksToDrawer && !this.moved) requestAnimationFrame(() => this.redock());
-  };
+  private onResize(): void {
+    if (!this.rect) return;
+    const was = this.phone;
+    this.phone = this.vp.width <= NARROW_PX;
+    this.rect = clampRect(this.rect, this.vp, this.spec);
+    // The drawer re-lays out with the portal: dock to where it ended up.
+    if (this.docksToDrawer && (!this.moved || was !== this.phone)) requestAnimationFrame(() => this.redock());
+  }
 
   /** The outermost host, so stacking order works across the windows' shadow roots. */
   private outer(): HTMLElement {
@@ -409,7 +398,7 @@ export class MpFloatWindow extends LitElement {
           : "";
     return html`
       <div
-        class="win ${this.phone && !fixed ? "sheet" : ""} ${fixed ? "fixed" : ""} ${this.dragging ? "dragging" : ""}"
+        class="win glass ${this.phone && !fixed ? "sheet" : ""} ${fixed ? "fixed" : ""} ${this.dragging ? "dragging" : ""}"
         role="dialog"
         aria-labelledby=${titleId}
         data-window=${this.windowId}

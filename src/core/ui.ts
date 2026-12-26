@@ -7,9 +7,9 @@ export interface UiSettings {
   theme: ThemeMode;
   /** Number of day buttons in the date bar's rolling strip: odd, 3 to 15. */
   dateStripDays: number;
-  /** Fraction (0.3 to 1) of the viewport width, from the left edge, that drawer panels and their menus may cover. */
+  /** Fraction (0.3 to 1) of the portal's width, from the left edge, that drawer panels and their menus may cover. */
   maxPanelFraction: number;
-  /** Fraction (0.3 to 1) of the viewport height the left drawer may take on desktop. */
+  /** Fraction (0.3 to 1) of the portal's height the left drawer may take on desktop. */
   maxPanelHeightFraction: number;
   /** The legend loads collapsed to its toggle bar (phones always do). */
   legendStartCollapsed: boolean;
@@ -17,7 +17,7 @@ export interface UiSettings {
   activeLayersStartExpanded: boolean;
   /** Fraction (0.2 to 1) of the drawer's maximum height the expanded "On the map" list may take. */
   activeLayersMaxHeightFraction: number;
-  /** Viewports shorter than this many px (CSS) retract the date bar to its pill; 0 turns the rule off. */
+  /** Portals lower than this many px (CSS) retract the date bar to its pill; 0 turns the rule off. */
   dateBarCollapseHeight: number;
   /** Every window named in `ui.windows`, resolved; use resolveWindow() for any id. */
   windows: Record<string, WindowSpec>;
@@ -29,6 +29,7 @@ export interface WindowSpec {
   height: number;
   minWidth: number;
   minHeight: number;
+  /** Height as a sheet, in a narrow portal: px, or a share of the portal's height. */
   phoneHeight: string;
   /** "drawer" docks the window beside the open drawer, matching its size (see floatMath.dockRect). */
   anchor: "left" | "center" | "right" | "drawer";
@@ -44,7 +45,7 @@ export const DEFAULT_WINDOW: Readonly<WindowSpec> = {
   height: 480,
   minWidth: 320,
   minHeight: 240,
-  phoneHeight: "60vh",
+  phoneHeight: "60cqh",
   anchor: "right",
   gap: 10,
   x: null,
@@ -69,7 +70,7 @@ export function normaliseWindow(c: WindowConfig | undefined): WindowSpec {
     minHeight,
     phoneHeight:
       typeof phone === "string" && /^\d+(\.\d+)?(vh|dvh|svh|px|%)$/.test(phone.trim())
-        ? phone.trim()
+        ? phone.trim().replace(/([dls]?vh|%)$/, "cqh")
         : d.phoneHeight,
     anchor:
       c?.anchor === "left" || c?.anchor === "center" || c?.anchor === "right" || c?.anchor === "drawer"
@@ -106,9 +107,9 @@ export function normalisePanelFraction(n: unknown): number {
   return Math.min(1, Math.max(0.3, n));
 }
 
-/** CSS length for `--mp-panel-max` (the widest extent of drawer panels), e.g. "66.667vw". */
+/** CSS length for `--mp-panel-max` (the widest extent of drawer panels), a share of the portal: "66.667cqw". */
 export function panelMaxCss(fraction: number): string {
-  return `${Math.round(fraction * 100000) / 1000}vw`;
+  return `${Math.round(fraction * 100000) / 1000}cqw`;
 }
 
 export const DEFAULT_PANEL_HEIGHT_FRACTION = 0.6;
@@ -119,9 +120,9 @@ export function normalisePanelHeightFraction(n: unknown): number {
   return Math.min(1, Math.max(0.3, n));
 }
 
-/** CSS length for `--mp-panel-max-h` (the tallest the left drawer may be), e.g. "60vh". */
+/** CSS length for `--mp-panel-max-h` (the tallest the left drawer may be), a share of the portal: "60cqh". */
 export function panelMaxHeightCss(fraction: number): string {
-  return `${Math.round(fraction * 100000) / 1000}vh`;
+  return `${Math.round(fraction * 100000) / 1000}cqh`;
 }
 
 export const DEFAULT_ACTIVE_HEIGHT_FRACTION = 0.5;
@@ -173,11 +174,6 @@ export function resolveUi(app: Pick<AppConfig, "ui">): UiSettings {
     dateBarCollapseHeight: normaliseCollapseHeight(ui.dateBar?.collapseBelowHeight),
     windows: Object.fromEntries(Object.entries(ui.windows ?? {}).map(([id, c]) => [id, normaliseWindow(c)])),
   };
-}
-
-/** Value for <html data-theme>: a forced theme, or null so CSS follows prefers-color-scheme. */
-export function themeAttribute(theme: ThemeMode): "dark" | "light" | null {
-  return theme === "system" ? null : theme;
 }
 
 export const DEFAULT_COLLAPSE_HEIGHT = 420;

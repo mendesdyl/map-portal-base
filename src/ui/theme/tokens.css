@@ -1,0 +1,197 @@
+/*
+ * Every colour, size and movement of the interface, in one place. Components only use these names; a colour
+ * written in a component fails src/ui/theme/theme.test.ts.
+ *
+ * A portal makes it its own in one of two ways:
+ *   - app.json `ui.look`: the accent and the tint, for light and dark. Any accent will do: the text on it and its
+ *     readable shades are worked out from it (src/core/look.ts);
+ *   - its own CSS, for all the rest: `.mp-portal { --mp-r-panel: 12px; }`. The defaults below have no specificity
+ *     (`:where`), so such a rule wins wherever it is loaded. It works nothing out: who sets --mp-accent-dark here
+ *     sets --mp-on-accent-dark and the three shades of it too.
+ *
+ * light-dark(light, dark) follows `color-scheme`, which follows the system until the portal or its user picks
+ * a side (`data-theme`). `data-surface` (glass, solid, contrast) and `data-motion` (full, still) are set by
+ * theme/display.ts from the system's settings and the user's choice.
+ */
+:where(.mp-portal) {
+  color-scheme: light dark;
+
+  /* ---- What a portal sets ---- */
+  /* Fills: buttons, the selected day, counts. */
+  --mp-accent-light: #005ea2;
+  --mp-accent-dark: #4cc2ff;
+  /* Text and icons on such a fill. */
+  --mp-on-accent-light: #ffffff;
+  --mp-on-accent-dark: #04121c;
+  /* The accent as links, as icons, sliders and edges, and how much of it is behind a chosen row. Where the accent
+     itself is too close to grey glass, a darker or lighter one: what lookTokens() works out for the two above. */
+  --mp-accent-ink-light: #003d69;
+  --mp-accent-ink-dark: #99dcff;
+  --mp-accent-mark-light: #00497e;
+  --mp-accent-mark-dark: #77d1ff;
+  --mp-accent-row-light: 20%;
+  --mp-accent-row-dark: 20%;
+  /* The colour of the glass itself. */
+  --mp-tint-light: #fafafc;
+  --mp-tint-dark: #12151e;
+
+  /* ---- Text ---- */
+  --mp-fg: light-dark(#16181d, #ffffff);
+  --mp-fg-muted: light-dark(#363d48, #e6eaf1);
+  --mp-warn: light-dark(#6b4300, #ffd479);
+  --mp-error: light-dark(#98160f, #ffc4bd);
+
+  /* ---- Accent ---- */
+  --mp-accent: light-dark(var(--mp-accent-light), var(--mp-accent-dark));
+  --mp-on-accent: light-dark(var(--mp-on-accent-light), var(--mp-on-accent-dark));
+  /* For links. */
+  --mp-accent-ink: light-dark(var(--mp-accent-ink-light), var(--mp-accent-ink-dark));
+  /* For icons, sliders, the edge of a chosen card, and round what the accent fills. */
+  --mp-accent-mark: light-dark(var(--mp-accent-mark-light), var(--mp-accent-mark-dark));
+  /* Behind a chosen row; text on it is --mp-fg. */
+  --mp-accent-bg: light-dark(
+    color-mix(in srgb, var(--mp-accent-light) var(--mp-accent-row-light), transparent),
+    color-mix(in srgb, var(--mp-accent-dark) var(--mp-accent-row-dark), transparent)
+  );
+  --mp-focus: var(--mp-fg);
+  /* The other half of a focus ring that lies straight on the map. */
+  --mp-focus-rim: var(--mp-tint);
+
+  /* ---- Surfaces ---- */
+  --mp-tint: light-dark(var(--mp-tint-light), var(--mp-tint-dark));
+  /* Behind the map, while it has no tiles. */
+  --mp-bg: light-dark(#f4f6f8, #0b1117);
+  /* Floating panels: a sheen over the tint. Measured, see e2e/visual/contrast.spec.ts. */
+  --mp-glass:
+    linear-gradient(
+      155deg,
+      light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1)),
+      light-dark(rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.015)) 42%,
+      light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.06))
+    ),
+    light-dark(
+      color-mix(in srgb, var(--mp-tint-light) 80%, transparent),
+      color-mix(in srgb, var(--mp-tint-dark) 76%, transparent)
+    );
+  --mp-glass-filter: blur(22px) saturate(1.75);
+  /* Quiet lines straight on the map (credits, coordinates, scale): the tint without blur, which costs nothing
+     to draw while the map moves. */
+  --mp-veil: light-dark(
+    color-mix(in srgb, var(--mp-tint-light) 86%, transparent),
+    color-mix(in srgb, var(--mp-tint-dark) 80%, transparent)
+  );
+  --mp-edge: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.34));
+  --mp-edge-w: 0.5px;
+  --mp-shadow:
+    0 10px 32px light-dark(rgb(24 32 44 / 0.22), rgb(0 0 0 / 0.34)),
+    0 2px 6px light-dark(rgb(24 32 44 / 0.16), rgb(0 0 0 / 0.22)),
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.3));
+
+  /* ---- Parts inside a surface: plain tints, never glass in glass ---- */
+  --mp-well: light-dark(rgb(20 26 36 / 0.09), rgb(0 0 0 / 0.26));
+  --mp-well-line: transparent; /* its edge, for when the tint is not there to show it */
+  --mp-hover: light-dark(rgb(20 26 36 / 0.08), rgb(255 255 255 / 0.08));
+  --mp-line: light-dark(rgb(20 26 36 / 0.16), rgb(255 255 255 / 0.18));
+  /* The edge of a field: it is what shows that there is one. */
+  --mp-field-line: light-dark(#59616d, rgb(255 255 255 / 0.62));
+  /* The chosen one of a few. */
+  --mp-pill: light-dark(#1b212b, rgb(255 255 255 / 0.94));
+  --mp-on-pill: light-dark(#ffffff, #14171d);
+  --mp-warn-bg: light-dark(rgb(107 67 0 / 0.12), rgb(255 212 121 / 0.16));
+  --mp-error-bg: light-dark(rgb(152 22 15 / 0.1), rgb(255 196 189 / 0.16));
+  /* Tooltips are small and short-lived: opaque, and dark in both themes. */
+  --mp-tip-bg: #14171d;
+  --mp-tip-fg: #ffffff;
+  --mp-tip-edge: rgb(255 255 255 / 0.34);
+  /* Behind a dialog, where nothing can be used. */
+  --mp-dim: rgb(0 0 0 / 0.42);
+  /* Round the part that the tour points at: that can still be used, so its text has to stay readable. */
+  --mp-dim-live: rgb(0 0 0 / 0.18);
+
+  /* ---- Colours that mean the same in both themes ---- */
+  /* Legend images from map servers mostly have black text on a white or clear background. */
+  --mp-legend-img-bg: #ffffff;
+  /* The checkerboard for "nothing is drawn here". */
+  --mp-checker: repeating-conic-gradient(#999999 0 25%, #ffffff 0 50%) 50% / 8px 8px;
+
+  /* ---- Type ---- */
+  --mp-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mp-font: 500 14px/1.38 var(--mp-font-family);
+  --mp-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* ---- Shape ---- */
+  --mp-r-panel: 26px;
+  --mp-r-card: 22px;
+  --mp-r-well: 18px;
+  --mp-r-field: 12px;
+  --mp-r-tip: 9px;
+  --mp-r-round: 999px;
+  /* An icon button, and a capsule of them with its padding and edges. */
+  --mp-btn: 37px;
+  --mp-capsule: calc(var(--mp-btn) + 10px);
+
+  /* ---- Layout ---- */
+  --mp-inset: clamp(12px, 1.25cqi, 16px); /* from the portal's edge to what floats on the map */
+  --mp-gap: 8px;
+  --mp-panel-w: 328px;
+  --mp-panel-max-h: 60cqh; /* tallest the drawer may be; app.json ui.maxPanelHeight */
+  --mp-panel-max: 66.667cqw; /* widest right edge of the drawer and its menus; app.json ui.maxPanelWidth */
+  --mp-scale-w: 150px; /* room for the scale lines */
+  --mp-attr-line: 28px; /* one line of credits along the bottom edge */
+  /* What the controls above keep clear: more when a required credit wraps (mp-attribution sets it). */
+  --mp-attr-h: max(var(--mp-attr-line), var(--mp-attr-need, 0px));
+
+  /* ---- Movement ---- */
+  /* Every duration is multiplied by this: 0 is no movement at all. */
+  --mp-motion: 1;
+}
+
+@media (pointer: coarse) {
+  :where(.mp-portal) {
+    /* A 44px touch target for the credits button; one line again below 304px, where each px is needed. */
+    --mp-attr-line: clamp(28px, 100cqh - 276px, 44px);
+  }
+}
+
+.mp-portal[data-theme="dark"] {
+  color-scheme: dark;
+}
+.mp-portal[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* No see-through: for who asks for less transparency, and for browsers that cannot blur what is behind. */
+.mp-portal:is([data-surface="solid"], [data-surface="contrast"]) {
+  --mp-glass: var(--mp-tint);
+  --mp-glass-filter: none;
+  --mp-veil: var(--mp-tint);
+  --mp-edge: light-dark(rgb(20 26 36 / 0.3), rgb(255 255 255 / 0.4));
+  --mp-edge-w: 1px;
+}
+
+/* More contrast: only the strongest text colour, and a strong border round everything that has one. */
+.mp-portal[data-surface="contrast"] {
+  --mp-tint: light-dark(#ffffff, #000000);
+  --mp-fg: light-dark(#000000, #ffffff);
+  --mp-fg-muted: var(--mp-fg);
+  --mp-accent-ink: var(--mp-fg);
+  --mp-accent-mark: var(--mp-fg);
+  --mp-warn: light-dark(#4d3000, #ffe2a6);
+  --mp-error: light-dark(#7a0c06, #ffdad6);
+  --mp-well: transparent;
+  --mp-well-line: var(--mp-fg);
+  --mp-line: var(--mp-fg);
+  --mp-field-line: var(--mp-fg);
+  --mp-edge: var(--mp-fg);
+  --mp-edge-w: 2px;
+  --mp-pill: var(--mp-fg);
+  --mp-on-pill: var(--mp-tint);
+  --mp-tip-bg: var(--mp-tint);
+  --mp-tip-fg: var(--mp-fg);
+  --mp-tip-edge: var(--mp-fg);
+  --mp-shadow: none;
+}
+
+.mp-portal[data-motion="still"] {
+  --mp-motion: 0;
+}

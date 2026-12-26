@@ -126,7 +126,7 @@ test.describe("app shell", () => {
     const vp = page.viewportSize()!;
     const box = (await drawer.boundingBox())!;
     if (!isMobile) {
-      expect(box.width).toBeLessThanOrEqual(321);
+      expect(box.width).toBeLessThanOrEqual(328);
       expect(box.y + box.height).toBeLessThan(vp.height - 90); // leaves the bottom-left stack free
     }
     await page.getByRole("button", { name: "Close panel" }).click();
@@ -190,8 +190,8 @@ test.describe("app shell", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await openApp(page);
     const bg = () =>
-      page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--mp-fg"));
-    const surface = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      page.locator(".mp-portal").evaluate((el) => getComputedStyle(el).getPropertyValue("--mp-fg"));
+    const surface = () => page.locator(".mp-portal").evaluate((el) => getComputedStyle(el).backgroundColor);
     const dark = await surface();
     await page.emulateMedia({ colorScheme: "light" });
     await expect.poll(surface).not.toBe(dark);

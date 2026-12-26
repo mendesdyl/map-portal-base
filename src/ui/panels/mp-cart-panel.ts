@@ -174,7 +174,7 @@ export class MpCartPanel extends MpElement {
       .body {
         display: grid;
         gap: 10px;
-        padding: 12px;
+        padding: 2px 16px 16px;
       }
       h3 {
         margin: 4px 0 0;
@@ -196,9 +196,8 @@ export class MpCartPanel extends MpElement {
         align-items: center;
         gap: 4px;
         padding: 2px 4px 2px 10px;
-        border: 1px solid var(--mp-border);
-        border-radius: 8px;
-        background: var(--mp-surface-2);
+        border-radius: var(--mp-r-field);
+        background: var(--mp-well);
         font-size: 13px;
       }
       .lbl {
@@ -210,13 +209,6 @@ export class MpCartPanel extends MpElement {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
-      }
-      .btn {
-        min-block-size: 36px;
-      }
-      .btn:disabled {
-        opacity: 0.5;
-        cursor: default;
       }
       .notice {
         margin: 0;

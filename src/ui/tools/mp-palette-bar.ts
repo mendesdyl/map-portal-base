@@ -126,7 +126,7 @@ export class MpPaletteBar extends MpElement {
       .bar {
         display: block;
         block-size: 14px;
-        border: 1px solid var(--mp-border);
+        border: 1px solid var(--mp-line);
         border-radius: 3px;
         box-sizing: border-box;
         forced-color-adjust: none;

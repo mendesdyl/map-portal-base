@@ -27,8 +27,8 @@ export class MpMapTools extends MpElement {
     const tools = this.ctx.registry.mapTools();
     if (!tools.length) return nothing;
     // A group of ordinary buttons, each its own tab stop: "toolbar" would promise arrow keys.
-    return html`<div class="tools" role="group" aria-label="Map tools">
-      ${tools.map((t) => this.button(t))}
+    return html`<div class="tools glass">
+      <div class="row" role="group" aria-label="Map tools">${tools.map((t) => this.button(t))}</div>
     </div>`;
   }
 
@@ -39,14 +39,16 @@ export class MpMapTools extends MpElement {
         display: none;
       }
       .tools {
+        border-radius: var(--mp-r-round);
+      }
+      /* With many tools in a narrow portal the row scrolls. */
+      .row {
         display: flex;
-        flex-direction: column;
-        gap: 2px;
-        padding: 4px;
-        background: var(--mp-surface);
-        border: 1px solid var(--mp-border);
-        border-radius: 12px;
-        box-shadow: var(--mp-shadow);
+        gap: 1px;
+        padding: 5px 7px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        border-radius: inherit;
       }
     `,
   ];

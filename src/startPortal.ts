@@ -4,9 +4,10 @@ import "./theme.css";
 import { runAll } from "./core/cleanup";
 import { fetchJson, loadConfig } from "./core/config";
 import { defaultState } from "./core/initialState";
+import { lookTokens } from "./core/look";
 import { createStore } from "./core/store";
 import type { ServiceConfig } from "./core/types";
-import { panelMaxCss, panelMaxHeightCss, resolveUi, themeAttribute } from "./core/ui";
+import { panelMaxCss, panelMaxHeightCss, resolveUi } from "./core/ui";
 import { createMap } from "./map/createMap";
 import { createKeyGate } from "./map/keyGate";
 import { initUserData } from "./map/userData";
@@ -36,14 +37,15 @@ import type { AppContext } from "./ui/context";
 import { MpApp } from "./ui/mp-app";
 import { mountOverlays } from "./ui/overlays";
 import { createRegistry, type Feature } from "./ui/registry";
+import { createDisplay } from "./ui/theme/display";
 import { startTips } from "./ui/tooltip";
 import { hasDate } from "./url/codec";
 
 export interface PortalOptions {
   /**
    * The element the portal goes in. It must be in the page (not in a shadow root, where the portal's styles do
-   * not reach). The portal fills it, so give it a size. What is in it already stays. For now a portal that is
-   * narrower than the window needs 960 px (680 px without notices and a tour), as the layout follows the window.
+   * not reach). The portal fills it, so give it a size: its layout follows that size, from 320 px wide. What is
+   * in the element already stays.
    */
   mount: HTMLElement;
   /** Address of the folder with app.json. Snapshots are looked up from the folder above it. */
@@ -176,15 +178,16 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     // Or it was away for a while, and another portal started in that time.
     refuseTaken(options, root);
 
-    // Theme: "system" leaves CSS to follow prefers-color-scheme (live); dark/light force one.
     const ui = resolveUi(config.app);
-    const forced = themeAttribute(ui.theme);
     root.style.setProperty("--mp-panel-max", panelMaxCss(ui.maxPanelFraction));
     root.style.setProperty("--mp-panel-max-h", panelMaxHeightCss(ui.maxPanelHeightFraction));
-    if (forced) root.dataset["theme"] = forced;
+    for (const [name, value] of Object.entries(lookTokens(config.app.ui?.look)))
+      root.style.setProperty(name, value);
 
     const scope = createScope(root, abort.signal);
     const storage = openStorages(id);
+    const display = createDisplay(root, storage.local, ui.theme);
+    undo.push(() => display.dispose());
     // Before a part of a feature runs: what it does wrong must not bring a key into the console.
     const keys = createServiceKeys(storage.local, window, storage.local?.nameOf(SERVICE_KEYS_ENTRY));
     undo.push(() => keys.dispose());
@@ -224,6 +227,7 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
         snapshots,
       },
       scope,
+      () => display.now().motion === "still",
     );
     undo.push(() => map.destroy());
     // After the map: they speak about what it has drawn.
@@ -259,6 +263,7 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
       downloads: createDownloadSettings(),
       notices: createNoticeState(storage.local),
       tour: createTourState(storage.local),
+      display,
     };
     startTips(scope, id ? `${id}-unit-tip` : "mp-unit-tip");
     app.ctx = ctx;

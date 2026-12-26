@@ -245,7 +245,35 @@
         },
         "theme": {
           "enum": ["system", "dark", "light"],
-          "description": "system follows the OS (prefers-color-scheme); dark or light force a theme."
+          "description": "system follows the OS (prefers-color-scheme) unless the user chooses one in Help; dark or light force a theme."
+        },
+        "look": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The portal's own colours, for the light and the dark theme. Left out: the base's neutral ones. Any other token can be set with CSS, see src/ui/theme/tokens.css.",
+          "properties": {
+            "accent": {
+              "$ref": "#/$defs/themeColours",
+              "description": "Any colour. It fills buttons, the selected day and counts, with text in black or white, whichever reads better. Links, icons and sliders take it too where it can be read on the glass, and otherwise the nearest darker or lighter shade that can (src/core/look.ts)."
+            },
+            "tint": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The colour of the glass.",
+              "properties": {
+                "light": {
+                  "type": "string",
+                  "pattern": "^#([fF][89a-fA-F]){3}$",
+                  "description": "The light glass is nearly white, #f8f8f8 to #ffffff, so that text can be read on it over any map."
+                },
+                "dark": {
+                  "type": "string",
+                  "pattern": "^#(0[0-9a-fA-F]|1[0-8]){3}$",
+                  "description": "The dark glass is nearly black, #000000 to #181818, so that text can be read on it over any map."
+                }
+              }
+            }
+          }
         },
         "layerListPalette": {
           "type": "boolean",
@@ -256,14 +284,14 @@
           "minimum": 0.3,
           "maximum": 1,
           "default": 0.6667,
-          "description": "Widest the left drawer, and menus that open from it, may reach from the left edge of the window, as a fraction of its width (0.6667 = two thirds), so the map stays visible. Phones (640px and narrower) use the full-width sheet regardless."
+          "description": "Widest the left drawer, and menus that open from it, may reach from the left edge of the portal, as a fraction of its width (0.6667 = two thirds), so the map stays visible. Portals 720 px and narrower use the full-width sheet regardless."
         },
         "maxPanelHeight": {
           "type": "number",
           "minimum": 0.3,
           "maximum": 1,
           "default": 0.6,
-          "description": "Tallest the left drawer may be, as a fraction of the window height (0.6 = just over half), so the map stays visible. Phones (640px and narrower) use the full sheet regardless."
+          "description": "Tallest the left drawer may be, as a fraction of the portal's height (0.6 = just over half), so the map stays visible. Portals 720 px and narrower use the full sheet regardless."
         },
         "legend": {
           "type": "object",
@@ -272,7 +300,7 @@
             "startCollapsed": {
               "type": "boolean",
               "default": true,
-              "description": "Load the legend open but collapsed, showing only its Legend (N) toggle and close button; the user expands it. Phones always start collapsed."
+              "description": "Load the legend open but collapsed, showing only its Legend (N) toggle and close button; the user expands it. Narrow portals always start collapsed."
             }
           }
         },
@@ -317,7 +345,7 @@
               "minimum": 0,
               "maximum": 2000,
               "default": 420,
-              "description": "On viewports shorter than this many CSS px (400% zoom, a phone in landscape) the date bar retracts to its pill so it cannot cover the map and the buttons. The user's saved preference is not changed. 0 turns the rule off."
+              "description": "In a portal lower than this many CSS px (400% zoom, a phone in landscape) the date bar retracts to its pill so it cannot cover the map and the buttons. The user's saved preference is not changed. 0 turns the rule off."
             }
           }
         },
@@ -329,7 +357,7 @@
             "width": {
               "type": "integer",
               "minimum": 240,
-              "description": "Popup width while a feature section is shown (phones use the full sheet)."
+              "description": "Popup width while a feature section is shown (narrow portals use the full sheet)."
             },
             "queryWaitMs": {
               "type": "integer",
@@ -368,11 +396,11 @@
               "phoneHeight": {
                 "type": "string",
                 "pattern": "^\\d+(\\.\\d+)?(vh|dvh|svh|px|%)$",
-                "description": "Height of the bottom sheet on phones (<= 640px wide), e.g. \"60vh\"."
+                "description": "Height of the bottom sheet in a portal 720 px wide or narrower: px, or a share of the portal's height (vh and % mean the same), e.g. \"60vh\"."
               },
               "anchor": {
                 "enum": ["left", "center", "right", "drawer"],
-                "description": "Where the window first appears horizontally (default right). \"drawer\" docks it beside the open drawer with the drawer's size (on phones, over the drawer); with no drawer open it falls back to width, height and the right edge."
+                "description": "Where the window first appears horizontally (default right). \"drawer\" docks it beside the open drawer with the drawer's size (in a narrow portal, over the drawer); with no drawer open it falls back to width, height and the right edge."
               },
               "gap": {
                 "type": "integer",
@@ -400,6 +428,19 @@
     }
   },
   "$defs": {
+    "themeColours": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "light": { "$ref": "#/$defs/colour" },
+        "dark": { "$ref": "#/$defs/colour" }
+      }
+    },
+    "colour": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "A colour is written as # and six digits (0 to 9, a to f)."
+    },
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]*$"

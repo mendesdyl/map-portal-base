@@ -3,7 +3,7 @@
 // portal's element finds the target through `composedPath()`. The bubble is one element in the portal,
 // positioned `fixed`, so no shadow root, drawer scroller or window can clip it.
 //   mouse (tracked on pointermove): after TIP_DELAY_MS of hover; keyboard: on focus (focus-visible); touch: a tap shows it for
-//   TIP_TOUCH_MS; Esc hides it. Colours come from the theme tokens (inverted surface, AA both themes).
+//   TIP_TOUCH_MS; Esc hides it.
 import { html, css, nothing, type TemplateResult } from "lit";
 import type { Config } from "../core/types";
 import type { Scope } from "../services/scope";
@@ -23,22 +23,7 @@ function createBubble(id: string): HTMLElement {
   const el = document.createElement("div");
   el.id = id;
   el.setAttribute("role", "tooltip");
-  el.style.cssText = [
-    "position:fixed",
-    "z-index:2000",
-    "inset:0 auto auto 0",
-    "max-inline-size:min(320px,calc(100vw - 16px))",
-    "padding:5px 9px",
-    "border-radius:6px",
-    "font:12px/1.35 var(--mp-font, system-ui, sans-serif)",
-    "background:var(--mp-fg)",
-    "color:var(--mp-bg)",
-    "box-shadow:var(--mp-shadow)",
-    "pointer-events:none",
-    "visibility:hidden",
-    "opacity:0",
-    "overflow-wrap:anywhere",
-  ].join(";");
+  el.className = "mp-tip"; // theme.css
   return el;
 }
 
@@ -67,8 +52,7 @@ export function startTips({ root, signal, frame }: Scope, id: string): void {
     if (current?.getRootNode() === document) current.removeAttribute("aria-describedby");
     current = null;
     if (!bubble) return;
-    bubble.style.visibility = "hidden";
-    bubble.style.opacity = "0";
+    delete bubble.dataset["show"];
   };
 
   const show = (target: HTMLElement, autoHideMs = 0) => {
@@ -78,11 +62,8 @@ export function startTips({ root, signal, frame }: Scope, id: string): void {
     if (!bubble) root.append((bubble = createBubble(id)));
     current = target;
     bubble.textContent = text;
-    bubble.style.visibility = "visible";
     place(target, bubble);
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    bubble.style.transition = reduce ? "none" : "opacity 0.12s";
-    bubble.style.opacity = "1";
+    bubble.dataset["show"] = "";
     // aria-describedby cannot cross a shadow root; targets inside one carry the name as hidden text.
     if (target.getRootNode() === document) target.setAttribute("aria-describedby", id);
     if (autoHideMs) timer = window.setTimeout(hide, autoHideMs);

@@ -2,11 +2,12 @@
 import { LitElement, type PropertyValues } from "lit";
 import type { AppState } from "../core/types";
 import type { AppContext } from "./context";
+import { ROOM_EVENT } from "./roomKeeper";
 import { sharedStyles } from "./styles";
 
 export abstract class MpElement extends LitElement {
   static override properties = { ctx: { attribute: false } };
-  static override styles = [sharedStyles];
+  static override styles = [...sharedStyles];
   declare ctx: AppContext;
   private unsub: (() => void) | null = null;
   /** The state this element last rendered, so a reattached element can tell it is stale. */
@@ -58,6 +59,11 @@ export abstract class MpElement extends LitElement {
     super.disconnectedCallback();
     this.unsub?.();
     this.unsub = null;
+  }
+
+  /** For a part of the shell's grid that has drawn itself again: the shell looks whether everything still fits. */
+  protected askForRoom(): void {
+    this.dispatchEvent(new Event(ROOM_EVENT, { bubbles: true }));
   }
 
   private subscribe(): void {

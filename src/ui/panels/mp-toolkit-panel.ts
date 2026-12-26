@@ -124,7 +124,7 @@ export class MpToolkitPanel extends MpElement {
     css`
       :host {
         display: block;
-        padding: 8px 16px 16px;
+        padding: 0 18px 18px;
         font-size: 14px;
         line-height: 1.45;
       }
@@ -155,17 +155,15 @@ export class MpToolkitPanel extends MpElement {
       .check {
         display: flex;
         gap: 8px;
-        align-items: flex-start;
-        min-block-size: 32px;
         align-items: center;
+        min-block-size: 32px;
       }
-      .check input {
-        inline-size: 18px;
-        block-size: 18px;
-        accent-color: var(--mp-accent);
+      /* Under its title, as in the list of basemaps. */
+      .check ~ .note {
+        margin-inline-start: 26px;
       }
       a {
-        color: var(--mp-accent);
+        color: var(--mp-accent-ink);
       }
       .links a,
       .module a {

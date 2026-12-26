@@ -4,6 +4,8 @@ import { cropValueAt, rangeFraction, type Crop } from "../../core/crop";
 import type { PaletteConfig, ScaleType, UnitsConfig } from "../../core/types";
 
 /** From this many bands up the bar is drawn as a smooth gradient (the steps are invisible). */
+/** What map servers paint outside a colour range unless told otherwise. */
+export const SERVER_COLOUR = "#000000";
 export const SMOOTH_BANDS = 64;
 
 export interface Tick {
@@ -87,7 +89,7 @@ const toHex = (c: Rgb): string => `#${c.map((v) => Math.round(v).toString(16).pa
 
 /** Colour at t (0..1) along evenly spaced stops, interpolated linearly in sRGB. */
 export function colorAt(colors: string[], t: number): string {
-  if (colors.length === 0) return "#000000";
+  if (colors.length === 0) return SERVER_COLOUR;
   if (colors.length === 1) return colors[0] as string;
   const x = Math.min(1, Math.max(0, t)) * (colors.length - 1);
   const i = Math.min(colors.length - 2, Math.floor(x));

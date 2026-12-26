@@ -111,12 +111,15 @@ test.describe("notices", () => {
   test("come before the rail in tab order", async ({ page }) => {
     await withNotices(page, [notice("a")]);
     const order: string[] = [];
-    for (let i = 0; i < 8 && !order.includes("mp-app"); i++) {
+    for (let i = 0; i < 12 && !order.includes("rail"); i++) {
       await page.keyboard.press("Tab");
-      const host = await page.evaluate(() => document.activeElement?.tagName.toLowerCase() ?? "");
+      const host = await page.evaluate(() => {
+        const at = document.activeElement;
+        return at?.shadowRoot?.activeElement?.closest(".rail") ? "rail" : (at?.localName ?? "");
+      });
       if (order.at(-1) !== host) order.push(host);
     }
     expect(order.indexOf("mp-notices")).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf("mp-notices")).toBeLessThan(order.indexOf("mp-app"));
+    expect(order.indexOf("mp-notices")).toBeLessThan(order.indexOf("rail"));
   });
 });

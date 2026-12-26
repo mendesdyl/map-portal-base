@@ -118,6 +118,8 @@ test.describe("On the map section", () => {
     await page.mouse.move(h2.x + h2.width / 2, h2.y + h2.height / 2);
     await page.mouse.down();
     await page.mouse.move(h2.x + h2.width / 2, top.y + 4, { steps: 6 });
+    // At the edge the list scrolls until its first card is there: the mark shows where the card would land.
+    await expect(items.first()).toHaveAttribute("data-drop", "before");
     await page.mouse.up();
     expect((await state(page)).layers.map((l) => l.id)).toEqual([before[1], before[0]]);
   });
@@ -180,16 +182,13 @@ test.describe("On the map section", () => {
     await page.keyboard.press("l");
     const gap = await page.evaluate(() => {
       const body = document.querySelector("mp-app")!.shadowRoot!.querySelector(".drawer-body")!;
-      const sec = body
-        .querySelector("mp-layers-panel")!
-        .shadowRoot!.querySelector("mp-active-section")!
-        .getBoundingClientRect();
-      body.scrollTop = 0;
-      const after = body.querySelector("mp-layers-panel")!.shadowRoot!.querySelector("mp-active-section")!;
+      const panel = body.querySelector("mp-layers-panel")!.shadowRoot!;
+      const list = panel.querySelector(".scroll")!;
+      list.scrollTop = list.scrollHeight;
+      const after = panel.querySelector("mp-active-section")!;
       return {
-        scrolls: body.scrollHeight > body.clientHeight,
+        scrolls: list.scrollHeight > list.clientHeight,
         gap: body.getBoundingClientRect().bottom - after.getBoundingClientRect().bottom,
-        first: sec.height,
       };
     });
     expect(gap.scrolls).toBe(true);
