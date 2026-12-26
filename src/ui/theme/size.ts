@@ -1,8 +1,15 @@
 // The portal's own size, for what CSS cannot decide. Never the window's: a portal can be a small part of a page.
+import { unsafeCSS } from "lit";
 import type { Scope } from "../../services/scope";
 
 /** Up to this width a portal has one column. The same number as in the styles: "@container (max-width: 720px)". */
 export const NARROW_PX = 720;
+
+/**
+ * For "@container ${LOW}": a portal with too little height for a panel with parts that scroll by themselves, so there the
+ * whole panel scrolls. A phone on its side, or 400% zoom.
+ */
+export const LOW = unsafeCSS("(max-height: 420px) or ((max-width: 720px) and (max-height: 520px))");
 
 /** A portal that is not laid out yet (its tab is hidden) has no width; then the window's is the most it can get. */
 export const isNarrow = (scope: Pick<Scope, "frame">): boolean =>

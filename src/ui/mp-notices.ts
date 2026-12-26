@@ -30,6 +30,12 @@ export class MpNotices extends MpElement {
     window.clearInterval(this.timer);
   }
 
+  protected override updated(): void {
+    this.toggleAttribute("says", Boolean(this.renderRoot.querySelector(".list")));
+    this.toggleAttribute("quiet", !this.renderRoot.querySelector(".card"));
+    this.askForRoom();
+  }
+
   private item(n: Notice) {
     return html`<li class=${`notice ${n.severity}`}>
       <div class="body" role=${n.severity === "critical" ? "alert" : "status"}>
@@ -74,12 +80,21 @@ export class MpNotices extends MpElement {
     ...MpElement.styles,
     css`
       :host {
-        display: block;
+        display: flex;
       }
       .card {
+        flex: 1;
+        min-inline-size: 0;
+        display: flex;
         pointer-events: auto;
       }
+      /* The shell has no room for the offer of a tour (roomKeeper.ts): it is in Help too. */
+      :host([terse]) :is(mp-tour-prompt, .card:not(:has(.list))) {
+        display: none;
+      }
       .stack {
+        flex: 1;
+        min-inline-size: 0;
         max-block-size: 45cqh;
         overflow: auto;
         border-radius: inherit;

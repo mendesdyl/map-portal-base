@@ -4,6 +4,9 @@ import { MpElement } from "./base";
 import type { StatusEntry } from "../services/status";
 import { icon } from "./icons";
 
+/** Says something and goes away by itself. */
+const brief = (e: StatusEntry) => e.level !== "error" && !e.action;
+
 export class MpStatus extends MpElement {
   static override properties = { ...MpElement.properties, entries: { state: true } };
   declare entries: StatusEntry[];
@@ -27,12 +30,15 @@ export class MpStatus extends MpElement {
 
   private show(l: StatusEntry[]): void {
     // "No data for this date" messages are shown by mp-nodata-notice, above the date bar.
-    this.entries = l.filter((e) => !e.noData);
-    // One that waits for an answer, unlike "Loading …": the shell makes room for it when there is little.
-    this.toggleAttribute(
-      "asks",
-      this.entries.some((e) => e.level === "error" || e.action),
-    );
+    // Failures first, then what asks for something, then "Loading …": where there is little room, what is last goes.
+    const said = l.filter((e) => !e.noData);
+    this.entries = [
+      ...said.filter((e) => e.level === "error"),
+      ...said.filter((e) => e.level !== "error" && e.action),
+      ...said.filter((e) => brief(e)),
+    ];
+    this.toggleAttribute("quiet", !this.entries.length);
+    this.toggleAttribute("asks", !this.entries.every(brief));
     // Info messages fade on their own; errors stay until dismissed.
     for (const e of l) {
       if (e.level === "info" && !e.action && !this.timers.has(e.id)) {
@@ -51,11 +57,15 @@ export class MpStatus extends MpElement {
     this.timers.clear();
   }
 
+  protected override updated(): void {
+    this.askForRoom();
+  }
+
   override render() {
     return html`<div class="list" role="status" aria-live="polite">
       ${this.entries.map(
         (e) =>
-          html`<div class=${`msg glass ${e.level}`}>
+          html`<div class=${`msg glass ${e.level} ${brief(e) ? "brief" : ""}`}>
             ${e.level === "busy" ? html`<span class="spinner" aria-hidden="true"></span>` : ""}
             <span>${e.text}</span>
             ${
@@ -93,6 +103,8 @@ export class MpStatus extends MpElement {
         gap: 6px;
         justify-items: center;
         max-inline-size: min(560px, 100%);
+        scrollbar-width: thin;
+        scrollbar-color: var(--mp-fg-muted) transparent;
         pointer-events: auto;
       }
       .msg {
@@ -127,13 +139,25 @@ export class MpStatus extends MpElement {
       .msg.error::before {
         border: max(1px, var(--mp-edge-w)) solid var(--mp-error);
       }
+      /* However many there are, half of the portal stays free. */
+      .list:has(.msg:nth-child(4)) {
+        max-block-size: 50cqh;
+        overflow: auto;
+      }
       @container (max-height: 420px) {
-        .list {
-          max-block-size: 100%;
+        .list:has(.msg:nth-child(2)) {
+          max-block-size: max(50cqh, 150px);
           overflow: auto;
-          scrollbar-width: thin;
-          scrollbar-color: var(--mp-fg-muted) transparent;
         }
+      }
+      /* The shell has no room for them (roomKeeper.ts). */
+      :host([terse]) .brief {
+        display: none;
+      }
+      /* Too much even so: the messages scroll. */
+      :host([squeezed]) .list {
+        max-block-size: var(--mp-said-max);
+        overflow: auto;
       }
       .icon-btn {
         inline-size: 32px;

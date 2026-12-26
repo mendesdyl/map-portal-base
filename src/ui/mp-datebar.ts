@@ -129,6 +129,7 @@ export class MpDatebar extends MpElement {
   }
 
   protected override updated(): void {
+    this.askForRoom();
     this.settle();
   }
 
@@ -607,15 +608,14 @@ export class MpDatebar extends MpElement {
         color: var(--mp-on-accent);
         box-shadow: inset 0 0 0 1px var(--mp-accent-mark);
       }
-      @container (max-height: 420px) {
-        .bar {
-          max-block-size: 100%;
-        }
-        .fields {
-          overflow: auto;
-          scrollbar-width: thin;
-          scrollbar-color: var(--mp-fg-muted) transparent;
-        }
+      /* The shell has too little room for all of it (roomKeeper.ts). */
+      :host([squeezed]) .bar {
+        max-block-size: 100%;
+      }
+      :host([squeezed]) .fields {
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--mp-fg-muted) transparent;
       }
       /* Small both ways, as at 400% zoom: the date and its arrows do without the row of days. */
       @container (max-width: 720px) and (max-height: 320px) {

@@ -148,6 +148,18 @@
   display: none;
 }
 
+/* The shell has no room for them (ui/roomKeeper.ts). */
+.mp-portal[data-aside~="coords"] :is(.mp-scale-metric, .mp-scale-imperial),
+.mp-portal[data-aside~="zoom"] .ol-zoom {
+  display: none;
+}
+/* A panel takes all of the height, and so their place. */
+@container (max-height: 420px) {
+  .mp-portal[data-drawer] :is(.mp-scale-metric, .mp-scale-imperial) {
+    display: none;
+  }
+}
+
 @container (max-width: 720px) {
   /* The icon row is along the top, so one scale line sits just under it. */
   .mp-scale-metric,

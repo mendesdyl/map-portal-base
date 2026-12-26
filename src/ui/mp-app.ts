@@ -8,10 +8,11 @@
 import { html, css, nothing } from "lit";
 import { MpElement } from "./base";
 import { countIcon, icon } from "./icons";
+import { RoomKeeper } from "./roomKeeper";
 import { railCue, railNudge, railPage, type RailCue } from "./railScroll";
 import type { Shell } from "./context";
 import { shownPanels, type PanelDef, type PanelElement } from "./panels";
-import { isNarrow } from "./theme/size";
+import { LOW, isNarrow } from "./theme/size";
 import { resolveUi } from "../core/ui";
 import type { AppState } from "../core/types";
 import { COVERS_KEY, type Rect } from "../map/insets";
@@ -91,6 +92,7 @@ export class MpApp extends MpElement implements Shell {
 
   private ro: ResizeObserver | null = null;
   private railRo: ResizeObserver | null = null;
+  private room: RoomKeeper | null = null;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -104,6 +106,8 @@ export class MpApp extends MpElement implements Shell {
     this.ro = null;
     this.railRo?.disconnect();
     this.railRo = null;
+    this.room?.stop();
+    this.room = null;
     this.offCounts.forEach((f) => f());
     this.offCounts = [];
     this.initialised = false;
@@ -286,12 +290,16 @@ export class MpApp extends MpElement implements Shell {
     el.scrollBy({ left: dir * rtl * railPage(el.clientWidth), behavior: calm ? "auto" : "smooth" });
   }
 
-  protected override updated(): void {
+  protected override updated(changed: Map<PropertyKey, unknown>): void {
     // theme.css moves or hides OpenLayers' controls with these.
     const { root } = this.ctx.scope;
     root.classList.toggle("full-map", this.fullMap);
     if (this.drawer) root.dataset["drawer"] = this.drawer;
     else delete root.dataset["drawer"];
+    // Another panel starts at its top.
+    if (changed.has("open")) this.renderRoot.querySelector(".drawer-in")?.scrollTo(0, 0);
+    this.room ??= new RoomKeeper(this, root);
+    this.room.settle();
     const rail = this.railEl();
     if (rail && !this.railRo) {
       this.railRo = new ResizeObserver(this.measureRail);
@@ -500,7 +508,8 @@ export class MpApp extends MpElement implements Shell {
         >
           ${
             current
-              ? html`<header>
+              ? html`<div class="drawer-in">
+                  <header>
                     <h2 id="drawer-title" tabindex="-1">${current.label}</h2>
                     <button
                       class="icon-btn"
@@ -517,7 +526,8 @@ export class MpApp extends MpElement implements Shell {
                         ? html`<p role="alert">This panel could not be shown. Close it and try again.</p>`
                         : this.panelEl(current)
                     }
-                  </div>`
+                  </div>
+                </div>`
               : nothing
           }
         </section>
@@ -562,6 +572,7 @@ export class MpApp extends MpElement implements Shell {
       :host {
         --zoom-w: calc(var(--mp-btn) + 8px);
         --zoom-h: calc(2 * var(--mp-btn) + 8px);
+        --body-min: 0px;
         position: absolute;
         inset: 0;
         z-index: 10;
@@ -570,7 +581,7 @@ export class MpApp extends MpElement implements Shell {
         padding: var(--mp-inset);
         padding-block-end: calc(var(--mp-attr-h) + var(--mp-inset));
         grid-template:
-          [head] auto [status] auto [body] minmax(0, 1fr)
+          [head] auto [status] auto [body] minmax(var(--body-min), 1fr)
           [note] auto [legend] auto [foot] auto [bottom] / [rail] auto
           [drawer] auto [mid] minmax(0, 1fr) [side] auto [zoom] var(--zoom-w) [end];
       }
@@ -697,6 +708,9 @@ export class MpApp extends MpElement implements Shell {
           transform: translateX(-12px);
         }
       }
+      .drawer-in {
+        display: contents;
+      }
       .drawer header {
         display: flex;
         align-items: center;
@@ -791,6 +805,10 @@ export class MpApp extends MpElement implements Shell {
         grid-area: note / mid / auto / side;
         margin-block: var(--mp-gap);
       }
+      /* Kept on the page while they say nothing: a screen reader only reads what comes into a list it knows. */
+      :is(mp-status, mp-nodata-notice)[quiet] {
+        margin-block: 0;
+      }
 
       /* ---- Along the bottom: scale lines, date bar, legend ---- */
       .bottombar {
@@ -831,6 +849,7 @@ export class MpApp extends MpElement implements Shell {
         }
         mp-legend {
           grid-area: legend / mid / auto / end;
+          min-block-size: auto;
           max-block-size: 40cqh;
           margin-block: 0 var(--mp-gap);
         }
@@ -843,11 +862,45 @@ export class MpApp extends MpElement implements Shell {
           scrollbar-width: none;
         }
       }
+      /* Lower: a panel takes all of the height, and the date bar goes beside it. Messages go beside the zoom buttons. */
+      @container (max-height: 420px) {
+        .drawer-pos {
+          grid-row-end: bottom;
+          max-block-size: 100%;
+        }
+        :host([drawer]) mp-datebar {
+          grid-column-start: mid;
+          margin-inline-start: 0;
+        }
+        .zoom-space {
+          grid-area: head / zoom / body;
+        }
+        mp-status {
+          grid-column-end: zoom;
+          margin-inline-end: var(--mp-gap);
+        }
+      }
+      /* There all of the panel scrolls as one, with its title: parts that scroll by themselves would be slits. */
+      @container ${LOW} {
+        .drawer-in {
+          flex: 1 1 auto;
+          min-block-size: 0;
+          display: block;
+          overflow: auto;
+          overscroll-behavior: contain;
+          border-radius: inherit;
+          scrollbar-width: thin;
+          scrollbar-color: var(--mp-fg-muted) transparent;
+        }
+        .drawer-body {
+          overflow: visible;
+        }
+      }
 
       @container (max-width: 720px) {
         :host {
           grid-template:
-            [head] auto [cluster] auto [banner] auto [status] auto [body] minmax(0, 1fr)
+            [head] auto [cluster] auto [banner] auto [status] auto [body] minmax(var(--body-min), 1fr)
             [tools] auto [legend] auto
             [note] auto [foot] auto [bottom] / [rail] minmax(0, 1fr) [split] minmax(0, auto) [zoom]
             var(--zoom-w) [end];
@@ -856,6 +909,7 @@ export class MpApp extends MpElement implements Shell {
            that has more of them shows it, and scrolls on a tap. */
         .rail {
           grid-area: head / rail / auto / zoom;
+          min-block-size: auto;
           justify-self: start;
           max-inline-size: calc(100% - var(--mp-gap));
           border-radius: var(--mp-r-round);
@@ -935,13 +989,16 @@ export class MpApp extends MpElement implements Shell {
           max-inline-size: none;
           margin: var(--mp-gap) 0 0;
         }
+        ::slotted(mp-notices[quiet]) {
+          margin: 0;
+        }
         .zoom-space {
           grid-area: head / zoom / banner;
         }
         .cluster {
           grid-area: cluster / rail / auto / zoom;
           justify-content: space-between;
-          min-block-size: 0;
+          min-block-size: auto;
           margin: var(--mp-gap) var(--mp-gap) 0 0;
         }
         /* The scale line sits right under the icons; the coordinates come beside it, or under it. */
@@ -952,6 +1009,7 @@ export class MpApp extends MpElement implements Shell {
         }
         mp-status {
           grid-area: status / rail / auto / end;
+          margin-inline-end: 0;
         }
         mp-nodata-notice {
           grid-area: note / rail / auto / end;
@@ -975,13 +1033,16 @@ export class MpApp extends MpElement implements Shell {
           align-self: end;
         }
         mp-datebar,
-        :host([drawer="bottom"]) mp-datebar {
+        :host([drawer]) mp-datebar {
           grid-area: foot / rail / auto / end;
           margin: var(--mp-gap) 0 0;
         }
 
         /* An open panel takes the place of the map and of what is on it. Messages stay in view, under the panel:
            above it they would push it down and let it jump back under the finger. */
+        :host([drawer]) {
+          --body-min: 250px;
+        }
         .drawer-pos,
         :host([drawer="bottom"]) .drawer-pos {
           grid-area: body / rail / tools / end;
@@ -1003,22 +1064,57 @@ export class MpApp extends MpElement implements Shell {
           margin: 0;
         }
       }
-      /* Low: the date bar and a message share what there is, and scroll inside when they need more. */
-      @container (max-height: 420px) {
-        mp-status,
-        mp-datebar:not([collapsed]) {
-          min-block-size: 0;
+      @container (max-width: 720px) and (max-height: 520px) {
+        :host([drawer]) {
+          --body-min: 160px;
         }
-      }
-      /* Small both ways, as at 400% zoom: the open date bar, or a message with a button, takes the row of the map
-         tools and the legend. */
-      @container (max-width: 720px) and (max-height: 320px) {
-        .cluster,
-        .head:has(~ mp-status[asks], ~ .bottombar mp-datebar:not([collapsed])) mp-map-tools,
-        mp-status[asks] ~ .bottombar mp-legend,
-        mp-datebar:not([collapsed]) ~ mp-legend {
+        /* Above the panel, so it would push it down and up again when a message needs the room. */
+        :host([drawer]) ::slotted(mp-notices) {
           display: none;
         }
+      }
+      /* Small both ways, as at 400% zoom: a panel gets the row of the icons as well. */
+      @container (max-width: 720px) and (max-height: 320px) {
+        :host {
+          --mp-gap: 6px; /* so that a site notice, the icons, the map tools and the date fit at 400% zoom */
+        }
+        :host([drawer]) .rail {
+          display: none;
+        }
+      }
+
+      /* ---- Too little height for everything: who gives way is in room.ts, roomKeeper.ts sets the attributes ---- */
+      :host([data-aside~="coords"]) .cluster,
+      :host([data-aside~="offer"]) ::slotted(mp-notices:not([says])),
+      :host([data-aside~="zoom"]) .zoom-space,
+      :host([data-aside~="tools"]) mp-map-tools,
+      :host([data-aside~="legend"]) mp-legend,
+      :host([data-aside~="notices"]) ::slotted(mp-notices),
+      :host([data-aside~="nodata"]) mp-nodata-notice,
+      :host([data-aside~="pill"]) mp-datebar,
+      :host([data-aside~="rail"]) .rail {
+        display: none;
+      }
+      :host([data-aside~="brief"]) mp-status:not([asks]) {
+        margin-block: 0;
+      }
+      /* No less than this, and more when there is more. */
+      ::slotted(mp-notices[squeezed]),
+      :is(mp-nodata-notice, mp-datebar, mp-legend)[squeezed] {
+        min-block-size: var(--mp-least);
+      }
+      @container (max-width: 1000px) {
+        mp-legend[squeezed] {
+          align-self: stretch;
+        }
+      }
+      @container (min-width: 720.01px) {
+        ::slotted(mp-notices[squeezed]) {
+          max-block-size: var(--mp-least);
+        }
+      }
+      :host([drawer]:is([data-squeeze="2"], [data-squeeze="3"])) {
+        --body-min: 88px;
       }
       @media (forced-colors: active) {
         .caret {

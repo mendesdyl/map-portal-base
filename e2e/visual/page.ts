@@ -156,9 +156,11 @@ export interface Control extends Box {
   coveredBy: string | null;
   /** How far it sticks out of the portal, in px. */
   outside: number;
+  /** Why it cannot even be scrolled into view, if so. */
+  lost: string | null;
 }
 
-/** Every button, link and field that is on screen (not scrolled out of view), and what covers it. */
+/** Every button, link and field that is drawn, what covers it, and whether it can be brought into view if it is not. */
 export const controls = (page: Page): Promise<Control[]> =>
   page.evaluate(() => {
     const parent = (n: Node): Element | null => {
@@ -194,16 +196,30 @@ export const controls = (page: Page): Promise<Control[]> =>
         if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         const r = el.getBoundingClientRect();
         if (r.width < 2 || r.height < 2) continue;
-        // The part of it that the boxes round it let through.
+        // The part of it that the boxes round it let through, and the part of the nearest box that scrolls.
         let [x0, y0, x1, y1] = [r.left, r.top, r.right, r.bottom];
+        let view: { top: number; bottom: number } | null = null;
+        let lost: string | null = null;
         for (let p = parent(el); p; p = parent(p)) {
           const { overflowX, overflowY, position } = getComputedStyle(p);
           const b = p.getBoundingClientRect();
           if (overflowX !== "visible") [x0, x1] = [Math.max(x0, b.left), Math.min(x1, b.right)];
-          if (overflowY !== "visible") [y0, y1] = [Math.max(y0, b.top), Math.min(y1, b.bottom)];
+          if (overflowY !== "visible") {
+            const cut = y1 - y0 > 1 && Math.min(y1, b.bottom) - Math.max(y0, b.top) < (y1 - y0) * 0.75;
+            const scrolls = /auto|scroll/.test(overflowY);
+            if (cut && !scrolls && !view) lost = `cut off by ${p.className || p.localName}`;
+            [y0, y1] = [Math.max(y0, b.top), Math.min(y1, b.bottom)];
+            if (view) view = { top: Math.max(view.top, b.top), bottom: Math.min(view.bottom, b.bottom) };
+            else if (scrolls) view = { top: b.top, bottom: b.bottom };
+          }
           if (position === "fixed") break;
         }
-        if ((x1 - x0) * (y1 - y0) < r.width * r.height * 0.75) continue; // scrolled out of view
+        // Scrolled to, it has to be seen in what scrolls: all of it, or as much as a finger takes.
+        if (view && view.bottom - view.top < Math.min(r.height, 44) - 1)
+          lost = `in a slit of ${Math.round(view.bottom - view.top)}px`;
+        if (lost)
+          out.push({ name: label(el), coveredBy: null, outside: 0, lost, x: 0, y: 0, width: 0, height: 0 });
+        if (lost || (x1 - x0) * (y1 - y0) < r.width * r.height * 0.75) continue; // scrolled out of view
         const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2];
         const hit = deep(x, y);
         let covered = true;
@@ -214,6 +230,7 @@ export const controls = (page: Page): Promise<Control[]> =>
         if (covered && hit?.closest("label")?.contains(el)) covered = false;
         out.push({
           name: label(el),
+          lost,
           coveredBy: covered ? (hit ? label(hit) : "nothing") : null,
           outside: Math.round(
             Math.max(

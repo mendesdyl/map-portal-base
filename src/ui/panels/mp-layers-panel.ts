@@ -11,6 +11,7 @@ import { sameWhen } from "../../time/window";
 import { icon } from "../icons";
 import { layerToolsStyles, renderLayerTools, renderViaBadge } from "../layerCardTools";
 import { hasInfo, openInfo } from "../tools/infoDialog";
+import { LOW } from "../theme/size";
 import { renderVersionTag, versionTagStyles } from "../versionTag";
 import "../mp-date-tag";
 import "../tools/mp-palette-bar";
@@ -67,7 +68,9 @@ export class MpLayersPanel extends MpElement {
     if (this.revealed || !this.ctx) return;
     this.revealed = true;
     const tree = this.renderRoot.querySelector(".tree");
-    if (!tree) return;
+    const list = this.renderRoot.querySelector(".scroll");
+    // In a low portal the panel scrolls as one: its title and the search field would go out of view.
+    if (!tree || !list || getComputedStyle(list).overflowY === "visible") return;
     const inList = new Set<string>();
     for (const el of tree.querySelectorAll<HTMLElement>("button.pick[aria-pressed=true]")) {
       if (el.dataset.layer) inList.add(el.dataset.layer);
@@ -267,7 +270,7 @@ export class MpLayersPanel extends MpElement {
       /* Gives way long before the active layers do. */
       .scroll {
         flex: 0 1000 auto;
-        min-block-size: min(110px, 100%);
+        min-block-size: 110px;
         overflow: auto;
         overscroll-behavior: contain;
         scrollbar-width: thin;
@@ -278,6 +281,16 @@ export class MpLayersPanel extends MpElement {
       mp-active-section {
         flex: 0 1 auto;
         min-block-size: 0;
+      }
+      /* In a low portal all of the panel scrolls as one (mp-app.ts). */
+      @container ${LOW} {
+        :host {
+          display: block;
+        }
+        .scroll {
+          min-block-size: 0;
+          overflow: visible;
+        }
       }
       .hint {
         padding: 4px 16px;

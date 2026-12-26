@@ -15,7 +15,8 @@ import { renderVersionTag, versionTagStyles } from "../versionTag";
 import "../mp-date-tag";
 import { icon } from "../icons";
 import { layerToolsStyles, renderLayerTools, renderViaBadge } from "../layerCardTools";
-import { startDrag } from "../tools/dragReorder";
+import { LOW } from "../theme/size";
+import { scrollerOf, startDrag } from "../tools/dragReorder";
 import { UserDataElement } from "../tools/userDataBase";
 import {
   ACTIVE_OPEN_KEY,
@@ -106,13 +107,12 @@ export class MpActiveSection extends UserDataElement {
     const list = this.renderRoot.querySelector<HTMLElement>("ol.cards");
     if (!list) return;
     const n = this.state.layers.length;
-    const scroller = this.renderRoot.querySelector<HTMLElement>(".list") ?? undefined;
     startDrag(
       e,
       list,
       displayIndex,
       (to) => this.ctx.store.update((s) => moveLayer(s, uid, drawIndexOf(n, to))),
-      scroller,
+      scrollerOf(list),
     );
   }
 
@@ -296,6 +296,13 @@ export class MpActiveSection extends UserDataElement {
       }
       .list[hidden] {
         display: none;
+      }
+      /* In a low portal all of the panel scrolls as one (mp-app.ts). */
+      @container ${LOW} {
+        .list {
+          max-block-size: none !important; /* the limit is on the element, from the config */
+          overflow: visible;
+        }
       }
       ol.cards {
         list-style: none;

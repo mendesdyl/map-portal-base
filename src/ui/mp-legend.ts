@@ -87,6 +87,7 @@ export class MpLegend extends MpElement {
   }
 
   protected override updated(): void {
+    this.askForRoom();
     if (this.ctx && !this.offUser && this.isConnected)
       this.offUser = userDataTools(this.ctx.map)?.data.store.subscribe(() => this.requestUpdate()) ?? null;
   }

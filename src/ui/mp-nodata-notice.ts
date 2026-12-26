@@ -41,6 +41,11 @@ export class MpNodataNotice extends MpElement {
     });
   }
 
+  protected override updated(): void {
+    this.toggleAttribute("quiet", !this.renderRoot.querySelector(".notice"));
+    this.askForRoom();
+  }
+
   private jump(n: NoDataNotice): void {
     const j = n.jump;
     if (!j) return;
@@ -64,34 +69,40 @@ export class MpNodataNotice extends MpElement {
         list,
         (n) => n.key,
         (n) =>
-          html`<div class="notice glass" data-layer=${n.key}>
+          html`<div
+            class="notice glass"
+            data-layer=${n.key}
+            @animationend=${(e: Event) => (e.currentTarget as Element).classList.add("seen")}
+          >
             <span class="text">${n.text}</span>
-            ${
-              n.jump
-                ? html`<button class="btn jump" aria-label=${jumpName(n)} @click=${() => this.jump(n)}>
-                    Jump to ${n.jump.label}
-                  </button>`
-                : nothing
-            }
-            ${
-              n.explain
-                ? html`<button
-                    class="btn why"
-                    aria-label=${`See why ${n.title} has no data`}
-                    @click=${() => n.explain && openInfo(this.ctx, n.explain, undefined, { explain: true })}
-                  >
-                    See why
-                  </button>`
-                : nothing
-            }
-            <button
-              class="icon-btn dismiss"
-              aria-label=${`Dismiss: ${n.title} has no data`}
-              title="Dismiss"
-              @click=${() => this.ctx.status.clear(n.statusId)}
-            >
-              ${icon("close")}
-            </button>
+            <span class="acts">
+              ${
+                n.jump
+                  ? html`<button class="btn jump" aria-label=${jumpName(n)} @click=${() => this.jump(n)}>
+                      Jump to ${n.jump.label}
+                    </button>`
+                  : nothing
+              }
+              ${
+                n.explain
+                  ? html`<button
+                      class="btn why"
+                      aria-label=${`See why ${n.title} has no data`}
+                      @click=${() => n.explain && openInfo(this.ctx, n.explain, undefined, { explain: true })}
+                    >
+                      See why
+                    </button>`
+                  : nothing
+              }
+              <button
+                class="icon-btn dismiss"
+                aria-label=${`Dismiss: ${n.title} has no data`}
+                title="Dismiss"
+                @click=${() => this.ctx.status.clear(n.statusId)}
+              >
+                ${icon("close")}
+              </button>
+            </span>
           </div>`,
       )}
     </div>`;
@@ -118,17 +129,38 @@ export class MpNodataNotice extends MpElement {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        justify-content: center;
         gap: 4px 10px;
         padding: 6px 6px 6px 18px;
         font-size: 13.5px;
         animation: dock-bounce calc(1s * var(--mp-motion)) ease-out;
+      }
+      /* It would bounce again each time the shell tries out whether there is room for it. */
+      .notice.seen {
+        animation-duration: 0s;
       }
       .notice::before {
         border: max(1px, var(--mp-edge-w)) solid var(--mp-warn);
       }
       .text {
         overflow-wrap: anywhere;
+      }
+      /* Beside the text, or on a line of their own under it: the cross is always at the end. */
+      .acts {
+        flex: 1 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .dismiss {
+        margin-inline-start: auto;
+      }
+      /* The shell has too little room (roomKeeper.ts). */
+      :host([squeezed]) .list {
+        max-block-size: 100%;
+        border-radius: var(--mp-r-card);
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--mp-fg-muted) transparent;
       }
       .jump,
       .why {
@@ -181,9 +213,6 @@ export class MpNodataNotice extends MpElement {
         .list,
         .notice {
           inline-size: 100%;
-        }
-        .notice {
-          justify-content: space-between;
         }
       }
     `,

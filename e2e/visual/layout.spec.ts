@@ -37,9 +37,9 @@ const SURFACES = [
   "mp-attribution .line",
 ];
 
-async function expectClear(page: Page, when: string) {
+async function expectClear(page: Page, when: string, least = 9) {
   const all = await controls(page);
-  expect(all.length, `${when}: controls on screen`).toBeGreaterThan(8);
+  expect(all.length, `${when}: controls on screen`).toBeGreaterThanOrEqual(least);
   expect(
     all.filter((c) => c.coveredBy).map((c) => `${c.name} is under ${c.coveredBy}`),
     `${when}: covered controls`,
@@ -47,6 +47,10 @@ async function expectClear(page: Page, when: string) {
   expect(
     all.filter((c) => c.outside > 0).map((c) => `${c.name} by ${c.outside}px`),
     `${when}: controls outside the portal`,
+  ).toEqual([]);
+  expect(
+    all.filter((c) => c.lost).map((c) => `${c.name} is ${c.lost}`),
+    `${when}: controls that cannot be brought into view`,
   ).toEqual([]);
   expect(await scrollingGlass(page), `${when}: glass that scrolls away`).toEqual([]);
   const surfaces = Object.entries(await boxes(page, SURFACES));
@@ -137,39 +141,165 @@ for (const width of [320, 390, 768, 1280])
       await expect(page.locator("mp-nodata-notice .notice")).toBeVisible();
       expect(await header.boundingBox(), panel).toEqual(before);
       await expectClear(page, `${panel} open, with messages`);
-      await page.evaluate(() => {
-        const { status } = (window as unknown as { __mp: AppContext }).__mp;
-        for (const m of status.list()) status.clear(m.id);
-      });
+      await clearMessages(page);
       await page.keyboard.press("Escape");
     }
   });
 
-// 400% and 200% zoom, and a phone on its side: no banner, the least there is.
+/** Every control in here can be pressed, if need be after scrolling to it. (A trial does all of a click but the press.) */
+async function expectPressable(area: Locator, least: number, when = "") {
+  const all = await area
+    .locator("button:enabled, a[href], input, select, summary")
+    .filter({ visible: true })
+    .all();
+  expect(all.length, `${when}: controls`).toBeGreaterThanOrEqual(least);
+  for (const control of all) await control.click({ trial: true, timeout: 2000 });
+}
+
+/**
+ * Portals with too little height for everything: 400% and 200% zoom, phones on their side, a box in a page, a low
+ * window. A failure is always there, with its text and its buttons; then what the user opened; the rest gives way, and
+ * is there again when there is room.
+ */
 const LOW = [
   [320, 256],
+  [400, 300],
   [640, 360],
+  [667, 331],
+  [740, 340],
   [844, 390],
+  [1280, 400],
+  [320, 568],
 ] as const;
+const VISITS = {
+  "nothing else": {},
+  "a site notice": { notices: [{ ...NOTICE, dismissible: false }] },
+  "a site notice and the tour offer": { notices: [NOTICE], offer: true },
+};
+
+const clearMessages = (page: Page) =>
+  page.evaluate(() => {
+    const { status } = (window as unknown as { __mp: AppContext }).__mp;
+    for (const m of status.list()) status.clear(m.id);
+  });
+
+/** Nothing is shown in part: a surface is there with all of its height, or it scrolls and shows a fair piece. */
+const inPart = (page: Page) =>
+  page.evaluate((selectors) => {
+    const out: string[] = [];
+    const walk = (root: ParentNode) => {
+      for (const el of root.querySelectorAll<HTMLElement>("*")) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+        const host = (el.getRootNode() as Partial<ShadowRoot>).host?.localName;
+        const name = selectors.find((s) => {
+          const [first = "", last] = s.split(" ");
+          return last ? host === first && el.matches(last) : el.matches(first);
+        });
+        if (!name || !el.checkVisibility()) continue;
+        const { height } = el.getBoundingClientRect();
+        const inside = [...el.querySelectorAll<HTMLElement>("*")].filter((e) => {
+          const { overflowY } = getComputedStyle(e);
+          return /auto|scroll/.test(overflowY) && e.scrollHeight > e.clientHeight + 1;
+        });
+        if (height < 20) out.push(`${name} is ${Math.round(height)}px high`);
+        for (const e of inside) if (e.clientHeight < 40) out.push(`${name} scrolls in ${e.clientHeight}px`);
+      }
+    };
+    walk(document);
+    return out;
+  }, SURFACES);
+
+async function expectFailure(page: Page, when: string) {
+  const message = page.locator("mp-status .msg.error");
+  const whole = (await message.boundingBox())!;
+  expect(whole.height, `${when}: height of the message`).toBeGreaterThan(35);
+  const { "mp-status .msg.error": seen } = await boxes(page, ["mp-status .msg.error"]);
+  expect(seen?.height ?? 0, `${when}: what is seen of the message`).toBeGreaterThan(whole.height - 1);
+  await expectPressable(page.locator("mp-status"), 2, when);
+}
+
 for (const [width, height] of LOW)
-  test(`nothing covers anything in a page of ${width} x ${height}`, async ({ page }) => {
+  for (const [visit, { notices, offer }] of Object.entries<{ notices?: object[]; offer?: boolean }>(VISITS))
+    test(`${width} x ${height} with ${visit}: a failure stays, and what is open`, async ({ page }) => {
+      if (!offer) await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+      await page.setViewportSize({ width, height });
+      await openScene(page, { layers: DATA, ...(notices ? { notices } : {}) });
+      const drawer = page.locator("mp-app .drawer");
+      await page.keyboard.press("Escape"); // a wide portal starts with its panel open
+      await expect(drawer).toBeHidden();
+      const before = Object.keys(await boxes(page, SURFACES));
+      // With nothing said and nothing open, all that can be used is there: a site notice may be there for days.
+      expect(before).toEqual(
+        expect.arrayContaining([
+          "mp-app .groups",
+          "mp-map-tools .tools",
+          "mp-legend .legend",
+          ...(notices ? ["mp-notices .card"] : []),
+        ]),
+      );
+      expect(before.some((s) => s.startsWith("mp-datebar"))).toBe(true);
+      for (const open of ["nothing", "Layers", "legend", "date bar"]) {
+        if (open === "Layers") await openPanel(page, "Layers");
+        const legend = page.getByRole("button", { name: /^Legend \(/ });
+        if (open === "legend") await legend.click();
+        const pill = page.getByRole("button", { name: /show date bar/ });
+        if (open === "date bar" && (await pill.isVisible())) await pill.click();
+        for (const said of [[], ["no data"], ["error"], ["no data", "error"], ["loading", "error"]]) {
+          const when = `${open} open, ${said.join(" and ") || "no message"}`;
+          if (said.includes("no data")) await noData(page, false);
+          if (said.includes("loading"))
+            await status(page, { level: "busy", text: "Loading Sea level anomaly" });
+          if (said.includes("error")) await status(page, FAILED);
+          await expectClear(page, when, 4);
+          expect(await inPart(page), when).toEqual([]);
+          if (said.includes("error")) await expectFailure(page, when);
+          if (open === "Layers") {
+            const { "mp-app .drawer": box } = await boxes(page, ["mp-app .drawer"]);
+            expect(box!.height, `${when}: height of the panel`).toBeGreaterThanOrEqual(88);
+          }
+          if (open === "legend") {
+            const { "mp-legend .legend": box } = await boxes(page, ["mp-legend .legend"]);
+            expect(box!.height, `${when}: height of the legend`).toBeGreaterThanOrEqual(80);
+          }
+          await clearMessages(page);
+        }
+        if (open === "Layers") await page.keyboard.press("Escape");
+        if (open === "legend") await legend.click();
+      }
+      const hide = page.getByRole("button", { name: "Hide date bar" });
+      if (height <= 420) await hide.click();
+      await expect.poll(async () => Object.keys(await boxes(page, SURFACES))).toEqual(before);
+    });
+
+// 320 x 256 is what is left of a window of 1280 x 1024 at 400% zoom (WCAG 1.4.10).
+for (const [width, height] of [
+  [320, 256],
+  [667, 331],
+  [844, 340],
+] as const)
+  test(`everything in every panel can be pressed in a page of ${width} x ${height}`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
     await page.setViewportSize({ width, height });
     await openScene(page, { layers: DATA });
-    await expectClear(page, "date bar retracted");
-    await openPanel(page, "Layers");
-    await expectClear(page, "Layers open");
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /show date bar/ }).click();
-    await expectClear(page, "date bar open");
+    for (const [panel, least] of [
+      ["Layers", 20],
+      ["Toolkit", 4],
+      ["Basemaps", 4],
+      ["Download", 1],
+      ["My data", 4],
+      ["Help", 7],
+    ] as const) {
+      await openPanel(page, panel);
+      await expectPressable(page.locator("mp-app .drawer"), least, panel);
+      if (panel === "Layers") {
+        await status(page, FAILED);
+        await expectFailure(page, "Layers open");
+        await expectPressable(page.locator("mp-app .drawer"), least, "Layers, with a failure");
+        await clearMessages(page);
+      }
+      await page.keyboard.press("Escape");
+    }
   });
-
-/** Every control in here can be pressed, if need be after scrolling to it. (A trial does all of a click but the press.) */
-async function expectPressable(area: Locator, least: number) {
-  const all = await area.locator("button:enabled, input, select").filter({ visible: true }).all();
-  expect(all.length).toBeGreaterThanOrEqual(least);
-  for (const control of all) await control.click({ trial: true, timeout: 2000 });
-}
 
 for (const [width, height] of LOW)
   test(`the date bar and a message share a page of ${width} x ${height}`, async ({ page }) => {
@@ -179,11 +309,79 @@ for (const [width, height] of LOW)
     await page.keyboard.press("Escape");
     const message = page.locator("mp-status");
     const bar = page.locator("mp-datebar");
-    await expectClear(page, "date bar retracted");
+    await expectClear(page, "date bar as it starts");
     await expectPressable(message, 2);
     await expectPressable(bar, 1);
     await WINDOW.show(page);
-    await expectClear(page, "all of the date bar");
+    await expectClear(page, "all of the date bar", 4);
     await expectPressable(message, 2);
     await expectPressable(bar, 10);
   });
+
+for (const [width, height] of [
+  [320, 256],
+  [400, 740],
+  [1280, 720],
+] as const)
+  test(`five failures at once in a page of ${width} x ${height}: each can be read and pressed`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+    await page.setViewportSize({ width, height });
+    await openScene(page, { layers: DATA });
+    await page.keyboard.press("Escape");
+    const all = ["rivers", "lakes", "roads", "ports", "ferries"]; // as many as the portal keeps;
+    for (const name of all) await status(page, { ...FAILED, text: `${name}: no answer (HTTP 503).` });
+    await expect(page.locator("mp-status .msg")).toHaveCount(all.length);
+    await expectClear(page, "five failures", 4);
+    await expectPressable(page.locator("mp-status"), 2 * all.length);
+    for (const name of all) {
+      const text = page.locator("mp-status").getByText(name);
+      await text.scrollIntoViewIfNeeded();
+      await expect(text).toBeInViewport({ ratio: 1 });
+    }
+    // They leave a part of the map, and the way to everything else.
+    expect(await page.locator("mp-status .list").evaluate((e) => e.clientHeight)).toBeLessThan(height * 0.62);
+    await expectPressable(page.locator("mp-app .rail"), 7);
+  });
+
+test("the legend that the user opens stays open in a low portal", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+  await openScene(page, { layers: DATA });
+  await page.getByRole("button", { name: /^Legend \(/ }).click();
+  await expectClear(page, "legend open", 4);
+  await expectPressable(page.locator("mp-legend"), 6);
+  await status(page, FAILED);
+  await expectClear(page, "legend open, error", 4);
+  await expectFailure(page, "legend open");
+});
+
+test("trying out the room neither moves nor scrolls what stays", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+  await page.setViewportSize({ width: 320, height: 300 });
+  await openScene(page, { layers: DATA });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await noData(page);
+  const notice = page.locator("mp-nodata-notice .notice");
+  await expect(notice).toHaveClass(/seen/);
+  const moving = () =>
+    notice.evaluate(
+      (e) => e.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+    );
+  await status(page, { level: "busy", text: "Loading Sea level anomaly" });
+  expect(await moving()).toBe(0);
+  await clearMessages(page);
+
+  // A date bar that scrolls stays where the user scrolled it to, whatever is said.
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.getByRole("button", { name: /show date bar/ }).click();
+  await page.locator("mp-datebar .to-toggle").click();
+  await status(page, FAILED);
+  const fields = page.locator("mp-datebar .fields");
+  await fields.evaluate((e) => e.scrollTo(0, 1000));
+  const at = await fields.evaluate((e) => e.scrollTop);
+  expect(at).toBeGreaterThan(0);
+  await status(page, { level: "busy", text: "Loading Sea level anomaly" });
+  await expect.poll(() => fields.evaluate((e) => e.scrollTop)).toBe(at);
+});

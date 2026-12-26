@@ -13,6 +13,18 @@ export function indexAfterDrop(from: number, slot: number): number {
   return slot > from ? slot - 1 : slot;
 }
 
+/** The nearest box round `el` that has more than it shows, also outside its component. */
+export function scrollerOf(el: Element): HTMLElement | undefined {
+  for (let p: Node | null = el; p; p = p instanceof ShadowRoot ? p.host : p.parentNode)
+    if (
+      p instanceof HTMLElement &&
+      p.scrollHeight > p.clientHeight + 1 &&
+      /auto|scroll/.test(getComputedStyle(p).overflowY)
+    )
+      return p;
+  return undefined;
+}
+
 /** Pixels to scroll per frame when the pointer at `y` is within `zone` px of the scroller's top or bottom edge (0 elsewhere). */
 export function edgeScroll(y: number, top: number, bottom: number, zone = 28, max = 14): number {
   if (y < top + zone) return -Math.ceil((max * Math.min(zone, top + zone - y)) / zone);

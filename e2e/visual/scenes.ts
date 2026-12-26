@@ -160,7 +160,7 @@ export const status = (page: Page, message: object) =>
   }, message);
 
 /** Say that the layer "Sea level anomaly" has nothing for the selected day. */
-export const noData = async (page: Page) => {
+export const noData = async (page: Page, seen = true) => {
   await page.evaluate(() => {
     const { status, store } = (window as unknown as Window_).__mp;
     const { when, layers } = store.get();
@@ -172,7 +172,7 @@ export const noData = async (page: Page) => {
       noData: { layerId: "level", when, layerUid: uid },
     });
   });
-  await expect(page.locator("mp-nodata-notice .notice")).toBeVisible();
+  if (seen) await expect(page.locator("mp-nodata-notice .notice")).toBeVisible();
 };
 
 export const openPanel = async (page: Page, name: string) => {
@@ -181,7 +181,8 @@ export const openPanel = async (page: Page, name: string) => {
     .getByRole("button", { name: new RegExp(`^${name}`) })
     .first();
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
-  await expect(button).toHaveAttribute("aria-expanded", "true");
+  // Not by its button: a very low portal has no place for the icons beside an open panel.
+  await expect(page.locator("mp-app .drawer").getByRole("heading", { name }).first()).toBeVisible();
 };
 const clickMap = async (page: Page) => {
   await page.locator(".mp-map").focus();
