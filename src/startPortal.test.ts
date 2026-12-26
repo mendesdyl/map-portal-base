@@ -422,6 +422,23 @@ describe("map tools", () => {
   });
 });
 
+describe("messages about a layer", () => {
+  it("putting it in the cart does not take away that it failed", async () => {
+    const downloads = [{ id: "d", label: "D", url: "https://files.test/a" }];
+    sites["one"] = site("One", [pins("a", { downloads })]);
+    window.history.replaceState(null, "", "/?l=a");
+    const { ctx } = await start("one");
+    const [inst] = ctx.store.get().layers;
+    ctx.status.push({ level: "error", text: "Pins a: could not load", uid: inst!.uid });
+    const cart = ctx.registry.layerTools().find((t) => t.id === "cart")!;
+    cart.run(ctx, inst!, ctx.config.layers.get("a")!, document.body);
+    expect(ctx.status.list().map((e) => e.text)).toEqual([
+      "Pins a: could not load",
+      expect.stringContaining("Added to cart"),
+    ]);
+  });
+});
+
 describe("a feature whose parts break takes nothing else with it", () => {
   const boom = (): never => {
     throw new Error("boom");

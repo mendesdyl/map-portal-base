@@ -33,6 +33,45 @@ describe("status bus", () => {
     b.clearFor("s");
     expect(texts()).toEqual(["4", "5"]);
   });
+  it("never drops what a layer still says for the news of others: what goes away by itself goes first", () => {
+    const b = createStatusBus(3);
+    const texts = () => b.list().map((e) => e.text);
+    b.push({ level: "error", text: "A failed", uid: "a" });
+    b.push({ level: "busy", text: "Loading B", uid: "b" });
+    b.push({ level: "info", text: "Key needed", uid: "k", action: { label: "Add key", run() {} } });
+    b.push({ level: "error", text: "A button failed" });
+    expect(texts(), "loading goes first").toEqual(["A failed", "Key needed", "A button failed"]);
+    b.push({ level: "error", text: "Another button failed" });
+    expect(texts(), "then what belongs to no layer").toEqual([
+      "A failed",
+      "Key needed",
+      "Another button failed",
+    ]);
+    for (const uid of ["c", "d", "e", "f"]) b.push({ level: "error", text: `${uid} failed`, uid });
+    expect(texts(), "every failure is there, also when there are more than the limit").toEqual([
+      "A failed",
+      "Key needed",
+      ...["c", "d", "e", "f"].map((uid) => `${uid} failed`),
+    ]);
+    b.push({ level: "busy", text: "Loading B", uid: "b" });
+    b.push({ level: "error", text: "A button failed" });
+    expect(texts().at(-1), "the newest is shown, however many failures there are").toBe("A button failed");
+    expect(texts()).not.toContain("Loading B");
+  });
+  it("a layer that fails in the same way again keeps its one message, where it is", () => {
+    const b = createStatusBus();
+    const id = b.push({ level: "error", text: "A failed", uid: "a" });
+    b.push({ level: "error", text: "B failed", uid: "b" });
+    const run = vi.fn();
+    expect(b.push({ level: "error", text: "A failed", uid: "a", action: { label: "Try again", run } })).toBe(
+      id,
+    );
+    expect(b.list().map((e) => e.text)).toEqual(["A failed", "B failed"]);
+    b.list()[0]?.action?.run();
+    expect(run, "with what the new one offers").toHaveBeenCalled();
+    b.push({ level: "error", text: "A failed in another way", uid: "a" });
+    expect(b.list().map((e) => e.text)).toEqual(["B failed", "A failed in another way"]);
+  });
   it("clears by layer", () => {
     const b = createStatusBus();
     b.push({ level: "error", text: "x", uid: "a" });

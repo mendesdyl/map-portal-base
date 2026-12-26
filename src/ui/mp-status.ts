@@ -6,9 +6,9 @@
 import { html, css, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { MpElement } from "./base";
-import type { StatusEntry } from "../services/status";
+import { isBrief as brief, type StatusEntry } from "../services/status";
 import { icon } from "./icons";
-import { arrange, brief, outOfView, seenOf, type Hold, type Line } from "./messages";
+import { arrange, outOfView, seenOf, type Hold, type Line } from "./messages";
 
 /** About as wide as the count in its fewest words, in px, for before it has been drawn. */
 const SHORT_COUNT = 60;

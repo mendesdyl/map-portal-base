@@ -5,6 +5,7 @@ import { createStore, type Store } from "../core/store";
 import type { AppState, Config, LayerConfig, LayerInstance, When } from "../core/types";
 import { dayWindow, minuteWindow } from "../time/window";
 import { createActiveSources } from "../services/activeSources";
+import { createStatusBus } from "../services/status";
 import { syncLayers } from "./layerSync";
 import type { LayerContext, LayerFactory } from "./registry";
 
@@ -300,6 +301,29 @@ describe("syncLayers with fallbacks", () => {
     expect(t.messages()).toEqual([
       { level: "error", text: expect.stringContaining('no renderer for "unheard-of"'), uid: "odd" },
     ]);
+  });
+
+  it("takes back what it said of a layer when that is over, or the layer goes", () => {
+    const status = createStatusBus();
+    const said = () => status.list().map(({ text }) => text);
+    const t = setup(layer, { status: status.push, clearStatus: status.clearFor });
+    const odd = { ...inst, uid: "odd", id: "odd" };
+    t.patch({ layers: [odd, inst] });
+    expect(said()).toEqual([expect.stringContaining("no renderer")]);
+    t.patch({ layers: [inst] });
+    expect(said(), "nobody could draw it, and it is gone").toEqual([]);
+    built[0]!.update.mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    t.patch({ opacity: 0.1 }, true);
+    expect(said()).toEqual(["Alpha: boom"]);
+    t.patch({ opacity: 0.2 }, true);
+    expect(said(), "it could follow the next change").toEqual([]);
+    const action = { label: "Add key", run() {} };
+    built[0]!.ctx.status({ level: "info", text: "Needs a key", uid: "u", action });
+    expect(said()).toEqual(["Needs a key"]);
+    t.patch({ layers: [] });
+    expect(said(), "what a layer with other services asked for").toEqual([]);
   });
 
   it("stops for good: disposes what it drew, and hears neither the store nor the clock", () => {

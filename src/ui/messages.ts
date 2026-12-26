@@ -3,7 +3,7 @@
 // They stand in the order in which they came, so a new one moves none of the others. Only where they do not all fit
 // and have to scroll do failures go first. While somebody is on a message, with the focus or the pointer, nothing on
 // the list changes places, and what comes goes beside it. roomKeeper.ts keeps the one under the pointer where it is.
-import type { StatusEntry } from "../services/status";
+import { isBrief as brief, type StatusEntry } from "../services/status";
 
 export interface Line {
   readonly e: StatusEntry;
@@ -24,9 +24,6 @@ export interface Place {
   /** The end of the list keeps its place on the page, not its start. */
   up: boolean;
 }
-
-/** Says something and goes away by itself. */
-export const brief = (e: StatusEntry) => e.level !== "error" && !e.action;
 
 const rank = (e: StatusEntry) => (e.level === "error" ? 0 : brief(e) ? 2 : 1);
 

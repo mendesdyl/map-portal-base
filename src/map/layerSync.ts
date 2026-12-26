@@ -34,6 +34,9 @@ export const Z_DATA = 100;
 const fit = (source: LayerSource, { asked, at }: Pick<Entry, "asked" | "at">): When =>
   layerWindow(timeTemplate(source), asked, at);
 
+/** Where a layer with other services keeps a message with a button, apart from what the next service says. */
+const actionOf = (uid: string) => `${uid}-action`;
+
 const STYLE_KEYS = ["palette", "range", "scale", "outside", "crop"] as const;
 
 /** Returns what stops it: every layer is removed and disposed of. */
@@ -45,6 +48,28 @@ export function syncLayers(
 ): () => void {
   const entries = new Map<string, Entry>();
   const memory = createFallbackMemory();
+
+  /** Layers whose code broke when they were made or changed. That is taken back when they manage it after all. */
+  const broken = new Set<string>();
+  const broke = (cfg: LayerConfig, uid: string, e: unknown) => {
+    broken.add(uid);
+    ctx.status({ level: "error", text: `${cfg.title}: ${(e as Error).message}`, uid });
+  };
+  const managed = (uid: string) => {
+    if (broken.delete(uid)) ctx.clearStatus?.(uid);
+  };
+  /** What a layer says itself takes the place of that. */
+  const own: LayerContext = {
+    ...ctx,
+    status: (msg) => {
+      if (msg.uid) broken.delete(msg.uid);
+      ctx.status(msg);
+    },
+    clearStatus: (uid) => {
+      broken.delete(uid);
+      ctx.clearStatus?.(uid);
+    },
+  };
 
   /** Opacity, visibility, z-order and uid for whatever handle the entry has now. */
   const present = (entry: Entry) => {
@@ -82,23 +107,23 @@ export function syncLayers(
 
   /** The context one handle of a chain sees: its reports go to the run, which decides what gets through. */
   const watched = (report: Report): LayerContext => ({
-    ...ctx,
+    ...own,
     health: (_uid, result) => report.health(result),
     status: (msg) => {
       if (!report.status(msg)) return;
       // Kept apart from the layer's own messages, which the next service's loading would replace.
-      ctx.status(msg.action && msg.uid ? { ...msg, uid: `${msg.uid}-action` } : msg);
+      own.status(msg.action && msg.uid ? { ...msg, uid: actionOf(msg.uid) } : msg);
     },
     clearStatus: (uid) => {
       if (!report.alive()) return;
-      if (!report.muted()) ctx.clearStatus?.(uid);
+      if (!report.muted()) own.clearStatus?.(uid);
       report.idle();
     },
   });
 
   /** The context of a layer with one service: nothing to move on to, but others want to know that it draws. */
   const alone = (uid: string): LayerContext => ({
-    ...ctx,
+    ...own,
     health: (_uid, result) => {
       if (result === "ok") ctx.active?.set(uid, { index: 0, status: "ok" });
     },
@@ -185,8 +210,9 @@ export function syncLayers(
         } else {
           try {
             build(entry, cfg, alone(inst.uid));
+            managed(inst.uid);
           } catch (e) {
-            ctx.status({ level: "error", text: `${cfg.title}: ${(e as Error).message}`, uid: inst.uid });
+            broke(cfg, inst.uid, e);
             return;
           }
           entries.set(inst.uid, entry);
@@ -207,8 +233,9 @@ export function syncLayers(
         drew(entry);
         try {
           if (!replaced) entry.handle?.update(inst, entry.shown);
+          managed(inst.uid);
         } catch (e) {
-          ctx.status({ level: "error", text: `${cfg.title}: ${(e as Error).message}`, uid: inst.uid });
+          broke(cfg, inst.uid, e);
         }
       }
       entry.order = i;
@@ -219,9 +246,10 @@ export function syncLayers(
       entry.run?.dispose();
       remove(entry);
       entries.delete(uid);
-      if (entry.run) ctx.clearStatus?.(uid);
+      if (entry.run) for (const key of [uid, actionOf(uid)]) ctx.clearStatus?.(key);
       ctx.active?.remove(uid);
     }
+    for (const uid of broken) if (!seen.has(uid)) managed(uid);
   };
 
   apply(store.get());

@@ -73,6 +73,9 @@
   (`crowded`, set by `roomKeeper.ts`). While a message has the focus or the pointer, nothing on the list changes places, and the shell keeps the one
   under the pointer where it is (`under`): a room in which it moves does not fit, unless it is the room for what the user opened. What somebody is about to press must never become something
   else. When the mouse leaves, the list goes back to its start, where the failures are.
+- **Which messages are kept** (`services/status.ts`): about five. "Loading…" and what fades goes first, then what belongs to no layer. What a layer says
+  under its `uid` (it failed, it needs a key) is never pushed out, so whoever says it also takes it back: `clearStatus(uid)`, or a new message with
+  that `uid`. The same failure again keeps its message. News about a layer that is not its state (put in the cart) needs a `uid` of its own.
 - **Messages out of view are always told of** (`count()` in `mp-status.ts`, attribute `data-sign`): "1 more message" (or "1 more") between the
   buttons of a message, else on a line of its own (`row`) if that takes nothing away from a message, else a shaded edge. Pressing it goes to the next.
 - **Versions** (`theme/display.ts`): `data-theme`, `data-surface` (glass, solid, contrast) and `data-motion` on the portal's element, from the system's settings
