@@ -1,10 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import {
   CORS,
   makePng,
   mockNetwork,
   openPortal,
   portalState,
+  waitForRender,
   type NetworkAnswer,
 } from "map-portal-base/testing";
 
@@ -30,10 +31,53 @@ test("shows the stations, and a click reads one", async ({ page }) => {
   expect(network.refused).toEqual([]);
 });
 
-test("says so when the stations do not come", async ({ page }) => {
+/** Opens the portal with another answer for the file of the stations. */
+async function openWith(page: Page, answer: (route: Route) => unknown) {
   await mockNetwork(page, [[/^gibs\.earthdata\.nasa\.gov\/.*\.jpeg$/, tile]]);
-  await page.route("**/data/air-temperature.json", (route) => route.fulfill({ status: 503 }));
+  await page.route("**/data/air-temperature.json", async (route) => void (await answer(route)));
   await openPortal(page);
+}
+const stations = (list: unknown[]) => (route: Route) => route.fulfill({ json: { stations: list } });
+const messages = (page: Page) => page.getByRole("status").filter({ hasText: "Air temperature (°C)" });
+
+const good = { at: [-20, 30], value: 21.4 };
+for (const [name, answer, why] of [
+  ["a server error", (route) => route.fulfill({ status: 503 }), /HTTP 503/],
+  ["another form", (route) => route.fulfill({ json: { error: "down" } }), /no list of stations/],
+  ["one entry that cannot be read", stations([good, { value: 1 }]), /station 2 cannot be read/],
+  ["no answer", () => {}, /timed out/],
+] satisfies [string, (route: Route) => unknown, RegExp][])
+  test(`says that the stations did not come: ${name}`, async ({ page }) => {
+    // The 15 seconds that a server gets are a fifth of a second here.
+    await page.addInitScript(() => {
+      const { timeout } = AbortSignal;
+      AbortSignal.timeout = (ms) => timeout.call(AbortSignal, ms / 75);
+    });
+    await openWith(page, answer);
+    await expect(messages(page)).toContainText("the service did not answer");
+    await expect(messages(page)).toContainText(why);
+    const popup = await askTheMiddle(page);
+    await expect(popup).toContainText("the service did not answer");
+    await expect(popup).toContainText(why);
+  });
+
+test("an empty list is no failure: nothing is there", async ({ page }) => {
+  await openWith(page, stations([]));
   const popup = await askTheMiddle(page);
-  await expect(popup).toContainText("the service did not answer (HTTP 503)");
+  await expect(popup).toContainText("No data at this point");
+  await expect(messages(page)).toHaveCount(0);
+});
+
+test("a layer that is removed while it loads leaves no message behind", async ({ page }) => {
+  let fail = async () => {};
+  await openWith(page, (route) => (fail = () => route.fulfill({ status: 503 })));
+  await expect(messages(page)).toContainText("Loading");
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
+  await page.getByRole("button", { name: "Show Air temperature (°C) on map" }).click();
+  await expect(messages(page)).toHaveCount(0);
+  const answered = page.waitForResponse("**/data/air-temperature.json");
+  await fail();
+  await answered;
+  await waitForRender(page);
+  await expect(messages(page)).toHaveCount(0);
 });

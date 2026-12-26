@@ -26,13 +26,28 @@ interface Station {
 
 /** How near a click must be, in pixels. */
 const NEAR = 14;
+/** How long the server may take, in milliseconds. After that it counts as not answering. */
+const PATIENCE = 15_000;
 
 const sourceOf = (cfg: LayerConfig) => cfg.source as unknown as StationsSource;
 
+const isStation = (entry: unknown): entry is Station => {
+  const { at, value } = Object(entry) as Partial<Station>;
+  return Array.isArray(at) && at.length === 2 && [...at, value].every(Number.isFinite);
+};
+
+/**
+ * The stations in a file, which may be none. Everything else is an error, one entry that cannot be read too: a map
+ * without it would say that there is no station.
+ */
 async function readStations(url: string): Promise<Station[]> {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(PATIENCE) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return ((await res.json()) as { stations: Station[] }).stations;
+  const { stations } = Object(await res.json()) as { stations?: unknown };
+  if (!Array.isArray(stations)) throw new Error("the file has no list of stations");
+  const wrong = stations.findIndex((entry) => !isStation(entry));
+  if (wrong >= 0) throw new Error(`station ${wrong + 1} cannot be read`);
+  return stations as Station[];
 }
 
 export function stations(): Feature {
@@ -51,11 +66,18 @@ export function stations(): Feature {
       api.source("stations", (cfg, inst, _when, ctx) => {
         const { url, color } = sourceOf(cfg);
         const source = new VectorSource({ attributions: cfg.attribution });
-        read(url).then(
-          (all) => source.addFeatures(all.map(({ at }) => new OlFeature(new Point(fromLonLat(at))))),
-          (e: unknown) =>
-            ctx.status({ level: "error", text: `${cfg.title}: ${whyNoAnswer(e)}`, uid: inst.uid }),
-        );
+        let removed = false;
+        ctx.status({ level: "busy", text: `Loading ${cfg.title}…`, uid: inst.uid });
+        read(url)
+          .then((all) => {
+            source.addFeatures(all.map(({ at }) => new OlFeature(new Point(fromLonLat(at)))));
+            if (!removed) ctx.clearStatus?.(inst.uid);
+          })
+          // Last, so that it also hears of an error in the lines above.
+          .catch((e: unknown) => {
+            if (!removed)
+              ctx.status({ level: "error", text: `${cfg.title}: ${whyNoAnswer(e)}`, uid: inst.uid });
+          });
         return {
           layer: new VectorLayer({
             source,
@@ -67,7 +89,10 @@ export function stations(): Feature {
             },
           }),
           update() {}, // nothing here depends on the date
-          dispose: () => ctx.clearStatus?.(inst.uid),
+          dispose() {
+            removed = true;
+            ctx.clearStatus?.(inst.uid);
+          },
         };
       });
 
