@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -89,6 +89,9 @@ describe("a repository with releases", () => {
     execFileSync("git", ["init", "-q", "--bare", hub]);
     git("init", "-q", "-b", "main");
     git("remote", "add", "origin", hub);
+    mkdirSync(path.join(dir, "templates/starter"), { recursive: true });
+    writeFileSync(path.join(dir, "templates/starter/README.md"), "# My portal\n");
+    git("add", "templates");
     commit("feat: first");
     for (const tag of ["v0.9.0", "v0.10.0"]) {
       commit(`feat: for ${tag}`);
@@ -109,6 +112,21 @@ describe("a repository with releases", () => {
     rmSync(hub, { recursive: true, force: true });
   });
 
+  /** The script itself, with this repository as its own. `gh` is what GitHub's command says. */
+  function run(step, ...args) {
+    for (const file of ["release.mjs", "package/main.mjs"])
+      cpSync(path.join("scripts", file), path.join(dir, "scripts", file));
+    return spawnSync(process.execPath, ["scripts/release.mjs", step, ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${path.join(dir, "bin")}:${process.env.PATH}` },
+    });
+  }
+  function gh(script) {
+    mkdirSync(path.join(dir, "bin"), { recursive: true });
+    writeFileSync(path.join(dir, "bin/gh"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  }
+
   it("can be released from main, under the tag of its version", () => {
     expect(problemsOf("v0.11.0", dir)).toEqual([]);
     expect(problemsOf("v0.12.0", dir)).toEqual(["the tag is v0.12.0, but package.json says 0.11.0"]);
@@ -122,11 +140,7 @@ describe("a repository with releases", () => {
     git("checkout", "-q", "main");
   });
   it("stops the workflow with an error, and a dry run without one", () => {
-    // The script as it is, in this repository.
-    for (const file of ["release.mjs", "package/main.mjs"])
-      cpSync(path.join("scripts", file), path.join(dir, "scripts", file));
-    const verify = (...args) =>
-      spawnSync(process.execPath, ["scripts/release.mjs", "verify", ...args], { cwd: dir, encoding: "utf8" });
+    const verify = (...args) => run("verify", ...args);
     expect(verify("--tag", "v0.11.0")).toMatchObject({ status: 0, stderr: "" });
     expect(verify("--tag", "v0.12.0")).toMatchObject({
       status: 1,
@@ -155,6 +169,21 @@ describe("a repository with releases", () => {
   it("leaves out a release that this commit does not come after, and stops at one whose tag is not here", () => {
     expect(previousRelease("v0.11.0", ["v0.10.0", "v0.10.1"], dir)).toBe("v0.10.0"); // v0.10.1 is on side
     expect(() => previousRelease("v0.11.0", ["v0.10.0", "v0.10.9"], dir)).toThrow("v0.10.9");
+  });
+  it("makes the files of a release, with notes since the last one that GitHub has", () => {
+    mkdirSync(path.join(dir, "release"), { recursive: true });
+    writeFileSync(path.join(dir, "release/map-portal-base-0.11.0.tgz"), "packed");
+    gh(`echo '[{"tagName":"v0.9.0"}]'`);
+    expect(run("assets")).toMatchObject({ status: 0, stderr: "" });
+    const made = (name) => readFileSync(path.join(dir, "release", name), "utf8");
+    expect(made("notes.md")).toContain("- for v0.10.0\n");
+    expect(made("notes.md")).toContain("/compare/v0.9.0...v0.11.0");
+    expect(made("SHA256SUMS")).toMatch(
+      /^[0-9a-f]{64} {2}map-portal-base-0\.11\.0\.tgz\n[0-9a-f]{64} {2}map-portal-starter\.tgz\n$/,
+    );
+    // No answer is not "there was no release".
+    gh("echo 'HTTP 502' >&2; exit 1");
+    expect(run("assets").status).toBe(1);
   });
   it("reads the commits since", () => {
     expect(commitsSince("v0.10.0", dir).map(readCommit)).toEqual([
