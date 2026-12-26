@@ -84,14 +84,19 @@ export const marks = (page: Page): Promise<Mark[]> =>
       });
     };
     const host = (el: Element) => (el.getRootNode() as Partial<ShadowRoot>).host?.localName ?? "page";
-    /** The line at the edge of what scrolls: that edge lies on it. Of a line that is only clipped, a quarter may be missing. */
+    /** The line at the edge of what scrolls, where there is more: that edge lies on it. Of a line that is only clipped, a quarter may be missing. */
     const scrolledOut = (el: Element, r: DOMRect) => {
       let [top, bottom] = [r.top, r.bottom];
       for (let n: Node | null = el; n; n = parent(n)) {
         const flow = n instanceof Element ? getComputedStyle(n).overflowY : "visible";
         if (flow === "visible") continue;
         const b = (n as Element).getBoundingClientRect();
-        if (/auto|scroll/.test(flow) && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) return true;
+        if (/auto|scroll/.test(flow)) {
+          const { scrollTop, scrollHeight, clientHeight } = n as Element;
+          const above = scrollTop > 1 ? 2 : -1;
+          const below = scrollHeight - clientHeight - scrollTop > 1 ? 2 : -1;
+          if (r.top < b.top + above || r.bottom > b.bottom - below) return true;
+        }
         [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
       }
       return bottom - top < r.height * 0.75;
