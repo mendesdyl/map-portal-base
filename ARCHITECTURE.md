@@ -258,16 +258,26 @@ link keeps working), and the CSS variables in `src/ui/theme/tokens.css`. **Not p
 attributes and insides of the `mp-*` elements, class names, ids, the wording of the interface, other files in the package, and
 `window.__mp` of the demo. A portal's tests find things by role and label, or through `map-portal-base/testing`.
 
+Two exports have a public part and one that may change in any version:
+
+- **The context** that tools, panels and windows get. Public is what the type `PortalContext` has: `config`, `store`, `map`, `scope`, `shell`,
+  `storage`, `status`, `report`, `active` and `display`. The rest of `AppContext` is for the built-in features. Write
+  `run(ctx: PortalContext) { … }` and the compiler refuses the rest. If a portal needs more, move it to `PortalContext` here first.
+- **`MpFloatWindow`**: public are `ctx`, `windowId`, `heading`, `closeLabel`, `spec` and `trigger`, the default slot and the event `close`.
+
 **How it is made.** `pnpm package` (`scripts/package/build.mjs`) compiles every module that an entry point reaches, one file each and not
 bundled, so a portal's own build leaves out what it does not use. The files under `ui/` define elements and are marked in `sideEffects`.
 Adding to the public API means exporting it from `src/index.ts` or `testing/index.ts`. `scripts/package/check.mjs` holds the packed file to
 a list of what may be in it and to a budget; `scripts/package/try-starter.mjs` installs it in a copy of the starter outside this
 repository and runs the starter's checks and browser tests.
 
-**One copy of OpenLayers and Lit.** A portal imports both itself, and with a second copy `instanceof` fails and elements stop updating,
-without a message. So they are peer dependencies: the portal installs them, the base brings none. `mapPortal()` also tells Vite to
-look for them in the portal only, and fails the build when two copies got into the page after all. What only the base uses (`ajv`, `ajv-formats`,
-`dompurify`, `fflate`) is a normal dependency. `vite` and `@playwright/test` are optional peers.
+**One copy of OpenLayers, Lit and the base.** A portal imports all three itself, and so may the packages that its features come from. With a
+second copy of the first two `instanceof` fails and elements stop updating, without a message; a second base defines its elements again, which the
+browser refuses. So OpenLayers and Lit are peer dependencies: the portal installs them, the base brings none. A package with a feature does the same
+with all three. `mapPortal()` also tells Vite to look for them in the portal only, whatever version such a package brings along: the portal's version
+counts. When a second copy gets in after all, say through an import by path, the build fails and names both places. The dev server does
+not check that: its page stays blank, and the console of the browser and of the server says `NotSupportedError … the name "mp-…" has already been used`.
+What only the base uses (`ajv`, `ajv-formats`, `dompurify`, `fflate`) is a normal dependency. `vite` and `@playwright/test` are optional peers.
 
 **Working on the base and a portal together.** `BASE_SRC=../map-portal-base pnpm dev` in the portal takes the base from the source in
 that folder instead of the package; `pnpm build` and `pnpm test` know it too. Types, the config check and the Playwright helpers still come
@@ -280,7 +290,7 @@ The version is in `package.json` and nowhere else; a release is the tag `vX.Y.Z`
 - a **minor** version (0.3 to 0.4) may break something public. Its notes say so under "How to move", one line for each break;
 - a **patch** (0.3.0 to 0.3.1) does not.
 
-Those lines come from the commits: one that breaks something public has a `!` after its type, and a footer
+Those lines come from the commits since the last release: one that breaks something public has a `!` after its type, and a footer
 `BREAKING CHANGE: <what a portal has to do>`.
 
 ### Updating a portal
@@ -297,6 +307,9 @@ Those lines come from the commits: one that breaks something public has a `!` af
 3. After the merge, push the tag `vX.Y.Z`. `.github/workflows/release.yml` stops unless the tag is the version and the commit is on `main`, runs every
    check of a pull request, and makes the release with the package, the starter, their SHA-256 and the notes. Only its last job may write,
    and that one runs no code of this repository. Started by hand, the workflow is a dry run.
+4. When it stops after the tag was pushed, there is a tag without a release. If the cause is not in the code, such as a network that was down, run
+   the failed jobs again on GitHub. Otherwise leave the tag where it is, mend the cause in a pull request with the next version, and tag that. Its
+   notes begin at the last release, not at the last tag, so they have the changes of the version that failed too.
 
 ## Build and deploy
 

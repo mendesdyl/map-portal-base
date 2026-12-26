@@ -10,7 +10,8 @@ export { standardSources, type StandardSource } from "./features/standardSources
 export type { Feature, LayerTool, MapTool, PortalApi, ToolDef } from "./ui/registry";
 export type { PanelCount, PanelDef, PanelElement } from "./ui/panels";
 export type { IconName, IconShape } from "./ui/icons";
-export type { AppContext, Shell, StatusMessage } from "./ui/context";
+/** Write your own code against `PortalContext`. `AppContext` is what it gets: the same, and parts that are not public. */
+export type { AppContext, PortalContext, Shell, StatusMessage } from "./ui/context";
 export type { MapApi } from "./map/createMap";
 export type { Store } from "./core/store";
 export type { LayerContext, LayerFactory, LayerHandle } from "./map/registry";

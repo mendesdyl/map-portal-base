@@ -58,7 +58,7 @@ pnpm release:dry    # every step of a release but publishing
 
 ## Workflow
 
-- `main` is protected: no direct commits. Branch per change (`feat/legend-units`, `fix/date-clamp`), open a pull request into `main`, and merge after review once CI passes (its last job, `check`, is green only when every other job succeeded).
+- Never commit to `main` directly. Branch per change (`feat/legend-units`, `fix/date-clamp`), open a pull request into `main`, and merge after review once CI passes (its last job, `check`, is green only when every other job succeeded).
 - Small commits, one logical change each, Conventional Commit style (`feat(time): …`, `test(url): …`, `chore: …`). History should read as the story of the project.
 - Unit tests live next to the code (`foo.ts` + `foo.test.ts`). Every feature gets a unit test and, if it is visible, an e2e assertion.
 - Tests that ask a real service are opt-in (`LIVE=1`), so CI stays deterministic.
