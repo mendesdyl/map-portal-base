@@ -260,6 +260,26 @@ for (const by of ["mouse", "keyboard"] as const)
     expect(await ran(page)).toEqual(["Lakes"]);
   });
 
+for (const height of [192, 200, 208, 216, 225])
+  test(`Enter on the count goes on to a message that has no place for it, at 320 x ${height}`, async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(Boolean(hasTouch), "with a keyboard");
+    const dismiss = (name: string) =>
+      page.locator("mp-status .msg", { hasText: name }).getByRole("button", { name: "Dismiss" });
+    await lowWithPanel(page, 320, height);
+    await fails(page, "Lakes");
+    await dismiss("Lakes").focus(); // so it stays in view when the other one comes
+    await status(page, { level: "error", text: "Ports: could not load (nothing within 15 s)" });
+    await expect(count(page)).toBeVisible();
+    await count(page).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sign(page)).toBe("edge");
+    expect(await seen(page, "Ports")).toBeGreaterThan(0.5);
+    await expect(dismiss("Ports")).toBeFocused();
+  });
+
 test("the count has a line of its own where there is room for one, and goes with the messages", async ({
   page,
   hasTouch,

@@ -212,8 +212,8 @@ export class MpStatus extends MpElement {
     if (!next || !list) return;
     list.scrollTop += next.getBoundingClientRect().top - list.getBoundingClientRect().top;
     this.count();
-    // Nothing is out of view any more, and the count goes: the focus goes on to what it led to.
-    if (!this.more) next.querySelector("button")?.focus({ preventScroll: true });
+    // The count goes: nothing is out of view any more, or it has no place here. The focus goes on to what it led to.
+    if (this.dataset["sign"] !== "count") next.querySelector("button")?.focus({ preventScroll: true });
   };
   private readonly onFocus = (e: FocusEvent) => {
     // On its way to another message it is nowhere for a moment.
