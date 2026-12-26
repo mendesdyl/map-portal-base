@@ -59,19 +59,19 @@ export class MpStatus extends MpElement {
             ${e.level === "busy" ? html`<span class="spinner" aria-hidden="true"></span>` : ""}
             <span>${e.text}</span>
             ${
-              e.action
-                ? html`<button class="btn act" @click=${() => e.action?.run()}>${e.action.label}</button>`
-                : ""
-            }
-            ${
               e.level === "error" || e.action
-                ? html`<button
-                    class="icon-btn"
-                    aria-label="Dismiss"
-                    @click=${() => this.ctx.status.clear(e.id)}
-                  >
-                    ${icon("close")}
-                  </button>`
+                ? html`<span class="acts">
+                    ${
+                      e.action
+                        ? html`<button class="btn act" @click=${() => e.action?.run()}>
+                            ${e.action.label}
+                          </button>`
+                        : ""
+                    }
+                    <button class="icon-btn" aria-label="Dismiss" @click=${() => this.ctx.status.clear(e.id)}>
+                      ${icon("close")}
+                    </button>
+                  </span>`
                 : ""
             }
           </div>`,
@@ -103,6 +103,15 @@ export class MpStatus extends MpElement {
         font-size: 13.5px;
         overflow-wrap: anywhere;
       }
+      .acts {
+        flex: 1 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .acts .icon-btn {
+        margin-inline-start: auto;
+      }
       .act {
         padding-block: 2px;
         white-space: nowrap;
@@ -113,13 +122,12 @@ export class MpStatus extends MpElement {
       /* With a button: all on one line, or the text above and the buttons below it. */
       .msg:has(.act) {
         flex-wrap: wrap;
-        justify-content: space-between;
         row-gap: 4px;
       }
       .msg.error::before {
         border: max(1px, var(--mp-edge-w)) solid var(--mp-error);
       }
-      @container (max-width: 720px) and (max-height: 420px) {
+      @container (max-height: 420px) {
         .list {
           max-block-size: 100%;
           overflow: auto;

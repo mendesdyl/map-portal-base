@@ -62,7 +62,7 @@
 - **Layout**: `mp-app` is one grid, and everything that floats has a cell in it, so nothing can cover anything else. Add a surface by giving it a cell,
   not a position. `@container (max-width: 720px)` is the narrow layout; scripts ask `isNarrow(scope)` (`theme/size.ts`). Modal dialogs and popovers lie
   over the whole page and are the only ones to use `vw` and `dvh`. The scale lines and zoom buttons are OpenLayers' and lie in places the grid keeps free.
-  In the narrow layout messages lie under an open panel: above it they would move it under the finger that turns a layer on. In a low one
+  In the narrow layout messages lie under an open panel: above it they would move it under the finger that turns a layer on. In a low portal
   (420 px) the message and the open date bar share the height that is left, and scroll inside.
 - **Versions** (`theme/display.ts`): `data-theme`, `data-surface` (glass, solid, contrast) and `data-motion` on the portal's element, from the system's settings
   and the user's choice (`mp-display-settings` in Help, kept in localStorage `mp.display.v1` per portal). Components never ask for them.

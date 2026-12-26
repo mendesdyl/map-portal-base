@@ -605,7 +605,7 @@ export class MpDatebar extends MpElement {
         background: var(--mp-accent);
         color: var(--mp-on-accent);
       }
-      @container (max-width: 720px) and (max-height: 420px) {
+      @container (max-height: 420px) {
         .bar {
           max-block-size: 100%;
         }

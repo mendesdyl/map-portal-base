@@ -1003,8 +1003,8 @@ export class MpApp extends MpElement implements Shell {
           margin: 0;
         }
       }
-      /* Low and narrow: the date bar and a message share what there is, and scroll inside when they need more. */
-      @container (max-width: 720px) and (max-height: 420px) {
+      /* Low: the date bar and a message share what there is, and scroll inside when they need more. */
+      @container (max-height: 420px) {
         mp-status,
         mp-datebar:not([collapsed]) {
           min-block-size: 0;
