@@ -5,10 +5,11 @@
 // Everything that floats on the map has its own cell of one grid, so nothing can cover anything else, however wide
 // the portal is. The grid follows the portal's box (container queries), never the window. OpenLayers' own controls
 // (zoom, scale lines) are outside this element: empty elements keep their places free.
-import { html, css, nothing } from "lit";
+import { html, css, nothing, unsafeCSS } from "lit";
 import { MpElement } from "./base";
+import { hearErrors, loadElement } from "./drawing";
 import { countIcon, icon } from "./icons";
-import { RoomKeeper } from "./roomKeeper";
+import { RoomKeeper, TIME_BAR } from "./roomKeeper";
 import { railCue, railNudge, railPage, type RailCue } from "./railScroll";
 import type { Shell } from "./context";
 import { shownPanels, type PanelDef, type PanelElement } from "./panels";
@@ -17,6 +18,7 @@ import { resolveUi } from "../core/ui";
 import type { AppState } from "../core/types";
 import { COVERS_KEY, type Rect } from "../map/insets";
 import "./mp-datebar";
+import "./mp-time-control";
 import "./mp-legend";
 import "./mp-readout";
 import "./mp-map-tools";
@@ -25,6 +27,9 @@ import "./tools/mp-point-popup";
 import "./tools/mp-userdata-popup";
 import "./mp-status";
 import "./mp-nodata-notice";
+
+/** The date bar or what stands in its place, for the styles. */
+const TIME = unsafeCSS(TIME_BAR);
 
 export class MpApp extends MpElement implements Shell {
   static override properties = {
@@ -177,7 +182,7 @@ export class MpApp extends MpElement implements Shell {
     const els: (Element | null | undefined)[] = [
       root.querySelector(".group.top"),
       root.querySelector(".group.low"),
-      root.querySelector("mp-datebar"),
+      root.querySelector(TIME_BAR),
       root.querySelector("mp-legend"),
       root.querySelector("mp-readout"),
       root.querySelector("mp-attribution"),
@@ -357,35 +362,11 @@ export class MpApp extends MpElement implements Shell {
     let el = this.panelEls.get(p.id);
     if (!el) {
       el = document.createElement(p.tag);
-      this.hearErrors(p, el);
+      hearErrors(el, (e) => this.cannotShow(p, e));
       this.panelEls.set(p.id, el);
     }
     el.ctx = this.ctx;
     return el;
-  }
-
-  /**
-   * A Lit element draws itself again whenever it likes, and an error in that ends up in the browser's console by
-   * itself, with whatever address it quotes. So this listens in where Lit starts to draw. Other elements only have
-   * `updateComplete`, see drawn().
-   */
-  private hearErrors(p: PanelDef, el: PanelElement & { scheduleUpdate?: () => unknown }): void {
-    const draw = el.scheduleUpdate;
-    if (typeof draw !== "function") return;
-    let broken = false;
-    const stop = (e: unknown) => {
-      broken = true;
-      this.cannotShow(p, e);
-    };
-    el.scheduleUpdate = () => {
-      if (broken) return;
-      try {
-        const done = draw.call(el);
-        return done instanceof Promise ? done.catch(stop) : done;
-      } catch (e) {
-        stop(e);
-      }
-    };
   }
 
   /** Start fetching a lazy panel's code when its button is hovered or focused, so the click feels instant. */
@@ -411,8 +392,7 @@ export class MpApp extends MpElement implements Shell {
   private async load(p: PanelDef): Promise<void> {
     this.unshown.delete(p.id);
     try {
-      await p.load?.();
-      if (!customElements.get(p.tag)) throw new Error(`there is no element <${p.tag}>`);
+      await loadElement(p);
     } catch (e) {
       this.cannotShow(p, e);
     }
@@ -470,6 +450,28 @@ export class MpApp extends MpElement implements Shell {
       ${c?.mode === "icon" ? countIcon(n) : icon(p.icon)}
       ${c?.mode === "badge" && n > 0 ? html`<span class="rail-badge" aria-hidden="true">${n}</span>` : nothing}
     </button>`;
+  }
+
+  /** The control for the time that a feature brought could not be shown: the date bar stands in for it. */
+  private timeBroke = false;
+
+  private timeBar() {
+    const own = this.timeBroke ? undefined : this.ctx.registry.timeControl();
+    if (!own) return html`<mp-datebar .ctx=${this.ctx}></mp-datebar>`;
+    const failed = (e: unknown) => {
+      if (this.timeBroke) return;
+      this.timeBroke = true;
+      this.ctx.report(`Time control <${own.tag}>`, e);
+      this.ctx.status.push({
+        level: "error",
+        text: `The ${own.name ?? "time control"} could not be shown. The date bar is there in its place.`,
+      });
+      // It measures the parts that it found when it began.
+      this.room?.stop();
+      this.room = null;
+      this.requestUpdate();
+    };
+    return html`<mp-time-control .ctx=${this.ctx} .control=${own} .failed=${failed}></mp-time-control>`;
   }
 
   override render() {
@@ -567,7 +569,7 @@ export class MpApp extends MpElement implements Shell {
       <mp-status .ctx=${this.ctx}></mp-status>
       <mp-nodata-notice .ctx=${this.ctx}></mp-nodata-notice>
       <div class="bottombar" ?hidden=${this.fullMap}>
-        <mp-datebar .ctx=${this.ctx}></mp-datebar>
+        ${this.timeBar()}
         <mp-legend .ctx=${this.ctx}></mp-legend>
       </div>
       <mp-attribution .ctx=${this.ctx}></mp-attribution>
@@ -834,14 +836,14 @@ export class MpApp extends MpElement implements Shell {
       .bottombar {
         display: contents;
       }
-      mp-datebar {
+      ${TIME} {
         grid-area: foot / drawer / auto / side;
         margin-inline-start: calc(var(--mp-scale-w) + var(--mp-gap));
         min-inline-size: 0;
         display: flex;
         justify-content: center;
       }
-      :host([drawer="bottom"]) mp-datebar {
+      :host([drawer="bottom"]) ${TIME} {
         grid-column-start: mid;
         margin-inline-start: 0;
       }
@@ -861,7 +863,7 @@ export class MpApp extends MpElement implements Shell {
 
       /* No room for the legend beside the date bar: it goes above it. */
       @container (max-width: 1000px) {
-        mp-datebar {
+        ${TIME} {
           grid-column-end: end;
         }
         mp-status,
@@ -889,7 +891,7 @@ export class MpApp extends MpElement implements Shell {
           grid-row-end: bottom;
           max-block-size: 100%;
         }
-        :host([drawer]) mp-datebar {
+        :host([drawer]) ${TIME} {
           grid-column-start: mid;
           margin-inline-start: 0;
         }
@@ -1057,8 +1059,8 @@ export class MpApp extends MpElement implements Shell {
           grid-area: tools / rail / auto / split;
           align-self: end;
         }
-        mp-datebar,
-        :host([drawer]) mp-datebar {
+        ${TIME},
+        :host([drawer]) ${TIME} {
           grid-area: foot / rail / auto / end;
           margin: var(--mp-gap) 0 0;
         }
@@ -1117,8 +1119,7 @@ export class MpApp extends MpElement implements Shell {
       :host([data-aside~="legend"]) mp-legend,
       :host([data-aside~="notices"]) ::slotted(mp-notices),
       :host([data-aside~="nodata"]) mp-nodata-notice,
-      :host([data-aside~="pill"]) mp-datebar,
-      :host([data-aside~="rail"]) .rail {
+      :host([data-aside~="pill"]) ${TIME}, :host([data-aside~="rail"]) .rail {
         display: none;
       }
       :host([data-aside~="brief"]) mp-status:not([asks]) {
@@ -1126,7 +1127,7 @@ export class MpApp extends MpElement implements Shell {
       }
       /* No less than this, and more when there is more. */
       ::slotted(mp-notices[squeezed]),
-      :is(mp-nodata-notice, mp-datebar, mp-legend)[squeezed] {
+      :is(mp-nodata-notice, ${TIME}, mp-legend)[squeezed] {
         min-block-size: var(--mp-least);
       }
       @container (max-width: 1000px) {

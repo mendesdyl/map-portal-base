@@ -184,9 +184,9 @@ export function pillText(w: When, withTime: boolean): string {
   return single ? end : `${lengthText(w)} to ${end}`;
 }
 
-/** Accessible name of the pill (starts with its visible text). */
-export function pillLabel(text: string, withTime: boolean): string {
-  return `${text}${withTime ? " UTC" : ""}, show date bar`;
+/** Accessible name of the pill (starts with its visible text). `bar` is what it opens. */
+export function pillLabel(text: string, withTime: boolean, bar = "date bar"): string {
+  return `${text}${withTime ? " UTC" : ""}, show ${bar}`;
 }
 
 export const COLLAPSED_KEY = "mp.datebar.collapsed";

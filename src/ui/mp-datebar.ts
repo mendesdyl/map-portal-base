@@ -1,26 +1,17 @@
 // Bottom date control: step back/forward by the active layers' finest native step, pick the day that the window
 // ends on, its time of day (used by sub-daily layers), its length (when a layer takes a window) or its first day
-// (From), and a scrubbable strip of recent days. What it does to the window is in core/dateBar.ts.
-// Keyboard: [ and ] step the date anywhere outside text inputs.
+// (From), and a scrubbable strip of recent days. What it does to the window is in core/dateBar.ts; the pill, the
+// keys [ and ] and what else it shares with a control that takes its place are in timeBar.ts.
 import { html, css, nothing } from "lit";
-import { MpElement } from "./base";
-import { watchHeight } from "./theme/size";
+import { TimeBar } from "./timeBar";
 import { icon } from "./icons";
-import type { AppState, IsoDate, IsoTime, When } from "../core/types";
-import { setWhen } from "../core/actions";
+import type { When } from "../core/types";
 import { addDays, isIsoDate, parseIsoDate, latestDate, stripWindow, todayUtc } from "../core/dates";
 import { resolveUi } from "../core/ui";
-import { finestStep, slotLayers, slotsOfDay, subDailyLayers } from "../core/steps";
-import {
-  hourOptions,
-  limitFor,
-  minuteOptions,
-  nearestAvailable,
-  unionSlots,
-  type TimeOption,
-} from "../core/slots";
+import { finestStep, slotLayers, slotsOfDay } from "../core/steps";
+import { hourOptions, limitFor, minuteOptions, nearestAvailable, type TimeOption } from "../core/slots";
 import { newestWindow } from "../services/latestDates";
-import { endDay, hasDay, MAX_DAYS, moveEnd, sameWhen } from "../time/window";
+import { endDay, hasDay, MAX_DAYS, moveEnd } from "../time/window";
 import {
   atTime,
   fromHiddenWithValue,
@@ -31,17 +22,10 @@ import {
   lengthOptions,
   lengthValue,
   neighbour,
-  pillLabel,
-  pillText,
-  isCollapsed,
   isRange,
-  gainedSubDaily,
-  readCollapsed,
-  settled,
   shownTime,
   showsTime,
   windowFrom,
-  writeCollapsed,
 } from "../core/dateBar";
 
 const TIME_HINT = "Time of day (UTC), used by hourly and 10-minute layers";
@@ -58,138 +42,36 @@ const fmtLong: Readonly<Intl.DateTimeFormat> = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-export class MpDatebar extends MpElement {
+export class MpDatebar extends TimeBar {
   static override properties = {
-    ...MpElement.properties,
+    ...TimeBar.properties,
     fromOpen: { state: true },
-    collapsed: { reflect: true, type: Boolean },
   };
   /** Ephemeral UI state: is the From control shown? (starts open when the URL carried several days) */
   declare fromOpen: boolean;
-  /** Is the bar shown as its pill right now: the saved preference, or the automatic short-viewport rule. */
-  declare collapsed: boolean;
-  /** UI preference (localStorage, not the URL): the user retracted the bar. Never set by the automatic rule. */
-  private pref = false;
-  /** The viewport is shorter than app.json ui.dateBar.collapseBelowHeight. */
-  private compact = false;
-  /** The user opened the bar while the viewport was short; lasts until the viewport grows. */
-  private peek = false;
-  /** A layer with hours and minutes was just added: the bar is up until the user retracts it. */
-  private reveal = false;
-  /** Uids of the sub-daily layers last seen (null before the first look), to notice one being added. */
-  private subUids: string[] | null = null;
-  private offHeight: (() => void) | null = null;
-  private ready = false;
+  /** Has it seen the window that the portal opened with? */
+  private started = false;
   /** The last window that was no range: clearing From goes back to it. */
   private beforeRange: When | null = null;
-  private unsubSlots: (() => void) | null = null;
 
   constructor() {
     super();
     this.fromOpen = false;
-    this.collapsed = false;
-  }
-
-  private syncCollapsed(): void {
-    this.collapsed = isCollapsed(this.pref, this.compact, this.peek, this.reveal);
-  }
-
-  private watchHeight(): void {
-    const least = resolveUi(this.ctx.config.app).dateBarCollapseHeight;
-    this.offHeight = watchHeight(this.ctx.scope, (height) => {
-      this.compact = height < least;
-      if (!this.compact) this.peek = false;
-      this.syncCollapsed();
-    });
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     super.willUpdate(changed);
-    if (!this.ready && this.ctx) {
-      this.ready = true;
+    if (!this.ctx) return;
+    if (!this.started) {
+      this.started = true;
       this.fromOpen = initialFromOpen(this.state.when, this.lengths().length > 0);
-      this.pref = readCollapsed(this.ctx.storage.local);
-      this.watchHeight();
-      this.unsubSlots = this.ctx.slots.subscribe(() => this.requestUpdate());
     }
-    if (this.ctx) {
-      if (!isRange(this.state.when)) this.beforeRange = this.state.when;
-      // Adding a layer with hours and minutes brings the bar up so its time controls are in view.
-      const uids = this.subs().map((l) => l.inst.uid);
-      if (gainedSubDaily(this.subUids, uids) && this.collapsed) {
-        this.reveal = true;
-        this.syncCollapsed();
-      } else if (this.reveal && !uids.length) {
-        // The last one went: back to the pill the preference asked for.
-        this.reveal = false;
-        this.syncCollapsed();
-      }
-      this.subUids = uids;
-    }
-  }
-
-  protected override updated(): void {
-    this.askForRoom();
-    this.settle();
-  }
-
-  /** Layers with hours and minutes that follow the portal's window. */
-  private subs() {
-    return subDailyLayers(this.state, this.ctx.config);
+    if (!isRange(this.state.when)) this.beforeRange = this.state.when;
   }
 
   /** The lengths on offer; none when no layer on the map takes a window. */
   private lengths() {
     return lengthOptions(this.state, this.ctx.config);
-  }
-
-  /** Times with a file on `date` for the layers that show a slot, on the shown grid; null when unknown. */
-  private readonly available = (date: IsoDate): IsoTime[] | null => {
-    const layers = slotLayers(this.state, this.ctx.config);
-    if (!layers.length) return null;
-    const grid = finestStep(this.state, this.ctx.config);
-    return unionSlots(
-      layers.map((l) => this.ctx.slots.slotsFor(l.inst.id, date)),
-      grid,
-    );
-  };
-
-  private show(change: (s: AppState) => When): void {
-    this.ctx.store.update((s) => setWhen(s, change(s)));
-  }
-
-  /** Keep the window to what the layers on the map can show (see `settled`). */
-  private settle(): void {
-    const { config, slots } = this.ctx;
-    if (slotLayers(this.state, config).length) slots.ensure();
-    const when = settled(this.state, config, this.available);
-    if (!sameWhen(when, this.state.when)) this.show(() => when);
-  }
-
-  private focusSoon(sel: string) {
-    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(sel)?.focus());
-  }
-
-  private setCollapsed(on: boolean) {
-    if (this.reveal) {
-      // Retracting after a reveal goes back to what the saved preference and the height say.
-      this.reveal = false;
-      if (on) {
-        this.syncCollapsed();
-        if (!this.collapsed) this.setCollapsed(true);
-        else this.focusSoon(".pill");
-        return;
-      }
-    }
-    if (this.compact && !this.pref) {
-      // Short viewport: opening and closing is for this visit only; the saved preference stays.
-      this.peek = !on;
-    } else {
-      this.pref = on;
-      writeCollapsed(this.ctx.storage.local, on);
-    }
-    this.syncCollapsed();
-    this.focusSoon(on ? ".pill" : ".collapse");
   }
 
   private toggleFrom() {
@@ -201,44 +83,6 @@ export class MpDatebar extends MpElement {
     this.show((s) => windowFrom(s.when, null, this.beforeRange));
     this.fromOpen = false;
     this.focusSoon(".to-toggle");
-  }
-
-  protected override watches(n: AppState, p: AppState): boolean {
-    return !sameWhen(n.when, p.when) || n.layers !== p.layers;
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    // A landmark for the bar and for its collapsed pill alike.
-    this.setAttribute("role", "region");
-    this.setAttribute("aria-label", "Date selection");
-    window.addEventListener("keydown", this.onKey);
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    window.removeEventListener("keydown", this.onKey);
-    this.offHeight?.();
-    this.offHeight = null;
-    this.unsubSlots?.();
-    this.unsubSlots = null;
-    this.ready = false;
-  }
-
-  private onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !this.ctx?.scope.hears(e)) return;
-    const t = e.composedPath()[0] as HTMLElement | undefined;
-    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-    if (e.key === "[" || e.key === "]") {
-      e.preventDefault();
-      this.step(e.key === "]" ? 1 : -1);
-    }
-  };
-
-  step(dir: 1 | -1): void {
-    // Stepping forward past today / now is a no-op.
-    const next = neighbour(this.state, this.ctx.config, dir, this.available);
-    if (next) this.show(() => next);
   }
 
   private onDate(e: Event) {
@@ -365,17 +209,7 @@ export class MpDatebar extends MpElement {
     // Rolling window centred on the selection, never past the latest selectable date.
     const days = stripWindow(end, latest, resolveUi(config.app).dateStripDays);
     const atMax = neighbour(s, config, 1, this.available) === null;
-    if (this.collapsed) {
-      const text = pillText(when, withTime);
-      return html`<button
-        class="pill glass"
-        aria-label=${pillLabel(text, withTime && when.unit === "minute")}
-        title="Show the date bar"
-        @click=${() => this.setCollapsed(false)}
-      >
-        ${icon("calendar")}<span class="pill-text">${text}</span>${icon("expandLess")}
-      </button>`;
-    }
+    if (this.collapsed) return this.pill();
     return html`
       <div class="bar glass ${withTime ? "" : "no-time"}" role="group" aria-label="Date">
         <div class="fields">
@@ -460,14 +294,7 @@ export class MpDatebar extends MpElement {
                 </li>`;
               })}
             </ol>
-            <button
-              class="icon-btn collapse"
-              aria-label="Hide date bar"
-              title="Hide date bar"
-              @click=${() => this.setCollapsed(true)}
-            >
-              ${icon("expandMore")}
-            </button>
+            ${this.hideButton()}
           </div>
         </div>
       </div>
@@ -475,14 +302,8 @@ export class MpDatebar extends MpElement {
   }
 
   static override styles = [
-    ...MpElement.styles,
+    ...TimeBar.styles,
     css`
-      .bar {
-        display: flex;
-        border-radius: var(--mp-r-panel);
-        max-inline-size: 100%;
-        pointer-events: auto;
-      }
       .fields {
         display: flex;
         align-items: center;
@@ -538,21 +359,6 @@ export class MpDatebar extends MpElement {
         block-size: 8px;
         border-radius: 50%;
         background: var(--mp-accent-mark);
-      }
-      .pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        min-block-size: 40px;
-        padding: 4px 16px;
-        border-radius: var(--mp-r-round);
-        font-size: 13.5px;
-        font-weight: 600;
-        white-space: nowrap;
-        pointer-events: auto;
-      }
-      .pill:focus-visible {
-        border-radius: var(--mp-r-round);
       }
       .to-clear {
         inline-size: 32px;
@@ -619,15 +425,6 @@ export class MpDatebar extends MpElement {
           outline-offset: -1px;
         }
       }
-      /* The shell has too little room for all of it (roomKeeper.ts). */
-      :host([squeezed]) .bar {
-        max-block-size: 100%;
-      }
-      :host([squeezed]) .fields {
-        overflow: auto;
-        scrollbar-width: thin;
-        scrollbar-color: var(--mp-fg-muted) transparent;
-      }
       /* Small both ways, as at 400% zoom: the date and its arrows do without the row of days. */
       @container (max-width: 720px) and (max-height: 320px) {
         .strip {
@@ -635,19 +432,12 @@ export class MpDatebar extends MpElement {
         }
       }
       @container (max-width: 720px) {
-        .pill {
-          min-block-size: 44px;
-        }
         .fields {
           gap: 2px 3px;
           padding: 6px;
         }
         .today {
           padding-inline: 11px;
-        }
-        .icon-btn {
-          inline-size: 40px;
-          block-size: 40px;
         }
         .to-clear {
           inline-size: 40px;

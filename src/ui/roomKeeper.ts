@@ -9,6 +9,9 @@ import { FIRST, makeRoom, type Part, type Room } from "./room";
 /** Sent by a part of the shell that has drawn itself again and may be higher or lower now. */
 export const ROOM_EVENT = "mp-room";
 
+/** The date bar, or what a feature brought in its place. As specific as one tag, for the styles. */
+export const TIME_BAR = ":is(mp-datebar, mp-time-control)";
+
 /** Where each part is, to see whether the user is in it. */
 const PLACE: readonly [part: Part, selector: string][] = [
   ["zoom", ".ol-zoom"],
@@ -17,19 +20,19 @@ const PLACE: readonly [part: Part, selector: string][] = [
   ["offer", "mp-notices"],
   ["notices", "mp-notices"],
   ["nodata", "mp-nodata-notice"],
-  ["pill", "mp-datebar"],
+  ["pill", TIME_BAR],
 ];
 
 /** What shrinks and scrolls: from which level on, and what it keeps at least, in px. */
 const SHRINKS: readonly [selector: string, level: number, least: number][] = [
   ["mp-notices", 1, 44],
   ["mp-nodata-notice", 1, 44],
-  ["mp-datebar", 2, 88],
+  [TIME_BAR, 2, 88],
   ["mp-legend", 2, 88],
 ];
 /** Notices that the user opened shrink with all else that is open. */
 const OPENED_LEVEL = 2;
-const PARTS = ".cluster, mp-map-tools, mp-status, mp-nodata-notice, mp-datebar, mp-legend, mp-attribution";
+const PARTS = `.cluster, mp-map-tools, mp-status, mp-nodata-notice, ${TIME_BAR}, mp-legend, mp-attribution`;
 /** What can be scrolled in the parts. */
 const SCROLLERS = ".list, .stack, .fields, .rows";
 
@@ -89,7 +92,7 @@ export class RoomKeeper {
   /** What the user opened, or is busy with. */
   private inUse(): Set<Part> {
     const parts = PLACE.filter(([, at]) => this.find(at)?.matches(":focus-within")).map(([part]) => part);
-    if (this.find("mp-datebar:not([collapsed])")) parts.push("pill");
+    if (this.find(`${TIME_BAR}:not([collapsed])`)) parts.push("pill");
     if (this.find("mp-legend:not([collapsed], [closed])")) parts.push("legend");
     if (this.shell.hasAttribute("notices-open")) parts.push("notices");
     return new Set(parts);

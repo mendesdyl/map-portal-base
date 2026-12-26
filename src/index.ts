@@ -9,6 +9,7 @@ export { standardSources, type StandardSource } from "./features/standardSources
 // To write a feature.
 export type { Feature, LayerTool, MapTool, PortalApi, ToolDef } from "./ui/registry";
 export type { PanelCount, PanelDef, PanelElement } from "./ui/panels";
+export type { TimeControlDef, TimeControlElement } from "./ui/timeControl";
 export type { IconName, IconShape } from "./ui/icons";
 export type { AppContext, Shell, StatusMessage } from "./ui/context";
 export type { MapApi } from "./map/createMap";
