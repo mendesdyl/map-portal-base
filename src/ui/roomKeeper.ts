@@ -7,7 +7,7 @@ import { makeRoom, type Part, type Room } from "./room";
 export const ROOM_EVENT = "mp-room";
 
 /** Where each part is, to see whether the user is in it. */
-const PLACE: [part: Part, selector: string][] = [
+const PLACE: readonly [part: Part, selector: string][] = [
   ["zoom", ".ol-zoom"],
   ["tools", "mp-map-tools"],
   ["legend", "mp-legend"],
@@ -18,7 +18,7 @@ const PLACE: [part: Part, selector: string][] = [
 ];
 
 /** What shrinks and scrolls: from which level on, and what it keeps at least, in px. */
-const SHRINKS: [selector: string, level: number, least: number][] = [
+const SHRINKS: readonly [selector: string, level: number, least: number][] = [
   ["mp-notices", 1, 44],
   ["mp-nodata-notice", 1, 44],
   ["mp-datebar", 2, 88],
@@ -28,7 +28,7 @@ const PARTS = ".cluster, mp-map-tools, mp-status, mp-nodata-notice, mp-datebar, 
 /** What can be scrolled in the parts. */
 const SCROLLERS = ".list, .stack, .fields, .rows";
 
-const NOTHING: Room = { aside: new Set(), squeeze: 0 };
+const NOTHING: Readonly<Room> = { aside: new Set(), squeeze: 0 };
 
 export class RoomKeeper {
   private readonly shell: HTMLElement;
