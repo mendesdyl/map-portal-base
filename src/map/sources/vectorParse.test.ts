@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { parseGeoJson, parseKml } from "./vectorParse";
+import { strToU8, zipSync } from "fflate";
+import { kmlText, parseGeoJson, parseKml } from "./vectorParse";
 
 const kml = (inside: string, ns = "http://www.opengis.net/kml/2.2") =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="${ns}"><Document>${inside}</Document></kml>\n`;
@@ -92,6 +93,19 @@ describe("parseKml", () => {
       expect(placed(text), text).toEqual([]);
     expect(placed(kml("<Placemark><name>A</name></Placemark>" + place("B")))).toHaveLength(1);
   });
+});
+
+it("small faults around a file do not keep it from being read", () => {
+  const names = (text: string) => parseKml(text).features.map((f) => f.get("name") as string);
+  expect(names(`\n  ${kml(place("A"))}`)).toEqual(["A"]);
+  expect(names(kml(place("A"), "http://www.opengis.net/kml/2.3"))).toEqual(["A"]);
+  // What a Mac adds to an archive has the same name and is no KML.
+  const packed = zipSync({
+    "__MACOSX/._places.kml": strToU8("\0\0Mac OS X"),
+    "._places.kml": strToU8("\0\0Mac OS X"),
+    "places.kml": strToU8(kml(place("A"))),
+  });
+  expect(names(kmlText(packed))).toEqual(["A"]);
 });
 
 describe("parseGeoJson", () => {

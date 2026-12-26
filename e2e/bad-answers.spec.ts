@@ -134,6 +134,7 @@ test.describe("a KML layer", () => {
     "such a prefix on every tag": kml(city("Hamilton"))
       .replace(/(<\/?)(\w)/g, "$1k:$2")
       .replace(/ xmlns="[^"]*"/, ""),
+    "an empty line before its start": `\n${kml(city("Hamilton"))}`,
     "such a prefix and others that are only text": kml(
       city(
         "Hamilton",

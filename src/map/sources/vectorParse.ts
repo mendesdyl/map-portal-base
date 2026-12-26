@@ -13,7 +13,8 @@ const isZip = (b: Uint8Array) => b.length > 3 && b[0] === 0x50 && b[1] === 0x4b;
 export function kmlText(bytes: Uint8Array): string {
   if (!isZip(bytes)) return new TextDecoder().decode(bytes);
   const files = unzipSync(bytes);
-  const names = Object.keys(files);
+  // A Mac adds notes about each file, under the same name, in a folder of their own or beside it.
+  const names = Object.keys(files).filter((n) => !/(^|\/)(__MACOSX\/|\._)/.test(n));
   const name = names.find((n) => n.toLowerCase() === "doc.kml") ?? names.find((n) => /\.kml$/i.test(n));
   if (!name) throw new Error("KMZ contains no .kml file");
   return new TextDecoder().decode(files[name]);
@@ -63,9 +64,13 @@ function declarePrefixes(text: string): string {
  * and browsers may report it alone and not the end that is missing. So it is put right before the errors count.
  */
 function parseXml(text: string): Document {
+  // Nothing may stand before `<?xml`. OpenLayers does not know version 2.3, which only adds to 2.2.
+  const known = text
+    .trimStart()
+    .replace(/(["'])http:\/\/www\.opengis\.net\/kml\/2\.3\1/g, `"${KML_NAMESPACE}"`);
   const parse = (xml: string) => new DOMParser().parseFromString(xml, "application/xml");
-  const doc = parse(text);
-  return doc.getElementsByTagName("parsererror").length ? parse(declarePrefixes(text)) : doc;
+  const doc = parse(known);
+  return doc.getElementsByTagName("parsererror").length ? parse(declarePrefixes(known)) : doc;
 }
 
 export interface KmlFile {
