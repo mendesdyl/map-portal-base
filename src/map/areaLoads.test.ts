@@ -29,6 +29,7 @@ interface View {
   resolution: number;
 }
 const WIDE: View = { extent: [0, 0, 1000, 1000], resolution: 10 };
+const NEAR: View = { extent: [0, 0, 100, 100], resolution: 1 };
 const BESIDE: View = { extent: [2000, 0, 3000, 1000], resolution: 10 };
 
 let answer: (url: URL) => Response | Promise<Response>;
@@ -275,5 +276,80 @@ describe("a service that keeps failing", () => {
     await after(1500);
     expect(asked, "the pauses start short again").toHaveLength(5);
     expect(said()).toEqual([]);
+  });
+});
+
+describe("a service that sends only a part", () => {
+  const PART = "A: showing the first 2 features here; zoom in for the rest";
+
+  it("is asked again closer in, where all of it may come, and says so again further out", async () => {
+    answer = () => ok([10, 900], { exceededTransferLimit: true });
+    const { handle, ids, move } = draw();
+    await after(1000);
+    expect(asked, "once is enough for one place").toHaveLength(1);
+    expect(said()).toEqual([PART]);
+    answer = () => ok([10, 20, 30]);
+    move(NEAR);
+    await after(1000);
+    expect(asked).toHaveLength(2);
+    expect(ids()).toEqual([10, 20, 30, 900]);
+    expect(said()).toEqual([]);
+    expect(handle.dataAt!([50, 50]), "all is known here").toBeUndefined();
+    expect(handle.dataAt!([500, 500])).toMatchObject({ kind: "failed" });
+    move(WIDE);
+    await after(1000);
+    move(NEAR);
+    await after(1000);
+    expect(asked, "what is known is not asked again").toHaveLength(2);
+    move(WIDE);
+    await after(1000);
+    expect(said()).toEqual([PART]);
+  });
+
+  it("is asked again closer in as often as it takes, but not for moving about", async () => {
+    answer = () => ok([10, 900], { exceededTransferLimit: true });
+    const { move } = draw();
+    await after(1000);
+    move({ extent: [0, 0, 500, 500], resolution: 5 });
+    await after(1000);
+    expect(asked).toHaveLength(2);
+    move({ extent: [10, 10, 490, 490], resolution: 5 });
+    await after(1000);
+    expect(asked).toHaveLength(2);
+    move(NEAR);
+    await after(1000);
+    expect(asked).toHaveLength(3);
+  });
+
+  it("is asked again for a closer view that came while it was still sending", async () => {
+    let give!: (r: Response) => void;
+    answer = () => new Promise((r) => (give = r));
+    const { ids, move } = draw();
+    await after(100);
+    move(NEAR);
+    await after(100);
+    expect(asked).toHaveLength(1);
+    answer = () => ok([20]);
+    give(ok([], { exceededTransferLimit: true }));
+    await after(100);
+    expect(asked).toHaveLength(2);
+    expect(ids()).toEqual([20]);
+  });
+
+  it("does not draw features twice that have no id", async () => {
+    const bare = (xs: number[], over = {}) =>
+      ok([], {
+        objectIdFieldName: undefined,
+        features: xs.map((x) => ({ attributes: { x }, geometry: { x, y: x } })),
+        ...over,
+      });
+    answer = () => bare([10, 900], { exceededTransferLimit: true });
+    const { handle, move } = draw();
+    await after(100);
+    answer = () => bare([10, 20]);
+    move(NEAR);
+    await after(100);
+    const all = (handle.layer as VectorLayer<VectorSource>).getSource()!.getFeatures();
+    expect(all.map((f) => f.get("x") as number).sort((a, b) => a - b)).toEqual([10, 20, 900]);
   });
 });

@@ -18,7 +18,7 @@
   on every frame for what failed. It asks again after 1, 2, 4 and 8 s, then says that the layer failed, with "Try again". An answer that
   cannot get better (HTTP 4xx but 408 and 429) is not asked for again. `ctx.turns` (`services/turns.ts`) is the portal's account per server:
   repeats are at least 1 s apart, whichever layer they are for, and `Retry-After` holds for all of them. Only a map that draws the layer
-  asks, so a hidden layer asks for nothing.
+  asks, so a hidden layer asks for nothing. Where only a part came, it asks again closer in.
 - **A reader of what a service sends** throws when it cannot read it, so that only a true empty answer is empty: `readList()`,
   `checkGeoJson()` and `reportedError()` in `services/errorReport.ts`. A new reader gets a row in `features/badAnswers.test.ts`,
   with the good files that it has to take as well.

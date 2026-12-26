@@ -167,15 +167,18 @@ export function createAreaLoads(o: AreaLoadsOptions): AreaLoads {
 
   /** Whether to ask for an area that the map wants to draw. */
   const wants = (extent: Extent, resolution: number, projection: Projection): boolean => {
-    const known = areas.find((a) => containsExtent(a.extent, extent) && a.state !== "failed");
+    const around = areas.filter((a) => containsExtent(a.extent, extent));
+    const known =
+      around.find(({ state }) => state === "there") ??
+      around.find(({ state }) => state === "asked") ??
+      // Closer in there may be room for the rest.
+      around.find((a) => a.state === "part" && resolution >= a.resolution);
     if (known) {
       see(known);
       return false;
     }
     // Closer in, a service may manage what was too much for it.
-    const lost = areas.find(
-      (a) => containsExtent(a.extent, extent) && a.state === "failed" && resolution >= a.resolution,
-    );
+    const lost = around.find((a) => a.state === "failed" && resolution >= a.resolution);
     const held = o.turns.heldUntil(o.address(extent, resolution, projection));
     if (held > Date.now() && !gaveUp) {
       problem ??= { text: "waiting", reason: "the server asks for a pause" };
@@ -213,11 +216,19 @@ export function createAreaLoads(o: AreaLoadsOptions): AreaLoads {
       ask(url, projection)
         .then(({ features, part }) => {
           if (gone.signal.aborted) return;
+          // OpenLayers leaves out what it has by its id. What has none came again.
+          const again = new Set<Feature>();
+          source.forEachFeatureIntersectingExtent(extent, (f) => {
+            if (f.getId() === undefined) again.add(f);
+          });
+          source.removeFeatures([...again]);
           source.addFeatures(features);
           area.state = part ? "part" : "there";
           area.count = features.length;
-          if (part) here.failed(`only the first ${features.length} features here are shown`);
-          else here.done();
+          if (part) {
+            here.failed(`only the first ${features.length} features here are shown`);
+            source.changed(); // the map may have come closer meanwhile
+          } else here.done();
           if (tries === before) forget();
           success?.(features);
         })
