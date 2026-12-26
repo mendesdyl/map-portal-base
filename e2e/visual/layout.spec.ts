@@ -382,6 +382,39 @@ for (const [width, height] of [
     }
   });
 
+// What scrolls clips what sticks out of it, and a focus ring does.
+for (const [width, height] of [
+  [320, 256],
+  [667, 331],
+  [740, 340],
+  [390, 740],
+  [1280, 800],
+] as const)
+  test(`the focus ring of the first control in a panel is whole at ${width} x ${height}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+    await page.setViewportSize({ width, height });
+    await openScene(page, { layers: DATA });
+    const cut: Record<string, number> = {};
+    for (const panel of ["Layers", "Toolkit", "Basemaps", "Download", "My data", "Help"]) {
+      await openPanel(page, panel);
+      await page.getByRole("button", { name: "Close panel" }).focus();
+      await page.keyboard.press("Tab");
+      const over = await page.locator("mp-app .drawer-body").evaluate((body) => {
+        let at = document.activeElement;
+        while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(at!);
+        if (outlineStyle === "none") return 99; // no ring at all
+        const ring = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+        return body.getBoundingClientRect().top - (at!.getBoundingClientRect().top - ring);
+      });
+      if (over > 0.5) cut[panel] = over;
+      await page.keyboard.press("Escape");
+    }
+    expect(cut, "px of the ring that are cut off").toEqual({});
+  });
+
 for (const [width, height] of LOW)
   test(`the date bar and a message share a page of ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });

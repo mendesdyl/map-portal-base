@@ -730,7 +730,7 @@ export class MpApp extends MpElement implements Shell {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 8px 9px 6px 18px;
+        padding: 8px 9px 4px 18px;
       }
       h2 {
         font-size: 17px;
@@ -740,6 +740,7 @@ export class MpApp extends MpElement implements Shell {
       .drawer-body {
         flex: 1 1 auto;
         min-block-size: 0;
+        padding-block-start: 2px; /* with the 2px of a panel, room for a focus ring */
         /* A panel that can shrink scrolls by itself, like the layer list. */
         display: flex;
         flex-direction: column;
@@ -903,7 +904,7 @@ export class MpApp extends MpElement implements Shell {
           display: block;
         }
         .drawer header {
-          padding-block: 4px 2px;
+          padding-block: 4px 0;
         }
       }
 
