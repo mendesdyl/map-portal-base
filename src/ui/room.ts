@@ -17,6 +17,8 @@ const ORDER = [
 ] as const;
 /** The part of it that nobody presses, or that is elsewhere too. */
 const IDLE: readonly string[] = ["coords", "offer", "brief"];
+/** What goes before anything shrinks: that, and what can be done in another way. */
+export const FIRST: readonly string[] = [...IDLE, "zoom"];
 export type Part = (typeof ORDER)[number] | "rail";
 
 export interface Room {
@@ -63,7 +65,10 @@ export function makeRoom(fits: (room: Room) => boolean, opened: ReadonlySet<Part
     "rail",
     ...used.filter((p) => p !== "notices"),
   ];
-  const room = some(0, [...idle, ...others.filter((p) => p === "zoom")]) ??
+  const room = some(
+    0,
+    rest.filter((p) => FIRST.includes(p)),
+  ) ??
     some(1, others, idle) ??
     some(2, last, rest) ?? { aside: new Set<Part>([...rest, "rail"]), squeeze: 3 as const };
   fits(room); // the last one tried may be another

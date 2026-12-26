@@ -4,7 +4,7 @@
 //
 // The message under the pointer stays where it is: a room in which it moves does not fit, unless there is no other.
 import type { MpStatus } from "./mp-status";
-import { makeRoom, type Part, type Room } from "./room";
+import { FIRST, makeRoom, type Part, type Room } from "./room";
 
 /** Sent by a part of the shell that has drawn itself again and may be higher or lower now. */
 export const ROOM_EVENT = "mp-room";
@@ -40,6 +40,7 @@ export class RoomKeeper {
   private readonly portal: HTMLElement;
   private frame = 0;
   private opened: ReadonlySet<Part> = new Set();
+  private aside: ReadonlySet<Part> = new Set();
   private readonly sizes = new ResizeObserver((all) => {
     // The parts change size by what is done here, so for them it waits: an observer must not feed itself.
     if (all.some((e) => e.target === this.shell)) this.settle();
@@ -127,7 +128,7 @@ export class RoomKeeper {
   }
 
   private scrollBack(): void {
-    const list = this.status()?.renderRoot.querySelector(".list");
+    const list = this.status()?.list();
     const { y } = this.drift();
     if (list && Math.abs(y) > 1 && Number.isFinite(y)) list.scrollTop -= y;
   }
@@ -138,9 +139,37 @@ export class RoomKeeper {
     if (!this.shell.isConnected || !this.shell.clientHeight) return;
     this.opened = this.inUse();
     const putBack = this.keepPlaces();
+    const status = this.status();
+    status?.removeAttribute("row");
+    this.fit(putBack);
+    if (status?.needsRow) {
+      // The count of the messages out of view gets a line, unless that takes some of a message or a part with it.
+      const [seen, aside] = [status.seen(), this.aside];
+      status.setAttribute("row", "");
+      this.fit(putBack);
+      const now = status.seen();
+      const less = this.over() > 1 || [...seen].some(([m, px]) => (now.get(m) ?? 0) < px - 1);
+      if (less || [...this.aside].some((p) => !aside.has(p) && !FIRST.includes(p))) {
+        status.removeAttribute("row");
+        this.fit(putBack);
+      }
+    }
+    status?.count();
+    const list = status?.list();
+    status?.toggleAttribute("crowded", Boolean(list && list.scrollHeight > list.clientHeight + 1));
+    if (!this.inPlace()) status?.stands(); // it could not stay
+    // Asked for, a notice may still have no room.
+    const open = this.shell.hasAttribute("notices-open") && !this.aside.has("notices");
+    this.find(".bell")?.setAttribute("aria-expanded", String(open));
+  };
+
+  /** Finds the room, and leaves what scrolls where it was. */
+  private fit(putBack: () => void): void {
     this.shell.style.removeProperty("--mp-said-max");
     const fits = (r: Room) => {
       this.apply(r);
+      // What the user opens counts for more than the place of a message.
+      if (this.status()?.under && [...r.aside].some((p) => this.opened.has(p))) return false;
       return this.hold() && this.over() <= 1;
     };
     if (fits(NOTHING))
@@ -148,11 +177,7 @@ export class RoomKeeper {
     else this.make(fits);
     putBack();
     this.scrollBack();
-    const status = this.status();
-    const list = status?.renderRoot.querySelector(".list");
-    status?.toggleAttribute("crowded", Boolean(list && list.scrollHeight > list.clientHeight + 1));
-    if (!this.inPlace()) status?.stands(); // it could not stay
-  };
+  }
 
   private make(fits: (room: Room) => boolean): void {
     this.apply(NOTHING);
@@ -184,7 +209,7 @@ export class RoomKeeper {
   private scrollSaid(): boolean {
     const most = (px: number) =>
       this.shell.style.setProperty("--mp-said-max", `${Math.max(60, Math.floor(px))}px`);
-    const left = () => (this.status()?.offsetHeight ?? 0) - this.over();
+    const left = () => (this.status()?.list()?.offsetHeight ?? 0) - this.over();
     this.letGo();
     most(left());
     // What keeps a message in its place takes some of it.
@@ -194,6 +219,7 @@ export class RoomKeeper {
   }
 
   private apply({ aside, squeeze }: Room): void {
+    this.aside = new Set(aside);
     const names = [...aside].join(" ");
     for (const el of [this.shell, this.portal])
       if (el.dataset["aside"] !== names) el.dataset["aside"] = names;

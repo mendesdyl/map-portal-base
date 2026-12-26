@@ -71,7 +71,10 @@
   icons (narrow layout). A finger needs more height than a mouse: try low sizes with `hasTouch` too.
 - **Messages** (`mp-status.ts`) stand in the order in which they came; `messages.ts` (pure) puts failures first only where the list has to scroll
   (`crowded`, set by `roomKeeper.ts`). While a message has the focus or the pointer, nothing on the list changes places, and the shell keeps the one
-  under the pointer where it is (`under`): a room in which it moves does not fit. What somebody is about to press must never become something else.
+  under the pointer where it is (`under`): a room in which it moves does not fit, unless it is the room for what the user opened. What somebody is about to press must never become something
+  else. When the mouse leaves, the list goes back to its start, where the failures are.
+- **Messages out of view are always told of** (`count()` in `mp-status.ts`, attribute `data-sign`): "1 more message" (or "1 more") between the
+  buttons of a message, else on a line of its own (`row`) if that takes nothing away from a message, else a shaded edge. Pressing it goes to the next.
 - **Versions** (`theme/display.ts`): `data-theme`, `data-surface` (glass, solid, contrast) and `data-motion` on the portal's element, from the system's settings
   and the user's choice (`mp-display-settings` in Help, kept in localStorage `mp.display.v1` per portal). Components never ask for them.
 - **Contrast** is measured on pixels in `e2e/visual/`. Text straight on glass is `--mp-fg` or `--mp-fg-muted`, also on `--mp-accent-bg`. A portal's accent

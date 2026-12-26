@@ -41,3 +41,23 @@ export function arrange(said: readonly StatusEntry[], { crowded, up }: Place, ho
   const at = known.findIndex((l) => l.e.id === hold.id) + (up ? 0 : 1);
   return [...(up ? far : []), ...known.slice(0, at), ...near, ...known.slice(at), ...(up ? [] : far)];
 }
+
+/** Where a message is, or what can be seen of the list, in px from the top. */
+export interface Span {
+  top: number;
+  bottom: number;
+}
+
+/** How much of a message can be seen, in px. */
+export const seenOf = (m: Span, view: Span) =>
+  Math.max(0, Math.min(m.bottom, view.bottom) - Math.max(m.top, view.top));
+
+/**
+ * The messages of which less than half can be seen, and the one among them that comes next: the first one after what
+ * is seen, or else the first of all, so that all of them come by in turn.
+ */
+export function outOfView<T extends Span>(all: readonly T[], view: Span): { hidden: T[]; next: T | null } {
+  const hidden = all.filter((m) => seenOf(m, view) < (m.bottom - m.top) / 2);
+  const after = all.slice(all.findLastIndex((m) => !hidden.includes(m)) + 1);
+  return { hidden, next: after[0] ?? hidden[0] ?? null };
+}

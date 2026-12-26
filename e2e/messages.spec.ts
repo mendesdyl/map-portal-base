@@ -159,3 +159,199 @@ test("messages stand in the order in which they came, and failures first only wh
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect.poll(() => order(page)).toEqual(["One", "Two", "Three", "Four"]);
 });
+
+// Where not all messages fit, a count says how many are out of view and leads to them.
+const count = (page: Page) => page.locator("mp-status").getByRole("button", { name: /^\d+ more messages?$/ });
+/** How the page shows that there are more: the count, or a shaded edge where a count has no place. */
+const sign = async (page: Page) => (await page.locator("mp-status").getAttribute("data-sign")) ?? "";
+/** How much of a message can be seen, from 0 to 1. */
+const seen = (page: Page, text: string) =>
+  page.locator("mp-status .msg", { hasText: text }).evaluate((e) => {
+    const [a, b] = [e.getBoundingClientRect(), e.closest(".list")!.getBoundingClientRect()];
+    return Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) / a.height;
+  });
+
+async function lowWithPanel(page: Page, width: number, height: number) {
+  await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+  await page.setViewportSize({ width, height });
+  await openScene(page, { layers: "&l=sst-mur&l=level&l=cities" });
+  await page.keyboard.press("Escape");
+  await openPanel(page, "Layers");
+}
+
+for (const [width, height, how, then = how] of [
+  [320, 225, "count"],
+  [320, 256, "count"],
+  [480, 225, "edge", "count"],
+  [568, 232, "edge"],
+  [640, 225, "edge"],
+] as [number, number, string, string?][])
+  test(`a failure out of view is told of at once, and in view when the mouse leaves, at ${width} x ${height}`, async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(Boolean(hasTouch), "with a mouse");
+    await lowWithPanel(page, width, height);
+    await status(page, { level: "info", text: "Cities shows 24 hours, not 3 days.", action: 1 });
+    const cities = page.locator("mp-status .msg", { hasText: "Cities" });
+    await cities.getByRole("button", { name: "Dismiss" }).hover();
+    expect(await sign(page), "nothing is out of view").toBe("");
+    const before = (await cities.boundingBox())!;
+    await fails(page, "Lakes");
+    await expect.poll(() => sign(page)).toBe(how);
+    if (how === "count") await expect(count(page)).toHaveText("1 more message");
+    else await expect(count(page)).toBeHidden();
+    expect(Math.abs((await cities.boundingBox())!.y - before.y), "moved by").toBeLessThanOrEqual(1);
+    await page.mouse.move(width / 2, 1);
+    await expect.poll(() => seen(page, "Lakes"), "how much of the failure is in view").toBeGreaterThan(0.7);
+    await expect.poll(() => sign(page), "now for the other one").toBe(then);
+  });
+
+test("the count is there beside a wide button too, if need be in fewer words", async ({ page, hasTouch }) => {
+  test.skip(Boolean(hasTouch), "with a mouse");
+  await page.setViewportSize({ width: 320, height: 225 });
+  const message = await openWithMessage(page);
+  await openPanel(page, "Layers");
+  await message.getByRole("button", { name: "Dismiss" }).hover();
+  await fails(page, "Cities");
+  await expect(count(page), "its name has all the words").toBeVisible();
+  const [line, use, cross] = await Promise.all(
+    [
+      count(page),
+      message.getByRole("button", { name: "Use 24 hours" }),
+      message.getByRole("button", { name: "Dismiss" }),
+    ].map(async (b) => (await b.boundingBox())!),
+  );
+  expect(line!.x).toBeGreaterThan(use!.x + use!.width);
+  expect(line!.x + line!.width).toBeLessThan(cross!.x);
+  await page.mouse.move(160, 1);
+  await expect.poll(() => seen(page, "Cities")).toBeGreaterThan(0.7);
+});
+
+for (const by of ["mouse", "keyboard"] as const)
+  test(`the count leads to the message that is out of view, by ${by}`, async ({ page, hasTouch }) => {
+    test.skip(Boolean(hasTouch), "with a mouse and a keyboard");
+    await lowWithPanel(page, 320, 256);
+    await status(page, { level: "info", text: "Cities shows 24 hours, not 3 days.", action: 1 });
+    const dismiss = page
+      .locator("mp-status .msg", { hasText: "Cities" })
+      .getByRole("button", { name: "Dismiss" });
+    if (by === "mouse") await dismiss.hover();
+    else await dismiss.focus();
+    await fails(page, "Lakes");
+    await expect(count(page)).toBeVisible();
+    const press = async () => {
+      if (by === "mouse") return count(page).click();
+      await count(page).focus();
+      await page.keyboard.press("Enter");
+    };
+    for (const name of ["Lakes", "Cities", "Lakes"]) {
+      if ((await seen(page, name)) < 0.5) await press();
+      await expect.poll(() => seen(page, name), name).toBe(1);
+      await expect(count(page)).toHaveText("1 more message");
+    }
+    if (by === "keyboard") await expect(count(page)).toBeFocused();
+    await page
+      .locator("mp-status .msg", { hasText: "Lakes" })
+      .getByRole("button", { name: "Try again" })
+      .click();
+    expect(await ran(page)).toEqual(["Lakes"]);
+  });
+
+test("the count has a line of its own where there is room for one, and goes with the messages", async ({
+  page,
+  hasTouch,
+}) => {
+  // Buttons are higher with touch, and so is the line.
+  await page.setViewportSize({ width: 1280, height: hasTouch ? 560 : 380 });
+  await openScene(page);
+  await page.keyboard.press("Escape");
+  const names = ["Lakes", "Ports", "Roads", "Rivers", "Woods"];
+  for (const name of names) await fails(page, name);
+  await expect(count(page)).toHaveText(hasTouch ? "1 more message" : "2 more messages");
+  const list = (await page.locator("mp-status .list").boundingBox())!;
+  const line = (await count(page).boundingBox())!;
+  expect(line.y, "under the list").toBeGreaterThanOrEqual(list.y + list.height);
+  await count(page).click();
+  await expect.poll(() => seen(page, "Woods")).toBe(1);
+  await expect(count(page)).toBeVisible();
+  for (const name of names.slice(1)) {
+    const message = page.locator("mp-status .msg", { hasText: name });
+    await message.getByRole("button", { name: "Dismiss" }).click();
+    await expect(message).toHaveCount(0);
+  }
+  expect(await seen(page, "Lakes")).toBe(1);
+  await expect(count(page)).toHaveCount(0);
+});
+
+test("a screen reader hears the count once", async ({ page }) => {
+  await lowWithPanel(page, 320, 256);
+  await page.evaluate(() => {
+    const root = document.querySelector("mp-app")!.shadowRoot!.querySelector("mp-status")!.shadowRoot!;
+    const heard: string[] = ((window as unknown as { __heard: string[] }).__heard = []);
+    for (const region of root.querySelectorAll('[role="status"]:not(.list)'))
+      new MutationObserver(() => {
+        const text = region.textContent.trim();
+        if (text) heard.push(text);
+      }).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  await fails(page, "Lakes");
+  await fails(page, "Ports");
+  await expect(count(page)).toBeVisible();
+  await count(page).click();
+  await expect.poll(() => seen(page, "Ports")).toBe(1);
+  await page.setViewportSize({ width: 330, height: 256 });
+  await loads(page, "roads");
+  await loaded(page, "roads");
+  await expect(count(page)).toBeVisible();
+  const heard = await page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
+  expect(heard).toEqual(["1 more message"]);
+});
+
+test.describe("by touch", () => {
+  test.use({ hasTouch: true });
+  for (const [width, height, how] of [
+    [320, 256, "count"],
+    [640, 200, "edge"],
+  ] as const)
+    test(`two failures where one fits: there is a sign of the other at ${width} x ${height}`, async ({
+      page,
+    }) => {
+      await lowWithPanel(page, width, height);
+      await fails(page, "Lakes");
+      expect(await sign(page)).toBe("");
+      await fails(page, "Ports");
+      await expect.poll(() => sign(page)).toBe(how);
+      expect(await seen(page, "Lakes")).toBeGreaterThan(0.7);
+      if (how !== "count") return;
+      await count(page).tap();
+      await expect.poll(() => seen(page, "Ports")).toBeGreaterThan(0.7);
+    });
+});
+
+test("nothing of the pointer is kept when the portal is taken off the page", async ({ page, hasTouch }) => {
+  test.skip(Boolean(hasTouch), "with a mouse");
+  await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openScene(page, { box: [667, 500], layers: "&l=sst-mur&l=level&l=cities" });
+  await status(page, { level: "info", text: "Cities shows 24 hours, not 3 days.", action: 1 });
+  const portal = page.locator(".mp-portal");
+  const cities = page.locator("mp-status .msg", { hasText: "Cities" });
+  const inPortal = async () => Math.round((await cities.boundingBox())!.y - (await portal.boundingBox())!.y);
+  const move = (px: number) =>
+    portal.evaluate((el, px) => {
+      const { parentElement } = el;
+      el.remove();
+      parentElement!.style.marginBlockStart = `${px}px`;
+      parentElement!.append(el);
+    }, px);
+  await move(80);
+  const before = await inPortal();
+  await cities.getByRole("button", { name: "Dismiss" }).hover();
+  await move(0); // the message is higher now, and the pointer under it
+  await expect(cities).toBeVisible();
+  await expect.poll(inPortal).toBe(before);
+  await fails(page, "Lakes");
+  await expect(page.locator("mp-status .msg.error")).toBeVisible();
+  expect(await inPortal()).toBe(before);
+});

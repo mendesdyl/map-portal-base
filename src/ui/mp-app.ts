@@ -44,7 +44,10 @@ export class MpApp extends MpElement implements Shell {
   declare fullMap: boolean;
   /** Where the open drawer hangs, for the layout; null while none shows. */
   declare drawer: "top" | "bottom" | null;
-  /** The site notices were put aside and the user asked for them; ends when there is room for them. */
+  /**
+   * The site notices were put aside and the user asked for them; ends when there is room for them. There may be none
+   * even so: roomKeeper.ts says whether the bell is expanded.
+   */
   declare noticesOpen: boolean;
   private panelEls = new Map<string, PanelElement>();
   private initialised = false;
@@ -510,7 +513,7 @@ export class MpApp extends MpElement implements Shell {
           class="icon-btn bell"
           aria-label="Site notices"
           title="Site notices"
-          aria-expanded=${this.noticesOpen}
+          aria-expanded="false"
           @click=${() => (this.noticesOpen = !this.noticesOpen)}
         >
           ${icon("bell")}

@@ -311,6 +311,69 @@ const noticeAndFailure = (width: number, height: number) =>
     await expect(bell(page)).toHaveAttribute("aria-expanded", "false");
   });
 
+// The mouse rests on a message, which keeps its place. What the user opens with the keyboard counts for more.
+test("the mouse on a message keeps nothing from opening at 320 x 256", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+  await page.setViewportSize({ width: 320, height: 256 });
+  await openScene(page, { layers: DATA, ...VISITS["a site notice"] });
+  await status(page, { level: "info", text: "Cities shows 24 hours, not 3 days.", action: 1 });
+  await page.locator("mp-status").getByRole("button", { name: "Dismiss" }).hover();
+  await bell(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(bell(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("mp-notices .card")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("mp-notices .card")).toBeHidden();
+  await page.getByRole("button", { name: /show date bar/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("mp-datebar .bar")).toBeVisible();
+  await expect(page.locator("mp-datebar")).toBeFocused();
+});
+for (const [width, height] of [
+  [568, 232],
+  [640, 264],
+] as const)
+  test(`an open date bar stays for a failure while the mouse is on a message at ${width} x ${height}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+    await page.setViewportSize({ width, height });
+    await openScene(page, { layers: DATA });
+    await status(page, { level: "info", text: "Cities shows 24 hours, not 3 days.", action: 1 });
+    await page.locator("mp-status").getByRole("button", { name: "Dismiss" }).hover();
+    const pill = page.getByRole("button", { name: /show date bar/ });
+    if (await pill.isVisible()) {
+      await pill.focus();
+      await page.keyboard.press("Enter");
+    }
+    const bar = page.locator("mp-datebar .bar");
+    await expect(bar).toBeVisible();
+    await status(page, FAILED);
+    await expect(bar).toBeVisible();
+  });
+
+test("the bell says that it is open only when the notice is there", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+  await page.setViewportSize({ width: 320, height: 225 });
+  await openScene(page, { layers: DATA, ...VISITS["a site notice"] });
+  await status(page, FAILED);
+  const card = page.locator("mp-notices .card");
+  await bell(page).click();
+  await expect(card, "no room beside the failure").toBeHidden();
+  await expect(bell(page)).toHaveAttribute("aria-expanded", "false");
+  await page.mouse.move(0, 0);
+  await clearMessages(page);
+  await expect(card).toBeVisible();
+  await expect(bell(page)).toHaveAttribute("aria-expanded", "true");
+  const cut = await page
+    .locator("mp-notices .stack")
+    .evaluate((e: HTMLElement) => e.scrollHeight - e.clientHeight);
+  expect(cut, "px of the notice out of view: the legend and the tools go before it shrinks").toBeLessThan(2);
+  await bell(page).click();
+  await expect(card).toBeHidden();
+  await expect(bell(page)).toHaveAttribute("aria-expanded", "false");
+});
+
 const VISIT_NAMES = Object.keys(VISITS) as (keyof typeof VISITS)[];
 for (const [width, height] of LOW) for (const visit of VISIT_NAMES) lowPortal(width, height, visit);
 

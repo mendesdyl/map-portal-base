@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StatusEntry } from "../services/status";
-import { arrange, type Line } from "./messages";
+import { arrange, outOfView, type Line } from "./messages";
 
 const entry = (id: number, kind: "error" | "asks" | "brief"): StatusEntry => ({
   id,
@@ -40,5 +40,23 @@ describe("arrange", () => {
     expect(seen(arrange([loading, asks, failed, failed2, later], { ...crowded, up: true }, hold))).toBe(
       "5 1 4 2 3",
     );
+  });
+});
+
+describe("outOfView", () => {
+  // Four messages of 50 px, one under the other.
+  const all = [1, 2, 3, 4].map((id) => ({ id, top: id * 50, bottom: id * 50 + 50 }));
+  const from = (top: number, height: number) => {
+    const { hidden, next } = outOfView(all, { top, bottom: top + height });
+    return [hidden.map((m) => m.id), next?.id ?? null];
+  };
+  it("counts those of which less than half is seen, and leads to the one after what is seen", () => {
+    expect(from(50, 200)).toEqual([[], null]);
+    expect(from(50, 60)).toEqual([[2, 3, 4], 2]);
+    expect(from(50, 80)).toEqual([[3, 4], 3]);
+    expect(from(100, 50)).toEqual([[1, 3, 4], 3]);
+  });
+  it("starts again after the last one", () => {
+    expect(from(200, 50)).toEqual([[1, 2, 3], 1]);
   });
 });

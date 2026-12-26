@@ -1,20 +1,30 @@
 // Status messages, announced politely to screen readers. messages.ts has their order.
-import { html, css } from "lit";
+//
+// Where they do not all fit, a count says how many are out of view and leads to them. It stands between the buttons of
+// a message, where that leaves room, or on a line of its own (attribute `row`, from roomKeeper.ts). Where neither goes
+// without pushing a message out, the edge behind which they are is shaded.
+import { html, css, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { MpElement } from "./base";
 import type { StatusEntry } from "../services/status";
 import { icon } from "./icons";
-import { arrange, brief, type Hold, type Line } from "./messages";
+import { arrange, brief, outOfView, seenOf, type Hold, type Line } from "./messages";
+
+/** About as wide as the count in its fewest words, in px, for before it has been drawn. */
+const SHORT_COUNT = 60;
 
 export class MpStatus extends MpElement {
   static override properties = {
     ...MpElement.properties,
     said: { state: true },
     crowded: { type: Boolean },
+    more: { state: true },
   };
   declare said: StatusEntry[];
   /** The list scrolls (roomKeeper.ts says so). */
   declare crowded: boolean;
+  /** How many messages are out of view. */
+  declare more: number;
   /** The message under the pointer, and where it stands: the shell keeps it there. */
   under: { id: number; left: number; top: number } | null = null;
   private lines: Line[] = [];
@@ -26,6 +36,7 @@ export class MpStatus extends MpElement {
     super();
     this.said = [];
     this.crowded = false;
+    this.more = 0;
   }
 
   protected override watches(): boolean {
@@ -78,8 +89,10 @@ export class MpStatus extends MpElement {
     this.lines = arrange(this.said, { crowded: this.crowded, up }, this.hold);
   }
 
-  protected override updated(): void {
-    this.askForRoom();
+  protected override updated(changed: Map<PropertyKey, unknown>): void {
+    // Another count while the list scrolls takes no other room, and looking for some would stop the scrolling.
+    if (changed.size === 1 && changed.get("more")) this.count();
+    else this.askForRoom();
   }
 
   private readonly onPointer = (e: PointerEvent) => {
@@ -89,9 +102,13 @@ export class MpStatus extends MpElement {
     this.stands();
     this.requestUpdate();
   };
-  private readonly onPointerGone = () => {
+  private readonly onPointerGone = (e: PointerEvent) => {
     this.under = null;
     this.requestUpdate();
+    // What came meanwhile may be out of view: failures are at the start again. A finger also leaves when it starts to
+    // scroll, and somebody with the keyboard keeps what they are on in view.
+    if (e.pointerType !== "mouse" || this.renderRoot.querySelector(".msg :focus-visible")) return;
+    void this.updateComplete.then(() => this.list()?.scrollTo({ top: 0, behavior: "instant" }));
   };
   /** The message under the pointer belongs where it is now: it is new there, was scrolled, or could not stay. */
   readonly stands = (): void => {
@@ -102,51 +119,160 @@ export class MpStatus extends MpElement {
   boxOf(id: number | undefined): DOMRect | null {
     return this.renderRoot.querySelector(`[data-id="${id}"]`)?.getBoundingClientRect() ?? null;
   }
+  list(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(".list");
+  }
+
+  /** The messages that are shown, from top to bottom, and what can be seen of their list. */
+  private spans() {
+    const { top, bottom } = this.list()?.getBoundingClientRect() ?? { top: 0, bottom: 0 };
+    const all = [...this.renderRoot.querySelectorAll<HTMLElement>(".msg")]
+      .map((el) => ({ el, top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom }))
+      .filter((m) => m.bottom > m.top);
+    return { all, view: { top, bottom } };
+  }
+  /** How much is seen of each message, in px. */
+  seen(): Map<HTMLElement, number> {
+    const { all, view } = this.spans();
+    return new Map(all.map((m) => [m.el, seenOf(m, view)]));
+  }
+
+  /**
+   * A place for the count between the buttons of a message that is seen: from the corner of the list, in px. If all of
+   * its words do not fit there, it shows fewer.
+   */
+  private spot(): { left: number; top: number } | null {
+    const note = this.renderRoot.querySelector<HTMLElement>(".more");
+    for (const short of [false, true]) {
+      note?.toggleAttribute("short", short);
+      const button = note?.querySelector("button");
+      const at = this.between(button?.offsetWidth ?? SHORT_COUNT, button?.offsetHeight ?? 24);
+      if (at) return at;
+    }
+    note?.removeAttribute("short");
+    return null;
+  }
+  private between(width: number, height: number): { left: number; top: number } | null {
+    const list = this.list()?.getBoundingClientRect();
+    const { all, view } = this.spans();
+    const { hidden } = outOfView(all, view);
+    for (const m of all) {
+      const row = m.el.querySelector(".acts")?.getBoundingClientRect();
+      const cross = m.el.querySelector(".acts .icon-btn")?.getBoundingClientRect();
+      if (!list || !row || !cross || hidden.includes(m)) continue;
+      const from = m.el.querySelector(".act")?.getBoundingClientRect().right ?? row.left;
+      const middle = (cross.top + cross.bottom - height) / 2;
+      const top = Math.min(Math.max(middle, view.top), view.bottom - height);
+      // 4px is the gap to the text above the buttons.
+      if (cross.left - from < width + 12 || top < row.top - 4 || top + height > row.bottom + 4) continue;
+      return { left: cross.left - 6 - width - list.left, top: top - list.top };
+    }
+    return null;
+  }
+
+  /** Some are out of view, and there is no place for a count of them. */
+  get needsRow(): boolean {
+    const { all, view } = this.spans();
+    return outOfView(all, view).hidden.length > 0 && !this.spot();
+  }
+
+  /** Says how many are out of view. Nothing moves by it. */
+  count(): void {
+    const { all, view } = this.spans();
+    const { hidden } = outOfView(all, view);
+    this.more = hidden.length;
+    const note = this.renderRoot.querySelector<HTMLElement>(".more");
+    const row = this.hasAttribute("row");
+    if (row) note?.removeAttribute("short");
+    const at = hidden.length && !row ? this.spot() : null;
+    note?.style.setProperty("left", at ? `${at.left}px` : "");
+    note?.style.setProperty("top", at ? `${at.top}px` : "");
+    this.dataset["sign"] = !hidden.length ? "" : row || at ? "count" : "edge";
+    this.toggleAttribute(
+      "above",
+      hidden.some((m) => m.top < view.top),
+    );
+    this.toggleAttribute(
+      "below",
+      hidden.some((m) => m.bottom > view.bottom),
+    );
+  }
+
+  private readonly onScroll = () => {
+    this.stands();
+    this.count();
+  };
+  private readonly onMore = async () => {
+    const { all, view } = this.spans();
+    const next = outOfView(all, view).next?.el;
+    this.under = null; // it may move now
+    this.requestUpdate();
+    await this.updateComplete;
+    const list = this.list();
+    if (!next || !list) return;
+    list.scrollTop += next.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    this.count();
+    // Nothing is out of view any more, and the count goes: the focus goes on to what it led to.
+    if (!this.more) next.querySelector("button")?.focus({ preventScroll: true });
+  };
   private readonly onFocus = (e: FocusEvent) => {
     // On its way to another message it is nowhere for a moment.
     if (e.type === "focusin" || this.idOf(e.relatedTarget) === null) this.requestUpdate();
   };
 
   override render() {
-    return html`<div
-      class="list"
-      role="status"
-      aria-live="polite"
-      @pointerover=${this.onPointer}
-      @pointerleave=${this.onPointerGone}
-      @focusin=${this.onFocus}
-      @focusout=${this.onFocus}
-      @scroll=${this.stands}
-    >
-      ${repeat(
-        this.lines,
-        ({ e }) => e.id,
-        ({ e, gone }) =>
-          html`<div
-            class=${`msg glass ${e.level} ${brief(e) ? "brief" : ""}`}
-            data-id=${e.id}
-            ?hidden=${gone}
-          >
-            ${e.level === "busy" ? html`<span class="spinner" aria-hidden="true"></span>` : ""}
-            <span>${e.text}</span>
-            ${
-              e.level === "error" || e.action
-                ? html`<span class="acts">
-                    ${
-                      e.action
-                        ? html`<button class="btn act" @click=${() => e.action?.run()}>
-                            ${e.action.label}
-                          </button>`
-                        : ""
-                    }
-                    <button class="icon-btn" aria-label="Dismiss" @click=${() => this.ctx.status.clear(e.id)}>
-                      ${icon("close")}
-                    </button>
-                  </span>`
-                : ""
-            }
-          </div>`,
-      )}
+    return html`<div class="box" @pointerover=${this.onPointer} @pointerleave=${this.onPointerGone}>
+      <div
+        class="list"
+        role="status"
+        aria-live="polite"
+        @focusin=${this.onFocus}
+        @focusout=${this.onFocus}
+        @scroll=${this.onScroll}
+      >
+        ${repeat(
+          this.lines,
+          ({ e }) => e.id,
+          ({ e, gone }) =>
+            html`<div
+              class=${`msg glass ${e.level} ${brief(e) ? "brief" : ""}`}
+              data-id=${e.id}
+              ?hidden=${gone}
+            >
+              ${e.level === "busy" ? html`<span class="spinner" aria-hidden="true"></span>` : ""}
+              <span>${e.text}</span>
+              ${
+                e.level === "error" || e.action
+                  ? html`<span class="acts">
+                      ${
+                        e.action
+                          ? html`<button class="btn act" @click=${() => e.action?.run()}>
+                              ${e.action.label}
+                            </button>`
+                          : ""
+                      }
+                      <button
+                        class="icon-btn"
+                        aria-label="Dismiss"
+                        @click=${() => this.ctx.status.clear(e.id)}
+                      >
+                        ${icon("close")}
+                      </button>
+                    </span>`
+                  : ""
+              }
+            </div>`,
+        )}
+      </div>
+      <div class="more veil" role="status">
+        ${
+          this.more
+            ? html`<button @click=${this.onMore}>
+                ${this.more} more<span class="word"> message${this.more > 1 ? "s" : ""}</span>
+              </button>`
+            : nothing
+        }
+      </div>
     </div>`;
   }
 
@@ -159,14 +285,80 @@ export class MpStatus extends MpElement {
         justify-content: center;
         min-inline-size: 0;
       }
+      .box {
+        --line: 24px; /* of the count */
+        display: grid;
+        min-inline-size: 0;
+        max-inline-size: min(560px, 100%);
+        position: relative;
+        pointer-events: auto;
+      }
       .list {
         display: grid;
         gap: 6px;
         justify-items: center;
-        max-inline-size: min(560px, 100%);
+        min-inline-size: 0;
         scrollbar-width: thin;
         scrollbar-color: var(--mp-fg-muted) transparent;
-        pointer-events: auto;
+      }
+      /* Between the buttons of a message, which is its surface; or on its own line, with one of its own. */
+      .more {
+        position: absolute;
+        z-index: 1;
+        inline-size: max-content;
+        border-radius: var(--mp-r-round);
+      }
+      .more button {
+        block-size: var(--line);
+        padding-inline: 10px;
+        border: 1px solid var(--mp-line);
+        border-radius: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .more[short] .word {
+        position: absolute;
+        clip-path: inset(50%); /* still read out, and still in its name */
+      }
+      .more button:hover {
+        border-color: var(--mp-field-line);
+      }
+      :host([row]) .box {
+        padding-block-end: calc(var(--line) + 6px);
+      }
+      :host([row]) .more {
+        inset-block-end: 0;
+        inset-inline: 0;
+        margin-inline: auto;
+      }
+      :host(:not([row])) .more::before {
+        display: none;
+      }
+      :host(:not([data-sign="count"])) .more {
+        visibility: hidden;
+      }
+      /* No place for a count: a shade on the side where there are more. */
+      .box::before,
+      .box::after {
+        --shade: color-mix(in srgb, var(--mp-fg) 70%, transparent), transparent;
+        position: absolute;
+        z-index: 1;
+        inset-inline: 15%;
+        block-size: 11px;
+        pointer-events: none;
+      }
+      .box::before {
+        inset-block-start: 0;
+        background: radial-gradient(farthest-side at 50% 0, var(--shade));
+      }
+      .box::after {
+        inset-block-end: 0;
+        background: radial-gradient(farthest-side at 50% 100%, var(--shade));
+      }
+      :host([data-sign="edge"][above]) .box::before,
+      :host([data-sign="edge"][below]) .box::after {
+        content: "";
       }
       .msg {
         display: flex;
@@ -241,6 +433,9 @@ export class MpStatus extends MpElement {
         }
       }
       @media (pointer: coarse) {
+        .box {
+          --line: var(--mp-attr-line);
+        }
         .icon-btn {
           inline-size: 44px;
           block-size: 44px;
