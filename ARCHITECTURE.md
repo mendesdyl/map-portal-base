@@ -16,7 +16,10 @@ src/
   features/  the built-in source types, panels and layer buttons, as features
   startPortal.ts  puts one portal together in one element
   index.ts   the public entry: startPortal, the built-in features, the types
+testing/     what a portal's tests need                  (public, like index.ts)
+build/       the Vite plugin (public) and its parts
 demo/        the demo: main.ts starts it, with a feature of its own
+templates/   the starter: a portal that installs the base as a package
 ```
 
 Dependencies point one way. `core`, `time` and `url` must never import `ol`, `lit` or the DOM, so they unit-test in Node.
@@ -44,7 +47,8 @@ flowchart LR
 ## One portal, its features and its state
 
 ```ts
-import { layerTools, standardPanels, standardSources, startPortal } from "./index";
+import { layerTools, standardPanels, standardSources, startPortal } from "map-portal-base";
+import "map-portal-base/theme.css";
 
 const portal = await startPortal({
   mount: document.getElementById("portal"), // the portal fills it, so give it a size
@@ -114,9 +118,10 @@ api.source("my-points", (cfg) => {
 ```
 
 **Checking the config of a feature's source type.** The feature ships a JSON Schema for its `source`, and
-`pnpm validate:config --source <schema file>` adds it to `schemas/layers.schema.json`. `src/fixtures/pinsFeature.ts` with
+`map-portal-check-config --source <schema file>` (here `pnpm validate:config`) adds it to `schemas/layers.schema.json`. `src/fixtures/pinsFeature.ts` with
 `pins.source.schema.json` is a complete small example: a source type with its legend, click, link value, button and panel.
-A live reader is named with `--reader <name>`; a layer that names another one in `popup.live.parser` is an error.
+A live reader is named with `--reader <name>`; a layer that names another one in `popup.live.parser` is an error. `--layer` and `--app` add
+fields of a portal's own to every layer and to `app.json`, `--schema` brings the schema of a config file of its own.
 
 ## State and the URL
 
@@ -231,11 +236,89 @@ Schema in `schemas/`, and `pnpm validate:config` (`scripts/validate-config.mjs`)
 `pnpm build` runs it first. The site's name, description, contact and the text about it in Help come from `app.json` too.
 See [public/config/CLAUDE.md](public/config/CLAUDE.md).
 
+## The package
+
+A portal of its own installs the base as a package and lives in another repository. `templates/starter` is the smallest one: a config
+folder, one feature, its own colours, its own tests. The package is one file, attached to a GitHub release; it is not on npm
+(`private` in `package.json` keeps it from getting there by accident).
+
+**What is public.** These entry points, and nothing else can be imported:
+
+| Import                                  | What it is                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `map-portal-base`                       | `src/index.ts`: `startPortal`, the built-in features, what a feature needs, the types                                                                                     |
+| `map-portal-base/theme.css`             | the styles, imported once by the portal; with OpenLayers' own                                                                                                             |
+| `map-portal-base/vite`                  | `mapPortal()`, the Vite plugin: page title and text from `app.json`, build info, one copy of `ol`/`lit`                                                                   |
+| `map-portal-base/testing`               | for a portal's tests: `clickAt` for a click answer without a map; `mockNetwork`, `openPortal`, `portalState`, `waitForRender`, `makePng` for Playwright; `createRegistry` |
+| `map-portal-base/schemas/*.schema.json` | the JSON Schemas of the config files                                                                                                                                      |
+| `map-portal-check-config` (command)     | checks a config folder; `--help` lists how a portal adds its own source types, readers, fields and files                                                                  |
+
+Public too, because portals and their visitors hold on to them: the format of the config files, the addresses that `src/url/` writes (a
+link keeps working), and the CSS variables in `src/ui/theme/tokens.css`. **Not public**, and free to change in any version: the names,
+attributes and insides of the `mp-*` elements, class names, ids, the wording of the interface, other files in the package, and
+`window.__mp` of the demo. A portal's tests find things by role and label, or through `map-portal-base/testing`.
+
+Two exports have a public part and one that may change in any version:
+
+- **The context** that tools, panels and windows get. Public is what the type `PortalContext` has: `config`, `store`, `map`, `scope`, `shell`,
+  `storage`, `status`, `report`, `active` and `display`. The rest of `AppContext` is for the built-in features. Write
+  `run(ctx: PortalContext) { … }` and the compiler refuses the rest. If a portal needs more, move it to `PortalContext` here first.
+- **`MpFloatWindow`**: public are `ctx`, `windowId`, `heading`, `closeLabel`, `spec` and `trigger`, the default slot and the event `close`.
+
+**How it is made.** `pnpm package` (`scripts/package/build.mjs`) compiles every module that an entry point reaches, one file each and not
+bundled, so a portal's own build leaves out what it does not use. The files under `ui/` define elements and are marked in `sideEffects`.
+Adding to the public API means exporting it from `src/index.ts` or `testing/index.ts`. `scripts/package/check.mjs` holds the packed file to
+a list of what may be in it and to a budget; `scripts/package/try-starter.mjs` installs it in a copy of the starter outside this
+repository and runs the starter's checks and browser tests.
+
+**One copy of OpenLayers, Lit and the base.** A portal imports all three itself, and so may the packages that its features come from. With a
+second copy of the first two `instanceof` fails and elements stop updating, without a message; a second base defines its elements again, which the
+browser refuses. So OpenLayers and Lit are peer dependencies: the portal installs them, the base brings none. A package with a feature does the same
+with all three. `mapPortal()` also tells Vite to look for them in the portal only, whatever version such a package brings along: the portal's version
+counts. When a second copy gets in after all, say through an import by path, the build fails and names both places. The dev server does
+not check that: its page stays blank, and the console of the browser and of the server says `NotSupportedError … the name "mp-…" has already been used`.
+What only the base uses (`ajv`, `ajv-formats`, `dompurify`, `fflate`) is a normal dependency. `vite` and `@playwright/test` are optional peers.
+
+**Working on the base and a portal together.** `BASE_SRC=../map-portal-base pnpm dev` in the portal takes the base from the source in
+that folder instead of the package; `pnpm build` and `pnpm test` know it too. Types, the config check and the Playwright helpers still come
+from the installed package: `pnpm package` here and `pnpm add <that file>` there brings those along.
+
+### Versions
+
+The version is in `package.json` and nowhere else; a release is the tag `vX.Y.Z` on a commit of `main`. While it starts with 0:
+
+- a **minor** version (0.3 to 0.4) may break something public. Its notes say so under "How to move", one line for each break;
+- a **patch** (0.3.0 to 0.3.1) does not.
+
+Those lines come from the commits since the last release: one that breaks something public has a `!` after its type, and a footer
+`BREAKING CHANGE: <what a portal has to do>`.
+
+### Updating a portal
+
+1. Read "How to move" in the notes of every version after yours.
+2. `pnpm add <address of the new file>`: the notes of the release have the line to copy. `package.json` then names the version, and
+   `pnpm-lock.yaml` the hash of the file. Commit both: from then on an install refuses any other file at that address.
+3. Run the portal's own checks. The config check comes with the package, so it knows the new version's fields.
+
+### Releasing
+
+1. In a pull request: the new `version` in `package.json`, and the same in the address in `templates/starter/package.json` (a test compares them).
+2. `pnpm release:dry` runs everything but publishing and leaves the files in `release/`, the notes among them.
+3. After the merge, push the tag `vX.Y.Z`. `.github/workflows/release.yml` stops unless the tag is the version and the commit is on `main`, runs every
+   check of a pull request, and makes the release with the package, the starter, their SHA-256 and the notes. Only its last job may write,
+   and that one runs no code of this repository. Started by hand, the workflow is a dry run.
+4. When it stops after the tag was pushed, there is a tag without a release. If the cause is not in the code, such as a network that was down, run
+   the failed jobs again on GitHub. Otherwise leave the tag where it is, mend the cause in a pull request with the next version, and tag that. Its
+   notes begin at the last release, not at the last tag, so they have the changes of the version that failed too.
+
 ## Build and deploy
 
-Vite builds `dist/` (`pnpm build`: validate config, type-check, bundle). `vite.config.ts` reads `BASE_PATH` so the
-site can be served from a sub-path. `.github/workflows/ci.yml` runs the `check` job (config, format, types, lint,
-unit tests, e2e) on pull requests. `.github/workflows/deploy.yml` publishes to GitHub Pages.
+Vite builds the demo into `dist/` (`pnpm build`: validate config, type-check, bundle). `vite.config.ts` reads `BASE_PATH` so the
+site can be served from a sub-path. `.github/workflows/deploy.yml` publishes to GitHub Pages.
+
+`.github/workflows/ci.yml` runs on pull requests: format, types, lint and unit tests; the package with the starter; the browser tests in
+parts; the tests of the look. The job `check` comes last and is green only when every other one succeeded, so it is the one to require.
+`scripts/ci.test.mjs` holds it to that. After more browser tests, add a part to the matrix rather than minutes to each.
 
 The deploy starts by hand only (`workflow_dispatch`), so nothing is published until someone runs it:
 
@@ -250,5 +333,6 @@ The deploy starts by hand only (`workflow_dispatch`), so nothing is published un
 - **Unit** (Vitest, `pnpm test`): next to the code as `foo.test.ts`, and `scripts/**/*.test.mjs`. The pure layers (`core`, `time`, `url`) are tested in Node.
 - **Boundaries** (`scripts/boundary.test.mjs`): no provider names in the code; `core`, `time` and `url` stay pure; folders import in one direction; the demo uses only `src/index.ts`; no `register*` exports, no lookups in `document`, and no module-level state outside a short list.
 - **Two portals** (`src/startPortal.test.ts`, `e2e/two-portals.spec.ts`): two portals with different features and config on one page, and one going on after the other is disposed of.
-- **End to end** (Playwright, `pnpm test:e2e`): runs against the production build in `desktop` and `phone` (Pixel 7) projects. Map services are answered from fixtures and everything else is refused, so no network is needed. Tests drive the UI by role and label, check map pixels after `rendercomplete`, and run an axe scan on new panels. See [e2e/CLAUDE.md](e2e/CLAUDE.md).
+- **End to end** (Playwright, `pnpm test:e2e`): runs against the production build in the projects `desktop` and `phone` (Pixel 7), and `look` and `pictures` for `e2e/visual/`. Map services are answered from fixtures and everything else is refused, so no network is needed. Tests drive the UI by role and label, check map pixels after `rendercomplete`, and run an axe scan on new panels. See [e2e/CLAUDE.md](e2e/CLAUDE.md).
+- **Package** (`scripts/package/`, CI job "package and starter"): the packed file in a clean copy of the starter, with its checks and browser tests, once on the package and once on the source with `BASE_SRC`.
 - **Live** (opt-in, `LIVE=1 pnpm test`): `src/services/serviceRequests.live.test.ts` asks the real NASA GIBS. Not part of CI.

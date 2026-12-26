@@ -32,12 +32,14 @@ export interface Shell {
   drawerElement(): HTMLElement | null;
 }
 
-export interface AppContext {
+/**
+ * What a portal's own tools, panels and windows may count on. Public: it changes only as ARCHITECTURE.md says
+ * ("The package"). Type your own code with it, and the compiler keeps you on this side.
+ */
+export interface PortalContext {
   config: Config;
   store: Store<AppState>;
   map: MapApi;
-  /** What this portal's features brought. */
-  registry: Registry;
   /** The portal's element (dialogs and windows go in it) and its lifetime. */
   scope: Scope;
   shell: Shell;
@@ -46,23 +48,37 @@ export interface AppContext {
   status: StatusBus;
   /** Writes to the console what broke in a feature's part, without the user's keys. */
   report: Reporter;
-  snapshots: SnapshotClient;
-  latest: LatestDates;
-  /** Which dates each layer has data for, over all its services. */
-  coverage: CoverageIndex;
   /** Which service draws each layer right now. Use `active.cfgFor(cfg, inst)` before reading `source`. */
   active: ActiveSources;
-  /** Available sub-daily slots per layer and day (snapshot); `noSlots` when unknown. */
-  slots: SlotIndex;
-  /** The user's own keys for services that need one. Never part of the URL state. */
-  keys: ServiceKeys;
-  /** The download cart, and the extent that downloads are cut to. */
-  cart: CartStore;
-  downloads: DownloadSettingsStore;
-  notices: NoticeState;
-  tour: TourState;
   /** Colours, surfaces and movement: what the user chose, else what the system asks for. */
   display: Display;
+}
+
+/**
+ * Everything that the base's own components share. **Only the part in `PortalContext` is public.** The rest is here
+ * because the built-in features need it, and may change or go in any version, a patch too.
+ */
+export interface AppContext extends PortalContext {
+  /** What this portal's features brought. Not public. */
+  registry: Registry;
+  /** Not public. */
+  snapshots: SnapshotClient;
+  /** Not public. */
+  latest: LatestDates;
+  /** Which dates each layer has data for, over all its services. Not public. */
+  coverage: CoverageIndex;
+  /** Available sub-daily slots per layer and day (snapshot); `noSlots` when unknown. Not public. */
+  slots: SlotIndex;
+  /** The user's own keys for services that need one. Never part of the URL state. Not public. */
+  keys: ServiceKeys;
+  /** The download cart. Not public. */
+  cart: CartStore;
+  /** The extent that downloads are cut to. Not public. */
+  downloads: DownloadSettingsStore;
+  /** Not public. */
+  notices: NoticeState;
+  /** Not public. */
+  tour: TourState;
 }
 
 export type { StatusMessage };

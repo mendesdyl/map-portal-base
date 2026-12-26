@@ -1,0 +1,32 @@
+{
+  "name": "my-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm check:config && vite build",
+    "preview": "vite preview",
+    "check:config": "map-portal-check-config --source schemas/stations.source.schema.json",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "check": "pnpm check:config && pnpm typecheck && pnpm test",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "lit": "^3.3.3",
+    "map-portal-base": "https://github.com/mendesdyl/map-portal-base/releases/download/v0.3.0/map-portal-base-0.3.0.tgz",
+    "ol": "^10.11.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

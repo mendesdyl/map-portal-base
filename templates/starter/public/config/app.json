@@ -1,0 +1,32 @@
+{
+  "$schema": "../../node_modules/map-portal-base/schemas/app.schema.json",
+  "title": "My portal",
+  "shortTitle": "My portal",
+  "description": "A map portal built on Map Portal Base.",
+  "about": "This is the starter template. Its stations are made up.",
+  "view": { "center": [-20, 30], "zoom": 3, "minZoom": 1, "maxZoom": 8 },
+  "defaultBasemap": "blue-marble",
+  "defaultDaysBack": 1,
+  "basemaps": [
+    {
+      "id": "blue-marble",
+      "title": "Blue Marble",
+      "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+      "attribution": "NASA Blue Marble, NASA Earth Observatory, via NASA GIBS",
+      "maxZoom": 8
+    }
+  ],
+  "featuredLayers": ["air-temperature"],
+  "analytics": { "gtmId": null },
+  "hosts": { "gibs.earthdata.nasa.gov": { "cors": true } },
+  "layerFiles": ["layers/stations.json"],
+  "modules": { "toolkit": false, "userData": false },
+  "snapshotsPath": "snapshots/",
+  "links": [],
+  "ui": {
+    "look": {
+      "accent": { "light": "#7a3e9d", "dark": "#d9a5f5" },
+      "tint": { "light": "#fdfaff", "dark": "#161118" }
+    }
+  }
+}

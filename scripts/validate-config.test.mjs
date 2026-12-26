@@ -1,4 +1,5 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -395,6 +396,90 @@ describe("a source type that a feature brings", () => {
       "own",
     ]);
     expect(before).toEqual(layers());
+  });
+});
+
+describe("what a portal adds to the config", () => {
+  let dir;
+  let configDir;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "config-"));
+    configDir = path.join(dir, "config");
+    await cp("public/config", configDir, { recursive: true });
+  });
+  afterEach(() => rm(dir, { recursive: true }));
+
+  /** Writes a schema and gives its path. */
+  async function schema(name, body) {
+    const file = path.join(dir, name);
+    await writeFile(file, JSON.stringify({ type: "object", ...body }));
+    return file;
+  }
+  async function edit(name, change) {
+    const file = path.join(configDir, name);
+    const doc = JSON.parse(await readFile(file, "utf8"));
+    change(doc);
+    await writeFile(file, JSON.stringify(doc));
+  }
+  const own = { properties: { credit: { type: "string", minLength: 3 } }, required: ["credit"] };
+
+  it("own fields on every layer, which it can require", async () => {
+    const layerFields = [await schema("credit.schema.json", own)];
+    const missing = (await validate({ configDir, layerFields })).errors;
+    expect(missing[0]).toMatch(/^layers\/\w+\.json\/layers\/0: must have required property 'credit'/);
+    for (const file of ["gridded", "imagery", "reference"])
+      await edit(`layers/${file}.json`, ({ layers }) => layers.forEach((l) => (l.credit = "Who")));
+    expect((await validate({ configDir, layerFields })).errors).toEqual([]);
+    expect((await validate({ configDir })).errors[0]).toContain("must NOT have additional properties");
+    await edit("layers/imagery.json", ({ layers }) => (layers[0].credit = "W"));
+    expect((await validate({ configDir, layerFields })).errors).toEqual([
+      expect.stringContaining("layers/imagery.json/layers/0/credit: must NOT have fewer than 3 characters"),
+    ]);
+  });
+
+  it("own fields in app.json, but not one that the base has", async () => {
+    const appFields = [await schema("app-more.schema.json", own)];
+    expect((await validate({ configDir, appFields })).errors.join()).toContain("required property 'credit'");
+    await edit("app.json", (app) => (app.credit = "Who"));
+    expect((await validate({ configDir, appFields })).errors).toEqual([]);
+    const taken = await schema("taken.schema.json", { properties: { title: {} } });
+    await expect(validate({ configDir, appFields: [taken] })).rejects.toThrow(
+      '"title" is a field of the base',
+    );
+    const empty = await schema("empty.schema.json", {});
+    await expect(validate({ configDir, appFields: [empty] })).rejects.toThrow(
+      "properties must name the fields",
+    );
+  });
+
+  it("own files, each with a schema that somebody gave", async () => {
+    const views = path.join(configDir, "views.json");
+    await writeFile(views, JSON.stringify({ $schema: "../schemas/views.schema.json", views: 1 }));
+    expect((await validate({ configDir })).errors).toEqual([
+      "views.json: there is no schema called views.schema.json",
+    ]);
+    const schemas = [
+      await schema("views.schema.json", { properties: { $schema: {}, views: { type: "array" } } }),
+    ];
+    expect((await validate({ configDir, schemas })).errors.join()).toContain(
+      "views.json/views: must be array",
+    );
+    await writeFile(views, JSON.stringify({ $schema: "../schemas/views.schema.json", views: [] }));
+    expect((await validate({ configDir, schemas })).errors).toEqual([]);
+  });
+
+  it("the command says what is wrong and fails, also when it is started through a link", async () => {
+    const link = path.join(dir, "map-portal-check-config");
+    await symlink(path.resolve("scripts/check-config.mjs"), link);
+    const run = (...args) =>
+      spawnSync(process.execPath, [link, "--config", configDir, ...args], { encoding: "utf8" });
+    expect(run()).toMatchObject({ status: 0, stdout: "Config OK: 12 files\n" });
+    await edit("app.json", (app) => (app.defaultBasemap = "nowhere"));
+    const wrong = run();
+    expect(wrong.status).toBe(1);
+    expect(wrong.stderr).toContain('defaultBasemap "nowhere" not in basemaps');
+    expect(run("--layer", "nowhere.json")).toMatchObject({ status: 1, stdout: "" });
+    expect(run("--layers", "x").stderr).toContain("Config not checked: Unknown option '--layers'");
   });
 });
 

@@ -1,21 +1,12 @@
-#!/usr/bin/env node
-// Validates public/config/**/*.json against schemas/*.schema.json (matched through each file's
-// "$schema"), then runs cross-file checks: unique layer ids, tree ids exist, defaults resolve.
-// Exits non-zero on any problem. Run by `pnpm build` and CI.
-//
-//   node scripts/validate-config.mjs [--config <folder>] [--source <schema file>]... [--reader <name>]...
-//
-// --source takes the schema of a source type that a feature brings (see withSource), --reader the name of a live
-// reader that a feature brings (PortalApi.liveReader).
+// Validates a config folder: every JSON file against its schema (matched through its "$schema"), then the cross-file
+// rules: unique layer ids, tree ids exist, defaults resolve. The command is check-config.mjs.
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import path from "node:path";
-import { parseArgs } from "node:util";
+import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const demoConfig = path.join(root, "public", "config");
+const schemaDir = fileURLToPath(new URL("../schemas", import.meta.url));
 
 /** The base's own source types that are repainted (their `traits` in src/features/standardSources.ts). */
 const REPAINTED_TYPES = new Set(["gibs-wmts"]);
@@ -31,6 +22,7 @@ async function walk(dir) {
 }
 
 const LAYERS_SCHEMA = "layers.schema.json";
+const APP_SCHEMA = "app.schema.json";
 /** Set to true in a source type's schema when the portal paints its pixels, so its host must allow CORS. */
 const REPAINTED = "x-repainted";
 
@@ -50,31 +42,64 @@ export function withSource(layers, name, schema) {
 }
 
 /**
- * @param {{ configDir?: string, sources?: string[], readers?: string[] }} [options] what features bring:
- *   sources are schema files, see withSource; readers are the names of live readers
+ * One of the base's schemas with more fields: `name` is an object schema whose `properties`, and what it says about
+ * them in `required`, are added to `target` (a part of `schema`). A field that the base has already stays the base's.
  */
-export async function validate({ configDir = demoConfig, sources = [], readers = [] } = {}) {
+export function withFields(schema, name, addition, target = (s) => s) {
+  const fields = Object.keys(addition.properties ?? {});
+  if (!fields.length) throw new Error(`${name}: properties must name the fields to add`);
+  const out = structuredClone(schema);
+  const to = target(out);
+  for (const field of fields) {
+    if (field in to.properties) throw new Error(`${name}: "${field}" is a field of the base already`);
+    to.properties[field] = { $ref: `${name}#/properties/${field}` };
+  }
+  to.required = [...(to.required ?? []), ...(addition.required ?? [])];
+  return out;
+}
+
+/**
+ * @param {{ configDir: string, sources?: string[], readers?: string[], layerFields?: string[], appFields?: string[],
+ *   schemas?: string[] }} options what a portal adds. All but `readers`, the names of live readers, are schema files:
+ *   `sources` see withSource, `layerFields` (of every layer) and `appFields` (of app.json) see withFields, and
+ *   `schemas` for config files of its own
+ */
+export async function validate({
+  configDir,
+  sources = [],
+  readers = [],
+  layerFields = [],
+  appFields = [],
+  schemas: own = [],
+}) {
   const errors = [];
   const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true, verbose: true });
   addFormats(ajv);
   ajv.addKeyword({ keyword: REPAINTED, schemaType: "boolean" });
-  const schemaDir = path.join(root, "schemas");
   const schemas = new Map();
-  if (existsSync(schemaDir)) {
-    for (const f of await readdir(schemaDir)) {
-      if (f.endsWith(".schema.json"))
-        schemas.set(f, JSON.parse(await readFile(path.join(schemaDir, f), "utf8")));
-    }
-  }
+  for (const f of await readdir(schemaDir))
+    if (f.endsWith(".schema.json"))
+      schemas.set(f, JSON.parse(await readFile(path.join(schemaDir, f), "utf8")));
   const repainted = new Set(REPAINTED_TYPES);
-  for (const file of sources) {
+  /** Reads a schema of the portal's own, and lets `change` put it into one of the base's. */
+  const add = async (file, into, change) => {
     const name = path.basename(file);
     if (schemas.has(name)) throw new Error(`${file}: there is a schema called ${name} already`);
     const schema = JSON.parse(await readFile(file, "utf8"));
-    schemas.set(LAYERS_SCHEMA, withSource(schemas.get(LAYERS_SCHEMA), name, schema));
+    if (into) schemas.set(into, change(schemas.get(into), name, schema));
     schemas.set(name, schema);
+    return schema;
+  };
+  for (const file of sources) {
+    const schema = await add(file, LAYERS_SCHEMA, withSource);
     if (schema[REPAINTED]) repainted.add(schema.properties.type.const);
   }
+  for (const file of layerFields)
+    await add(file, LAYERS_SCHEMA, (layers, name, schema) =>
+      withFields(layers, name, schema, (s) => s.$defs.layer),
+    );
+  for (const file of appFields) await add(file, APP_SCHEMA, withFields);
+  for (const file of own) await add(file);
   for (const [name, schema] of schemas) ajv.addSchema(schema, name);
   const docs = new Map();
   for (const file of await walk(configDir)) {
@@ -93,8 +118,8 @@ export async function validate({ configDir = demoConfig, sources = [], readers =
       continue;
     }
     const check = ajv.getSchema(schemaRef);
-    if (!check) continue; // schema not written yet
-    if (!check(doc)) {
+    if (!check) errors.push(`${rel}: there is no schema called ${schemaRef}`);
+    else if (!check(doc)) {
       for (const e of check.errors) errors.push(`${rel}${e.instancePath}: ${sayWhy(e)}`);
     }
   }
@@ -390,25 +415,4 @@ export function toolkitChecks(app, toolkit, layerSources) {
       if (!layerSources.has(layer)) errors.push(`${where}: unknown layer "${layer}"`);
   }
   return errors;
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const { values } = parseArgs({
-    options: {
-      config: { type: "string" },
-      source: { type: "string", multiple: true },
-      reader: { type: "string", multiple: true },
-    },
-  });
-  const { errors, files } = await validate({
-    ...(values.config ? { configDir: path.resolve(values.config) } : {}),
-    sources: values.source ?? [],
-    readers: values.reader ?? [],
-  });
-  if (errors.length) {
-    console.error(`Config invalid (${errors.length} problem${errors.length === 1 ? "" : "s"}):`);
-    for (const e of errors.slice(0, 200)) console.error(`  - ${e}`);
-    process.exit(1);
-  }
-  console.log(`Config OK: ${files} files`);
 }

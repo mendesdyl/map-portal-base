@@ -5,10 +5,10 @@ Thanks for helping. This is a static, provider-neutral map portal that other sit
 
 ## Set up
 
-You need Node 24 or newer. pnpm is pinned by the `packageManager` field in `package.json`, so use corepack:
+You need Node 24 or newer, and pnpm: `npm install --global pnpm`, or write `npx pnpm@12` where a command says `pnpm`. Either way the version
+in the `packageManager` field of `package.json` is used.
 
 ```
-corepack enable
 pnpm install
 pnpm dev          # local dev server
 ```
@@ -17,9 +17,11 @@ pnpm dev          # local dev server
 
 ```
 pnpm check        # format:check + typecheck + lint + unit tests (Vitest)
-pnpm test:e2e     # Playwright against the production build (desktop and phone projects, with axe)
+pnpm test:e2e     # Playwright against the production build (desktop, phone and the look, with axe)
 pnpm validate:config
 pnpm format       # fix formatting
+pnpm package      # the package that portals install, to release/
+pnpm release:dry  # every step of a release but publishing
 ```
 
 `pnpm check` and `pnpm test:e2e` must pass before you open a pull request. Install the browser once with
@@ -54,12 +56,14 @@ the folder you are changing.
 
 ## Workflow
 
-- `main` is protected: changes arrive by pull request, and the `check` CI job must pass.
+- Changes reach `main` by pull request only, and only when the CI job `check` is green, which it is when every other job succeeded.
 - Work on a branch (`feat/legend-units`, `fix/date-clamp`), keep commits small (one logical change each) and write
   them as [Conventional Commits](https://www.conventionalcommits.org/) (`feat(time): ...`, `fix(url): ...`,
   `test(map): ...`, `docs: ...`). Commits must be signed.
 - Every feature gets a unit test next to the code (`foo.ts` and `foo.test.ts`) and, if visible, an e2e assertion.
-- Releases are GitHub releases tagged `vX.Y.Z`. The site root serves the latest release and `/next/` previews `main`.
+- Portals install the base as a package. A commit that breaks something [public](ARCHITECTURE.md#the-package) has a `!` after its type and a footer
+  `BREAKING CHANGE: <what a portal has to do>`, which the release notes repeat.
+- Releases are GitHub releases tagged `vX.Y.Z`, made by a workflow when the tag is pushed ([how](ARCHITECTURE.md#releasing)). The site root serves the latest release and `/next/` previews `main`.
 
 ## Licence
 

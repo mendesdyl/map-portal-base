@@ -1,7 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { COASTLINES, HOURLY, LEVEL, TRACKS } from "./fixtures/layers";
 import type { When } from "../src/core/types";
+import { waitForRender } from "../testing/page";
 import { mockNetwork } from "./network";
+
+export { waitForRender };
 
 type Edit = (doc: never) => void;
 const edits = new WeakMap<Page, Map<string, Edit[]>>();
@@ -80,23 +83,6 @@ export async function openApp(page: Page, query = ""): Promise<void> {
   await page.waitForFunction(() => Boolean((window as unknown as { __mp?: unknown }).__mp));
   await waitForRender(page);
   expect(errors, "uncaught page errors").toEqual([]);
-}
-
-/** Resolve on the next OpenLayers rendercomplete (all visible tiles loaded or failed). */
-export async function waitForRender(page: Page, timeout = 20_000): Promise<void> {
-  await page.evaluate(
-    (ms) =>
-      new Promise<void>((resolve, reject) => {
-        const { map } = (window as unknown as { __mp: { map: { map: import("ol/Map").default } } }).__mp.map;
-        const t = setTimeout(() => reject(new Error("map did not finish rendering")), ms);
-        map.once("rendercomplete", () => {
-          clearTimeout(t);
-          resolve();
-        });
-        map.render();
-      }),
-    timeout,
-  );
 }
 
 /**

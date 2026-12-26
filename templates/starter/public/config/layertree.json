@@ -1,0 +1,4 @@
+{
+  "$schema": "../../node_modules/map-portal-base/schemas/layertree.schema.json",
+  "groups": [{ "id": "stations", "title": "Stations", "open": true, "layers": ["air-temperature"] }]
+}

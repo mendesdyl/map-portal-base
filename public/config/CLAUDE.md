@@ -6,7 +6,9 @@ small neutral demo that uses every source type once; a site replaces them.
 - Every file names its schema in `"$schema"`. `pnpm validate:config` checks the schemas plus the cross-file rules (unique ids and
   legacyIds, tree ids exist, palettes, units and services exist, default basemap exists).
 - Adding a layer = adding JSON: an entry in `layers/*.json` and its id in `layertree.json`. A new `source.type` comes with
-  a feature (`PortalApi.source`), and with a schema for it that `pnpm validate:config --source <schema file>` adds to the check.
+  a feature (`PortalApi.source`), and with a schema for it that `--source <schema file>` adds to the check.
+- A portal that installs the base runs the same check as `map-portal-check-config`. It can add its own fields (`--layer`, `--app`) and files (`--schema`);
+  a file that names a schema nobody has is an error.
 
 ## app.json
 

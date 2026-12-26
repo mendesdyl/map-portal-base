@@ -10,7 +10,10 @@ export { standardSources, type StandardSource } from "./features/standardSources
 export type { Feature, LayerTool, MapTool, PortalApi, ToolDef } from "./ui/registry";
 export type { PanelCount, PanelDef, PanelElement } from "./ui/panels";
 export type { IconName, IconShape } from "./ui/icons";
-export type { AppContext, Shell } from "./ui/context";
+/** Write your own code against `PortalContext`. `AppContext` is what it gets: the same, and parts that are not public. */
+export type { AppContext, PortalContext, Shell, StatusMessage } from "./ui/context";
+export type { MapApi } from "./map/createMap";
+export type { Store } from "./core/store";
 export type { LayerContext, LayerFactory, LayerHandle } from "./map/registry";
 /** For a layer that draws features from data it loads: keeps what `LayerHandle.dataAt` has to say. */
 export { createLayerData, type DataAt, type LayerData, type Load } from "./map/layerData";
@@ -43,8 +46,28 @@ export {
 export { focusTiles, type FocusOptions } from "./map/tileFocus";
 /** Whether the browser lets us read an address: its host is marked `cors: true`, or it is on the site itself. */
 export { isCorsHost } from "./core/config";
+
+// To change the state, inside `ctx.store.update((s) => …)`. Many changes belong in one update.
 /** Puts a layer on top: `ctx.store.update((s) => addLayer(s, (id) => ctx.config.layers.get(id), id))`. */
 export { addLayer, setWhen } from "./core/actions";
+export {
+  clearLayers,
+  moveLayer,
+  removeLayers,
+  setBasemap,
+  setView,
+  toggleLayer,
+  updateLayer,
+} from "./core/actions";
+
+// To build a panel or a window in the portal's look, with Lit.
+/** Base class of a panel's element: `ctx` is the portal, `watches()` says which changes of the state to draw again for. */
+export { MpElement } from "./ui/base";
+/** A movable window, a sheet in a narrow portal. Give it `ctx`, a `windowId`, a `heading` and content, and put it in `ctx.scope.root`. */
+export { MpFloatWindow } from "./ui/mp-float-window";
+export { icon } from "./ui/icons";
+/** Glass, buttons and fields, for the `static styles` of an element that is not an MpElement. */
+export { sharedStyles } from "./ui/styles";
 
 // Time: the window that the layers follow, in days or in minutes. See src/time/CLAUDE.md.
 export {
@@ -73,8 +96,10 @@ export { windowMillis } from "./time/calendar";
 
 // The state and the config.
 export type {
+  AppConfig,
   AppState,
   Config,
+  Extent4326,
   FeatureSource,
   IsoDate,
   IsoInstant,
@@ -83,5 +108,6 @@ export type {
   LayerSource,
   LonLat,
   SourceTraits,
+  ViewState,
   When,
 } from "./core/types";
