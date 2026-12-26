@@ -6,6 +6,7 @@ import Feature from "ol/Feature";
 import Draw from "ol/interaction/Draw";
 import DragBox from "ol/interaction/DragBox";
 import DragZoom from "ol/interaction/DragZoom";
+import { getWidth } from "ol/extent";
 import type { Geometry } from "ol/geom";
 import Point from "ol/geom/Point";
 import VectorLayer from "ol/layer/Vector";
@@ -153,7 +154,11 @@ function createPointQuery(map: OlMap): PointQuery {
       return lonLatOf(map.getView().getCenter() ?? [0, 0]);
     },
     screenPoint(lonLat) {
-      const px = map.getPixelFromCoordinate(fromLonLat(lonLat, projection));
+      const [x = 0, y = 0] = fromLonLat(lonLat, projection);
+      // The world repeats: the copy of the place that is nearest to the middle of the map.
+      const [middle = 0] = map.getView().getCenter() ?? [];
+      const world = getWidth(projection.getExtent());
+      const px = map.getPixelFromCoordinate([x + world * Math.round((middle - x) / world), y]);
       const rect = map.getTargetElement()?.getBoundingClientRect();
       return px && rect ? [rect.left + (px[0] ?? 0), rect.top + (px[1] ?? 0)] : null;
     },
