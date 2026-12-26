@@ -1,13 +1,12 @@
 // ArcGIS reference services. "arcgis-mapserver" is a tile cache (`tiled: true`, XYZ tiles) or a dynamic
 // MapServer (export images, one request per view). "arcgis-featureserver" is queried per view as
-// EsriJSON (bbox strategy), simplified to the current resolution. crossOrigin is set only for hosts
+// EsriJSON (areaLoads.ts), simplified to the current resolution. crossOrigin is set only for hosts
 // marked CORS-enabled in app.json; the FeatureServer family reads JSON, so it needs CORS outright.
 import type { Feature } from "ol";
 import EsriJSON from "ol/format/EsriJSON";
 import ImageLayer from "ol/layer/Image";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
-import { bbox as bboxStrategy } from "ol/loadingstrategy";
 import ImageArcGISRest from "ol/source/ImageArcGISRest";
 import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
@@ -16,8 +15,8 @@ import { isCorsHost } from "../../core/config";
 import type { ArcGisServiceSource, LayerConfig } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
 import { jsonError, readList } from "../../services/errorReport";
-import { whyNoAnswer } from "../../services/request";
-import { createLayerData } from "../layerData";
+import { createTurns } from "../../services/turns";
+import { createAreaLoads } from "../areaLoads";
 import type { LayerContext, LayerFactory } from "../registry";
 import { applySymbol, layerLabel, symbolStyle } from "./vectorShared";
 
@@ -149,68 +148,41 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const src = c.source;
   const title = layerLabel(c);
   const format = new EsriJSON();
-  const source = new VectorSource({ strategy: bboxStrategy });
-  const layer = new VectorLayer({ source, style: symbolStyle(src.symbol), ...zoomLimits(c) });
   const blocked = featureServerUnavailable(c, ctx.app);
   if (blocked) {
     ctx.status({ level: "error", text: `${title}: unavailable. ${blocked}`, uid: inst.uid });
     return {
-      layer,
+      layer: new VectorLayer({ source: new VectorSource() }),
       update() {},
       dataAt: () => failed(blocked),
       dispose: () => ctx.clearStatus?.(inst.uid),
     };
   }
-  let disposed = false;
-  const data = createLayerData();
-  source.setLoader((extent, resolution, projection, success, failure) => {
-    const here = data.load(extent);
-    ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
-    fetch(featureQueryUrl(src.url, extent, resolution))
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = (await res.json()) as { features?: unknown; exceededTransferLimit?: boolean } | null;
-        const error = jsonError(json);
-        if (error) throw new Error(error);
-        // OpenLayers reads anything else as a feature without a place, or as an empty list.
-        readList(json?.features, (f) => (f as { geometry?: object } | null)?.geometry ?? null, "features");
-        const features = format.readFeatures(json, {
-          featureProjection: projection,
-          dataProjection: "EPSG:3857",
-        }) as Feature[];
-        if (disposed) return;
-        applySymbol(features, src.symbol);
-        source.addFeatures(features);
-        success?.(features);
-        if (json?.exceededTransferLimit) {
-          here.failed(`only the first ${features.length} features here are shown`);
-          ctx.status({
-            level: "info",
-            text: `${title}: showing the first ${features.length} features here; zoom in for the rest`,
-            uid: inst.uid,
-          });
-        } else {
-          here.done();
-          ctx.clearStatus?.(inst.uid);
-        }
-      })
-      .catch((e: Error) => {
-        if (disposed) return;
-        source.removeLoadedExtent(extent);
-        failure?.();
-        here.failed(whyNoAnswer(e));
-        ctx.status({ level: "error", text: `${title}: could not load (${e.message})`, uid: inst.uid });
-      });
+  const loads = createAreaLoads({
+    title,
+    uid: inst.uid,
+    address: (extent, resolution) => featureQueryUrl(src.url, extent, resolution),
+    read(answer, projection) {
+      const json = JSON.parse(answer) as { features?: unknown; exceededTransferLimit?: boolean } | null;
+      const error = jsonError(json);
+      if (error) throw new Error(error);
+      // OpenLayers reads anything else as a feature without a place, or as an empty list.
+      readList(json?.features, (f) => (f as { geometry?: object } | null)?.geometry ?? null, "features");
+      const features = format.readFeatures(json, {
+        featureProjection: projection,
+        dataProjection: "EPSG:3857",
+      }) as Feature[];
+      applySymbol(features, src.symbol);
+      return { features, part: Boolean(json?.exceededTransferLimit) };
+    },
+    turns: ctx.turns ?? createTurns(),
+    status: ctx.status,
+    clearStatus: (uid) => ctx.clearStatus?.(uid),
   });
   return {
-    layer,
-    update() {},
-    dataAt: data.dataAt,
-    dispose() {
-      disposed = true;
-      data.dispose();
-      ctx.clearStatus?.(inst.uid);
-      source.dispose();
-    },
+    layer: new VectorLayer({ source: loads.source, style: symbolStyle(src.symbol), ...zoomLimits(c) }),
+    update: ({ visible }) => loads.show(visible),
+    dataAt: loads.dataAt,
+    dispose: loads.dispose,
   };
 };

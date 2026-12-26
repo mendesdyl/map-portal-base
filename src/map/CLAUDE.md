@@ -14,6 +14,11 @@
   `drawnFeatures` in `featureHits.ts` asks it wherever nothing is drawn and waits; `none` is only said once the data for the
   place is there. The user's own service layers do the same (`userData.ts`). A handle without `dataAt` gives `unknown`
   there, and the popup leaves the layer out: nobody knows. So do pictures, also one that took over.
+- **Features that are asked for one area at a time come through `areaLoads.ts`**, never through a loader of their own: OpenLayers asks again
+  on every frame for what failed. It asks again after 1, 2, 4 and 8 s, then says that the layer failed, with "Try again". An answer that
+  cannot get better (HTTP 4xx but 408 and 429) is not asked for again. `ctx.turns` (`services/turns.ts`) is the portal's account per server:
+  repeats are at least 1 s apart, whichever layer they are for, and `Retry-After` holds for all of them. Only a map that draws the layer
+  asks, so a hidden layer asks for nothing.
 - **A reader of what a service sends** throws when it cannot read it, so that only a true empty answer is empty: `readList()`,
   `checkGeoJson()` and `reportedError()` in `services/errorReport.ts`. A new reader gets a row in `features/badAnswers.test.ts`,
   with the good files that it has to take as well.

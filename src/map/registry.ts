@@ -5,6 +5,7 @@ import type { AppConfig, LayerConfig, LayerInstance, PaletteConfig, When } from 
 import type { ActiveSources } from "../services/activeSources";
 import type { SnapshotClient } from "../services/snapshots";
 import type { StatusMessage } from "../services/status";
+import type { Turns } from "../services/turns";
 import type { DataAt } from "./layerData";
 import type { TilePools } from "./tileFocus";
 
@@ -16,6 +17,8 @@ export interface LayerContext {
   factory: (type: string) => LayerFactory | undefined;
   /** This portal's queues for hosts that take only a few requests at a time (see tileFocus.ts). */
   pools: TilePools;
+  /** This portal's account of the servers that failed, so that their layers together do not ask too often (see areaLoads.ts). */
+  turns?: Turns;
   /** config.palettes, for the sources that paint their own pixels. */
   palettes?: readonly PaletteConfig[];
   /** Report load progress and errors to the status bar. */

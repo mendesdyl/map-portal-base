@@ -31,6 +31,7 @@ import { createSnapshotClient } from "./services/snapshots";
 import { createStatusBus } from "./services/status";
 import { openStorages } from "./services/storage";
 import { createTourState } from "./services/tourState";
+import { createTurns } from "./services/turns";
 import { startUrlSync, stateFromUrl } from "./services/urlSync";
 import { watchWindowLengths } from "./services/windowNotices";
 import type { AppContext } from "./ui/context";
@@ -210,9 +211,11 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
       void import("./ui/tools/mp-key-dialog").then((m) => m.openKeyDialog(ctx, service));
     const gate = createKeyGate({ config, store, keys, status, askForKey });
     undo.push(() => gate.dispose());
+    /** For all that asks for data on the map. */
     const say = {
       status: status.push,
       clearStatus: status.clearFor,
+      turns: createTurns(),
     };
     const map = createMap(
       mapEl,

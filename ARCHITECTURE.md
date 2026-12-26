@@ -96,7 +96,8 @@ every step and then reports the errors together.
 data for the place is there, `failed(why)` when it could not be loaded, `{ kind: "unknown" }` when it came and does not say what
 there is (a KML file that only links to other files), a promise of one of these while it loads.
 `createLayerData()` keeps the account, also for data that loads by area: a place counts as loading until an area around it has
-arrived. When the data is always there, give `() => undefined`. Without `dataAt` nobody knows whether the data came: a click still
+arrived. Such a loader has to pause by itself after a failure: OpenLayers asks for the area again on every frame. The built-in ones share
+`src/map/areaLoads.ts` for that, with `ctx.turns`. When the data is always there, give `() => undefined`. Without `dataAt` nobody knows whether the data came: a click still
 shows the features that are drawn, but where there are none the layer is left out of "Nothing here", and out of the failures too.
 That is right for pictures, which have no features to look for; also for one that takes over from a layer that has.
 

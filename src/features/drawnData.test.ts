@@ -138,7 +138,9 @@ describe("an area at a time", () => {
     const { popup, show, click, text, says, finds } = await startKind(byArea);
     await settle();
     const give = held();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000); // not before a pause
     show();
+    clock.mockRestore();
     click();
     await says("Checking Data…");
     give(byArea.answer(HERE));
@@ -165,6 +167,60 @@ describe("the user's own layers", () => {
     data.setVisible(id, true);
     click();
     await says("Data: the service did not answer");
+  });
+});
+
+describe("the message about a user's own service", () => {
+  const user = kindOf("user");
+  const said = ({ ctx }: Awaited<ReturnType<typeof startKind>>) => ctx.status.list().map((e) => e.text);
+
+  it("says that it is tried again, and what the browser's refusal means", async () => {
+    service.data = () => new Response("", { status: 500 });
+    const portal = await startKind(user);
+    await settle();
+    expect(said(portal)).toEqual(["Data: could not load (HTTP 500). Trying again…"]);
+    portals.splice(0).forEach((p) => p.dispose());
+    localStorage.clear();
+
+    service.data = () => Promise.reject(new TypeError("Failed to fetch"));
+    const other = await startKind(user);
+    await settle();
+    const refused = "data.test does not let this site read it from the browser (no cross-origin permission).";
+    const [text] = said(other);
+    expect(text).toBe(`Data: ${refused} Download the file and drop it here instead. Trying again…`);
+    other.click();
+    await other.says(
+      `Data: the service did not answer (${refused} Download the file and drop it here instead)`,
+    );
+  });
+});
+
+describe("a server that asks for a pause", () => {
+  it("gets it from every layer of the portal, the user's own too", async () => {
+    const asked: string[] = [];
+    service.data = (url) => {
+      asked.push(url);
+      return new Response("", { status: 429, headers: { "retry-after": "60" } });
+    };
+    const { ctx, show, click, says } = await startKind(kindOf("arcgis-featureserver"));
+    await settle();
+    userDataTools(ctx.map)!.data.add({
+      title: "Mine",
+      kind: "arcgis-features",
+      url: `${CORS}/Mine/FeatureServer`,
+      layerId: 0,
+    });
+    show();
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(ctx.status.list().map((e) => e.text)).toEqual([
+      expect.stringMatching(
+        /^Data: could not load \(HTTP 429\)\. The server asks for a pause until \d\d:\d\d UTC\.$/,
+      ),
+      expect.stringMatching(/^Mine: waiting\. The server asks for a pause until \d\d:\d\d UTC\.$/),
+    ]);
+    click();
+    await says("Mine: the server asks for a pause");
   });
 });
 
