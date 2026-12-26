@@ -1,4 +1,4 @@
-// Who gives way when the portal has too little height for all that floats on the map. Pure; mp-app.ts measures.
+// Who gives way when the portal has too little height for all that floats on the map. Pure; roomKeeper.ts measures.
 //
 // A failure comes first and keeps its height. Then what the user opened: a panel, the date bar, the legend; it shrinks
 // and scrolls once the rest is gone. All the rest is put aside, the least important first, and comes back by itself.
