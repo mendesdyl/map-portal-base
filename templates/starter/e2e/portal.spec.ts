@@ -14,7 +14,7 @@ const tile: NetworkAnswer = (route) =>
 
 /** Enter on the map asks about its middle, where a station is. */
 async function askTheMiddle(page: Page) {
-  await page.getByRole("region", { name: /^Map/ }).press("Enter");
+  await page.getByRole("region", { name: "Map. Use arrow keys" }).press("Enter");
   return page.getByRole("dialog", { name: /^Details at/ });
 }
 
