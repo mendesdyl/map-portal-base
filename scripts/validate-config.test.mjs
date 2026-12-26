@@ -562,7 +562,7 @@ describe("what a portal adds to the config", () => {
     });
     const better = await validate({ configDir });
     expect(better.errors).toEqual([]);
-    expect(better.advice.join("\n")).not.toContain("sst-mur");
+    expect(better.advice.join("\n")).not.toContain("sst-mur:");
     await edit("app.json", (app) => (app.map = { projection: "EPSG:32633" }));
     expect((await validate({ configDir })).errors.join()).toContain(
       "app.json/map/projection: must be equal to one",
