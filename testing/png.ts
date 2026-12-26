@@ -1,4 +1,4 @@
-// Tiny PNG writer for e2e fixtures (RGBA, 8 bit, no filtering). Node only.
+// Tiny PNG writer for tiles in tests (RGBA, 8 bit, no filtering). Node only.
 import { deflateSync } from "node:zlib";
 
 const crcTable = (() => {
