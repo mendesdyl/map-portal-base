@@ -338,7 +338,8 @@ export class MpStatus extends MpElement {
       :host(:not([data-sign="count"])) .more {
         visibility: hidden;
       }
-      /* No place for a count: a shade on the side where there are more. */
+      /* No place for a count: a shade on the side where there are more. What is under it, a message or the map between
+         two, may be as dark as the shade, so it brings its own strip to lie on. */
       .box::before,
       .box::after {
         --shade: color-mix(in srgb, var(--mp-fg) 70%, transparent), transparent;
@@ -346,19 +347,30 @@ export class MpStatus extends MpElement {
         z-index: 1;
         inset-inline: 15%;
         block-size: 11px;
+        border-radius: var(--mp-r-round);
         pointer-events: none;
       }
       .box::before {
         inset-block-start: 0;
-        background: radial-gradient(farthest-side at 50% 0, var(--shade));
+        background: radial-gradient(farthest-side at 50% 0, var(--shade)) var(--mp-veil);
       }
       .box::after {
         inset-block-end: 0;
-        background: radial-gradient(farthest-side at 50% 100%, var(--shade));
+        background: radial-gradient(farthest-side at 50% 100%, var(--shade)) var(--mp-veil);
       }
       :host([data-sign="edge"][above]) .box::before,
       :host([data-sign="edge"][below]) .box::after {
         content: "";
+      }
+      /* The system leaves out what is shaded: a line then. */
+      @media (forced-colors: active) {
+        .box::before,
+        .box::after {
+          block-size: 6px;
+          border: 1px solid Canvas;
+          background: CanvasText;
+          forced-color-adjust: none;
+        }
       }
       .msg {
         display: flex;
