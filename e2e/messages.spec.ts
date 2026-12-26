@@ -306,6 +306,29 @@ test("the count has a line of its own where there is room for one, and goes with
   await expect(count(page)).toHaveCount(0);
 });
 
+test("of seven layers that fail none is left out: what is seen and the count make seven", async ({
+  page,
+}) => {
+  await openScene(page);
+  await page.keyboard.press("Escape");
+  const names = ["Lakes", "Ports", "Roads", "Rivers", "Woods", "Dunes", "Hills"];
+  for (const name of names) await fails(page, name, name.toLowerCase());
+  await expect(page.locator("mp-status .msg")).toHaveCount(names.length);
+  const inView = async () => {
+    const parts = await Promise.all(names.map((name) => seen(page, name)));
+    return parts.filter((part) => part >= 0.5).length; // the count has those of which less is seen
+  };
+  const more = async () =>
+    (await count(page).isVisible()) ? parseInt((await count(page).innerText()).trim(), 10) : 0;
+  await expect.poll(async () => (await inView()) + (await more())).toBe(names.length);
+  // Each one can be reached and closed.
+  for (const name of names) {
+    const message = page.locator("mp-status .msg", { hasText: name });
+    await message.getByRole("button", { name: "Dismiss" }).click();
+    await expect(message).toHaveCount(0);
+  }
+});
+
 test("a screen reader hears the count once", async ({ page }) => {
   await lowWithPanel(page, 320, 256);
   await page.evaluate(() => {
