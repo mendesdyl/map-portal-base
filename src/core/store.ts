@@ -16,7 +16,7 @@ export interface Store<S> {
 }
 
 /** After this many changes for one update its listeners are not answering any more but correcting each other. */
-const MAX_CHANGES = 100;
+const MAX_CHANGES = 1000;
 
 /** `onError` gets each error of a listener, so that whoever made the change need not catch those of others. */
 export function createStore<S>(initial: S, onError?: (e: unknown) => void): Store<S> {
