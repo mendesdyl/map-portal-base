@@ -11,8 +11,8 @@ export default defineConfig({
   snapshotPathTemplate: "e2e/visual/shots/{arg}{ext}",
   // A picture that is missing fails: written on the first try, it would pass on the second.
   updateSnapshots: "none",
-  // Two machines may round a colour differently, by one or two steps of 255, and now and then a pixel on the edge of a
-  // round corner by more. Anything else is a change: another digit is 65 pixels.
+  // Two machines may round a colour differently, by one or two steps of 255. Once a pixel on the edge of a round corner
+  // was 5 apart, so ten pixels may differ by more. One other digit in a small text is about 40.
   expect: { toHaveScreenshot: { threshold: 0.01, maxDiffPixels: 10, animations: "disabled" } },
   use: {
     baseURL: `http://localhost:${port}`,
