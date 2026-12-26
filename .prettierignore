@@ -8,3 +8,5 @@ test-results
 src/time/fixtures
 public/snapshots
 src/services/fixtures
+lib
+release

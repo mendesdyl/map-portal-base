@@ -1,11 +1,44 @@
 {
   "name": "map-portal-base",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "A static map portal for dated satellite imagery and map layers, built from JSON configuration",
   "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@12.29.0",
+  "exports": {
+    ".": {
+      "types": "./lib/src/index.d.ts",
+      "default": "./lib/src/index.js"
+    },
+    "./theme.css": "./lib/theme.css",
+    "./testing": {
+      "types": "./lib/testing/index.d.ts",
+      "default": "./lib/testing/index.js"
+    },
+    "./vite": {
+      "types": "./lib/build/vite.d.ts",
+      "default": "./lib/build/vite.js"
+    },
+    "./schemas/*.schema.json": "./schemas/*.schema.json",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "map-portal-check-config": "./scripts/check-config.mjs"
+  },
+  "files": [
+    "lib",
+    "schemas",
+    "scripts/check-config.mjs",
+    "scripts/validate-config.mjs",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES"
+  ],
+  "sideEffects": [
+    "./src/ui/**",
+    "./lib/src/ui/**",
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "pnpm validate:config && tsc --noEmit && vite build",
@@ -17,26 +50,41 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "shots": "gh run download $(gh run list --workflow ci.yml --branch $(git branch --show-current) --limit 1 --json databaseId --jq '.[0].databaseId') --name shots --dir e2e/visual/shots",
-    "validate:config": "node scripts/validate-config.mjs --reader usgs-iv --reader coops-latest",
+    "validate:config": "node scripts/check-config.mjs --reader usgs-iv --reader coops-latest",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test",
+    "package": "node scripts/package/build.mjs && pnpm pack --pack-destination release"
   },
   "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "dompurify": "^3.5.1",
-    "fflate": "^0.8.4",
+    "fflate": "^0.8.4"
+  },
+  "peerDependencies": {
+    "@playwright/test": "^1.66.0",
     "lit": "^3.3.3",
-    "ol": "^10.11.0"
+    "ol": "^10.11.0",
+    "vite": "^8.4.2"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
-    "ajv": "^8.20.0",
-    "ajv-formats": "^3.0.1",
     "eslint": "^10.17.0",
     "fast-check": "^5.0.1",
     "happy-dom": "^21.0.4",
+    "lit": "^3.3.3",
+    "ol": "^10.11.0",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",

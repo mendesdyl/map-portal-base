@@ -185,18 +185,18 @@ importers:
 
   .:
     dependencies:
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
       dompurify:
         specifier: ^3.5.1
         version: 3.5.1
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
-      lit:
-        specifier: ^3.3.3
-        version: 3.3.3
-      ol:
-        specifier: ^10.11.0
-        version: 10.11.0
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.14.1
@@ -210,12 +210,6 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
-      ajv:
-        specifier: ^8.20.0
-        version: 8.20.0
-      ajv-formats:
-        specifier: ^3.0.1
-        version: 3.0.1(ajv@8.20.0)
       eslint:
         specifier: ^10.17.0
         version: 10.17.0
@@ -225,6 +219,12 @@ importers:
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
+      lit:
+        specifier: ^3.3.3
+        version: 3.3.3
+      ol:
+        specifier: ^10.11.0
+        version: 10.11.0
       prettier:
         specifier: ^3.10.3
         version: 3.10.3
