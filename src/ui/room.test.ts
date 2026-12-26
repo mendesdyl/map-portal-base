@@ -62,6 +62,13 @@ describe("makeRoom", () => {
     const fits = column(200, { tools: 50, notices: 90, pill: 50, error: 60 }, { notices: [1, 40] });
     expect(makeRoom(fits, none)).toEqual({ aside: new Set(["coords", "offer", "brief"]), squeeze: 1 });
   });
+  it("lets the zoom buttons go before a notice that has shrunk", () => {
+    const fits = column(200, { zoom: 40, notices: 90, pill: 50, error: 90 }, { notices: [1, 40] });
+    expect(makeRoom(fits, none)).toEqual({
+      aside: new Set(["coords", "offer", "brief", "zoom"]),
+      squeeze: 1,
+    });
+  });
   it("keeps what the user opened over all the rest, squeezed only when nothing else is left", () => {
     const parts = { tools: 50, notices: 60, pill: 50, legend: 150 };
     const fits = column(200, parts, { legend: [2, 90] });
