@@ -29,7 +29,7 @@ A new kind of layer needs a schema for its `source`, like `schemas/stations.sour
 
 ```sh
 pnpm check                              # config, types, unit tests
-pnpm exec playwright install chromium   # once
+pnpm exec playwright install chromium   # once, and after an update of Playwright
 pnpm test:e2e                           # the portal in a browser, desktop and phone; no network needed
 pnpm build                              # the site, in dist/
 ```
