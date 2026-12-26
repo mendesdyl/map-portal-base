@@ -6,6 +6,7 @@ import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import type { LayerConfig, SnapshotVectorSource } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
+import { isSilence, silenceLimit, whyNoAnswer } from "../../services/request";
 import type { SnapshotClient } from "../../services/snapshots";
 import { createLayerData } from "../layerData";
 import type { LayerFactory } from "../registry";
@@ -27,6 +28,12 @@ export async function snapshotMissing(snapshots: SnapshotClient, file: string): 
   if (!files || typeof files !== "object" || Array.isArray(files)) return null;
   return Object.hasOwn(files, file) ? null : MISSING;
 }
+
+/** What to say when the layer's file did not come: the message, and what follows the layer's name in the popup. */
+export const notLoaded = (title: string, e: unknown) =>
+  isSilence(e)
+    ? { text: `${title}: could not load (${(e as Error).message})`, why: whyNoAnswer(e) }
+    : { text: `${title}: unavailable. ${MISSING}`, why: MISSING };
 
 export const snapshotVectorAvailability: Readonly<AvailabilityProvider> = {
   type: "snapshot-vector",
@@ -50,7 +57,7 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
   void (async () => {
     try {
-      const bytes = await fetchBytes(ctx.snapshots.url(src.file), ctl.signal);
+      const bytes = await fetchBytes(ctx.snapshots.url(src.file), silenceLimit(ctx.app), ctl.signal);
       const { kmlText, parseGeoJson, parseKml } = await import("./vectorParse");
       const features =
         src.format === "geojson" ? parseGeoJson(new TextDecoder().decode(bytes)) : parseKml(kmlText(bytes));
@@ -61,10 +68,11 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
         all.done();
       } else all.unknown();
       ctx.clearStatus?.(inst.uid);
-    } catch {
+    } catch (e) {
       if (ctl.signal.aborted) return;
-      all.failed(MISSING);
-      ctx.status({ level: "error", text: `${title}: unavailable. ${MISSING}`, uid: inst.uid });
+      const { text, why } = notLoaded(title, e);
+      all.failed(why);
+      ctx.status({ level: "error", text, uid: inst.uid });
     }
   })();
   return {

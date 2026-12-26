@@ -19,6 +19,8 @@
   cannot get better (HTTP 4xx but 408 and 429) is not asked for again. `ctx.turns` (`services/turns.ts`) is the portal's account per server:
   repeats are at least 1 s apart, whichever layer they are for, and `Retry-After` holds for all of them. Only a map that draws the layer
   asks, so a hidden layer asks for nothing. Where only a part came, it asks again closer in.
+- **A file or a list is read with `fetchWithin()`** (`services/request.ts`): it may take long while something keeps coming, and it failed when
+  nothing came for `fallback.timeoutMs`. "Loading…" would stay for ever otherwise. That a file is missing is only said when the server said so.
 - **A reader of what a service sends** throws when it cannot read it, so that only a true empty answer is empty: `readList()`,
   `checkGeoJson()` and `reportedError()` in `services/errorReport.ts`. A new reader gets a row in `features/badAnswers.test.ts`,
   with the good files that it has to take as well.

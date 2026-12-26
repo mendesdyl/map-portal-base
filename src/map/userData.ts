@@ -31,6 +31,7 @@ import { classifyArcgisUrl, featureQueryUrl } from "../services/userDataArcgis";
 import { csvToFeatures } from "../services/userDataCsv";
 import { exportFileName, toGeoJson, toKml, type ExportLayer } from "../services/userDataExport";
 import { iconDataUrl } from "../services/userDataIcon";
+import { fetchWithin, isSilence, silenceLimit } from "../services/request";
 import type { StatusMessage } from "../services/status";
 import { createTurns, type Turns } from "../services/turns";
 import { createUserData, type UserData, type UserLayer } from "../services/userDataStore";
@@ -214,16 +215,18 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
   const crossOrigin = (url: string) => (isCorsHost(app, url) ? ("anonymous" as const) : undefined);
 
   /** Read a remote file; when the browser refuses (no CORS), say why. */
-  async function fetchResponse(url: string): Promise<Response> {
-    let res: Response;
+  async function fetchFile(url: string): Promise<Uint8Array> {
+    const refused = (e: unknown) => {
+      throw e instanceof TypeError ? new UserDataError(explainFetchError(e, url)) : e;
+    };
     try {
-      res = await fetch(url, { signal: scope.signal });
+      const { res, bytes } = await fetchWithin(silenceLimit(app), url, scope.signal).catch(refused);
+      if (!res.ok) throw new UserDataError(`The server answered HTTP ${res.status} for ${url}.`);
+      return await bytes();
     } catch (e) {
-      if (scope.signal.aborted) throw e;
-      throw new UserDataError(explainFetchError(e, url));
+      if (!isSilence(e)) throw e;
+      throw new UserDataError(`The server did not answer (${(e as Error).message}).`);
     }
-    if (!res.ok) throw new UserDataError(`The server answered HTTP ${res.status} for ${url}.`);
-    return res;
   }
 
   function build(l: UserLayer): Built | null {
@@ -267,6 +270,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
           };
         },
         unreachable: explainFetchError,
+        limitMs: silenceLimit(app),
         turns: deps.turns ?? createTurns(),
         status: deps.status,
         clearStatus: deps.clearStatus,
@@ -446,7 +450,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
           });
           return { ok: true, title: svc.title, message: note };
         }
-        const res = new Uint8Array(await (await fetchResponse(url)).arrayBuffer());
+        const res = await fetchFile(url);
         const name = new URL(url).pathname.split("/").pop() || url;
         const r = await ingestBytes(name, res);
         const title = titleFromName(url);

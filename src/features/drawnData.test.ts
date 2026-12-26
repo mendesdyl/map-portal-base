@@ -37,6 +37,21 @@ describe.each(KINDS)("a click on a layer of type $type", (kind) => {
     expect(text()).not.toContain("Nothing here");
   });
 
+  it("whose service never answers: says so, on the map too, and not that it is missing", async () => {
+    service.data = () => new Promise(() => {});
+    const app = { fallback: { failures: 3, timeoutMs: 100 } };
+    const { ctx, click, says } = await startKind(kind, {}, undefined, app);
+    if (!kind.type.startsWith("own")) {
+      const said = () => ctx.status.list().map((e) => e.text.replace(" Trying again…", ""));
+      expect(said()).toEqual(["Loading Data…"]);
+      await vi.waitFor(() =>
+        expect(said().join()).toMatch(/^Data: could not load \(nothing within 0.1 s\)\.?$/),
+      );
+    }
+    click();
+    await says("Data: the service did not answer (nothing within 0.1 s)");
+  });
+
   it("that is still loading: is being checked until the data is there, then shows it", async () => {
     const give = held();
     const { click, text, says, finds } = await startKind(kind);
@@ -221,6 +236,15 @@ describe("a server that asks for a pause", () => {
     ]);
     click();
     await says("Mine: the server asks for a pause");
+  });
+});
+
+it("a file from a link that never comes is said not to have come", async () => {
+  service.data = () => new Promise(() => {});
+  const { ctx } = await start([], { fallback: { failures: 3, timeoutMs: 100 } });
+  expect(await userDataTools(ctx.map)!.addUrl(`${CORS}/x.kml`)).toEqual({
+    ok: false,
+    error: "The server did not answer (nothing within 0.1 s).",
   });
 });
 

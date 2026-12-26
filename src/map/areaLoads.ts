@@ -7,7 +7,7 @@ import type Feature from "ol/Feature";
 import type { Projection } from "ol/proj";
 import VectorSource from "ol/source/Vector";
 import { nowTimeUtc } from "../core/dates";
-import { whyNoAnswer } from "../services/request";
+import { fetchWithin, whyNoAnswer } from "../services/request";
 import type { StatusMessage } from "../services/status";
 import { mayPass, PAUSES_MS, retryAfter, type Turns } from "../services/turns";
 import { createLayerData, type DataAt } from "./layerData";
@@ -48,6 +48,8 @@ export interface AreaLoadsOptions {
   read(answer: string, projection: Projection): Answered;
   /** Says in whole sentences why the server cannot be reached; else it is "could not load" and what the browser says. */
   unreachable?: (e: unknown, url: string) => string;
+  /** How long it may stay silent. */
+  limitMs: number;
   turns: Turns;
   status: (msg: StatusMessage) => void;
   clearStatus: (uid: string) => void;
@@ -158,11 +160,11 @@ export function createAreaLoads(o: AreaLoadsOptions): AreaLoads {
   };
 
   const ask = async (url: string, projection: Projection) => {
-    const res = await fetch(url, { signal: gone.signal }).catch((e: unknown) => {
-      throw o.unreachable ? new Unreachable(o.unreachable(e, url)) : e;
+    const { res, bytes } = await fetchWithin(o.limitMs, url, gone.signal).catch((e: unknown) => {
+      throw o.unreachable && e instanceof TypeError ? new Unreachable(o.unreachable(e, url)) : e;
     });
     if (!res.ok) throw new ServiceError(res.status, retryAfter(res.headers));
-    return o.read(await res.text(), projection);
+    return o.read(new TextDecoder().decode(await bytes()), projection);
   };
 
   /** Whether to ask for an area that the map wants to draw. */

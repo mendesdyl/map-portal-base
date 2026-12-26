@@ -9,7 +9,7 @@ import { isCorsHost } from "../../core/config";
 import { todayUtc } from "../../core/dates";
 import type { KmlSource, LayerConfig, When } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
-import { whyNoAnswer } from "../../services/request";
+import { isSilence, silenceLimit, whyNoAnswer } from "../../services/request";
 import { overlayUrls } from "../../time/datedUrl";
 import { hasTimeTokens } from "../../time/template";
 import { whenText } from "../../time/window";
@@ -73,7 +73,7 @@ export const kmlLayer: LayerFactory = (cfg, inst, when, ctx) => {
       let lastError: unknown;
       for (const url of urls) {
         try {
-          const bytes = await fetchBytes(url, ctl.signal);
+          const bytes = await fetchBytes(url, silenceLimit(ctx.app), ctl.signal);
           const { kmlText, parseKml } = await import("./vectorParse");
           const features = parseKml(kmlText(bytes));
           if (ctl.signal.aborted) return;
@@ -87,6 +87,7 @@ export const kmlLayer: LayerFactory = (cfg, inst, when, ctx) => {
         } catch (e) {
           if (ctl.signal.aborted) return;
           lastError = e;
+          if (isSilence(e)) break; // the next one would be asked of the same server
         }
       }
       const missing = lastError instanceof HttpError && lastError.status === 404;

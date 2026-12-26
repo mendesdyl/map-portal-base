@@ -42,7 +42,7 @@ type Body = unknown;
 interface Reader {
   name: string;
   /** Asks the service, which answers as the test says, and gives what the user is told. */
-  read(silent?: boolean): Promise<Outcome>;
+  read(): Promise<Outcome>;
   /** Answers with data, and what is said about them when that is not "something". */
   good: Body[];
   saysGood?: Outcome;
@@ -166,7 +166,7 @@ const drawn = (name: string, type: string, over: object, answers: Partial<Reader
   unsure: ONLY_LINKS,
   wrong: WRONG_KML,
   ...answers,
-  async read(silent) {
+  async read() {
     const app = { fallback: { failures: 3, timeoutMs: LIMIT_MS } };
     const { ctx, click, text: shown } = await startKind({ ...kindOf(type), ...over }, {}, WORLD, app);
     await settle();
@@ -180,9 +180,9 @@ const drawn = (name: string, type: string, over: object, answers: Partial<Reader
         : (await pages()).endsWith("of 2")
           ? "something"
           : "unknown";
-    // A failure is on the page before anybody clicks, too. "Loading…" stays there for as long as that is so.
+    // A failure is on the page before anybody clicks, too.
     const messages = ctx.status.list().map(({ level }) => level);
-    if (outcome === "failed" && !messages.includes(silent ? "busy" : "error"))
+    if (outcome === "failed" && (!messages.includes("error") || messages.includes("busy")))
       throw new Error("no message about it");
     if (outcome !== "failed" && messages.includes("error")) throw new Error("a message about an error");
     return outcome;
@@ -695,11 +695,11 @@ const BAD: Record<string, (reader: Reader) => (() => Response | Promise<Response
 afterEach(() => vi.restoreAllMocks());
 
 describe.each([...LAYERS, ...FILES, ...POINTS, ...LIVE, ...SITE_FILES, ...WORDS])("$name", (reader) => {
-  const reads = (answer: () => Response | Promise<Response>, silent = false) => {
+  const reads = (answer: () => Response | Promise<Response>) => {
     portals.splice(0).forEach((p) => p.dispose());
     localStorage.clear();
     service.data = answer;
-    return reader.read(silent);
+    return reader.read();
   };
 
   it.each<[string, Body[] | undefined, Outcome]>([
@@ -719,8 +719,7 @@ describe.each([...LAYERS, ...FILES, ...POINTS, ...LIVE, ...SITE_FILES, ...WORDS]
     const expected = whole ? "something" : waits ? "unknown" : reader.bad;
     const outcomes: string[] = [];
     const answers = answersOf(reader);
-    for (const [i, answer] of answers.entries())
-      outcomes.push(`${i}: ${await reads(answer, what === "no answer at all")}`);
+    for (const [i, answer] of answers.entries()) outcomes.push(`${i}: ${await reads(answer)}`);
     expect(outcomes).toEqual(answers.map((_, i) => `${i}: ${expected}`));
   });
 });

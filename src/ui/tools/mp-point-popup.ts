@@ -32,7 +32,7 @@ import { formatValue } from "../../map/pointValue";
 import { whenText } from "../../time/window";
 import { serviceOf, sourceUrl } from "../../core/sourceChain";
 import { timeTemplate } from "../../core/steps";
-import { REQUEST_LIMIT_MS, whyNoAnswer } from "../../services/request";
+import { silenceLimit, whyNoAnswer } from "../../services/request";
 import { applyKey, NoKey } from "../../services/serviceKeys";
 import { fetchLive } from "../../services/featureLive";
 import { DEFAULT_TITLE, effectivePopup, resolveCard, type FeatureCard } from "../../services/featurePopup";
@@ -310,7 +310,7 @@ export class MpPointPopup extends MpElement {
     const { config } = this.ctx;
     const abort = new AbortController();
     const { values, features } = this.asked(e, abort.signal);
-    const limitMs = config.app.fallback?.timeoutMs ?? REQUEST_LIMIT_MS;
+    const limitMs = silenceLimit(config.app);
     const geoms = new Map<string, Geometry | null>();
     const late: { asked: Asked<FeatureProvider>; answer: Promise<FeatureAnswer> }[] = [];
     const sections = features.map((asked) => {

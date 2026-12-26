@@ -279,6 +279,23 @@ describe("a service that keeps failing", () => {
   });
 });
 
+describe("a service that never answers", () => {
+  it("is not said to load for ever: it failed when nothing came for 15 s, and is asked again", async () => {
+    answer = () => new Promise(() => {});
+    const { handle } = draw();
+    await after(14_000);
+    expect(said()).toEqual(["Loading A…"]);
+    await after(1100);
+    expect(said()).toEqual(["A: could not load (nothing within 15 s). Trying again…"]);
+    expect(handle.dataAt!([500, 500])).toMatchObject({
+      reason: "the service did not answer (nothing within 15 s)",
+    });
+    await after(120_000);
+    expect(asked).toHaveLength(5);
+    expect(said()).toEqual(["A: could not load (nothing within 15 s)"]);
+  });
+});
+
 describe("a service that sends only a part", () => {
   const PART = "A: showing the first 2 features here; zoom in for the rest";
 

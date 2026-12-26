@@ -15,6 +15,7 @@ import { isCorsHost } from "../../core/config";
 import type { ArcGisServiceSource, LayerConfig } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
 import { jsonError, readList } from "../../services/errorReport";
+import { silenceLimit } from "../../services/request";
 import { createTurns } from "../../services/turns";
 import { createAreaLoads } from "../areaLoads";
 import type { LayerContext, LayerFactory } from "../registry";
@@ -175,6 +176,7 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
       applySymbol(features, src.symbol);
       return { features, part: Boolean(json?.exceededTransferLimit) };
     },
+    limitMs: silenceLimit(ctx.app),
     turns: ctx.turns ?? createTurns(),
     status: ctx.status,
     clearStatus: (uid) => ctx.clearStatus?.(uid),
