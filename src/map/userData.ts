@@ -95,6 +95,8 @@ export interface UserDataDeps {
   status: (m: StatusMessage) => void;
   clearStatus: (uid: string) => void;
   storage: Parameters<typeof createUserData>[0];
+  /** Gets what goes wrong in something that follows the user's layers. */
+  onError?: (e: unknown) => void;
   /** This portal's account of the servers that failed (see areaLoads.ts). */
   turns?: Turns;
 }
@@ -133,7 +135,7 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
 
 function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataConfig): UserDataTools {
   const { app } = deps.config;
-  const data = createUserData(deps.storage, cfg.limits.maxStoredBytes);
+  const data = createUserData(deps.storage, cfg.limits.maxStoredBytes, deps.onError);
 
   // ---------- styles ----------
   const palette = cfg.colors.filter((c) => c.id !== "white").map((c) => c.value);

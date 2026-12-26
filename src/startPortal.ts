@@ -240,7 +240,12 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     undo.push(watchCoverageNotices(store, config, coverage, status, active));
     undo.push(watchWindowLengths(store, config, status, active));
     // My data: the user's own layers (kept in the browser) and the drop target on the map.
-    initUserData(map, { config, ...say, storage: storage.local });
+    initUserData(map, {
+      config,
+      ...say,
+      storage: storage.local,
+      onError: (e) => report("Something that follows My data", e),
+    });
 
     const slots = createSlotIndex(snapshots, {
       lagMinutes: (layerId) => {

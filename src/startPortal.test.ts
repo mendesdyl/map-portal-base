@@ -7,7 +7,9 @@ import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import XYZ from "ol/source/XYZ";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import demoUserData from "../public/config/userdata.json";
 import { pinsFeature } from "./fixtures/pinsFeature";
+import { userDataTools } from "./map/userData";
 import { dayWindow, whenText } from "./time/window";
 import { MpDateTag } from "./ui/mp-date-tag";
 import type { MpDatebar } from "./ui/mp-datebar";
@@ -983,6 +985,16 @@ describe("the user's key in an error of a feature", () => {
       },
     ],
     [
+      "something that follows the user's own layers",
+      () => {},
+      ({ ctx }) => {
+        const { store, clear, add: put } = userDataTools(ctx.map)!.data;
+        store.subscribe(boom);
+        expect(() => put({ title: "Mine", kind: "geojson" })).not.toThrow();
+        clear();
+      },
+    ],
+    [
       "cleaning up",
       (api) => api.source("frail2", () => ({ layer: new VectorLayer(), update() {}, dispose: boom })),
       ({ ctx }) => {
@@ -993,10 +1005,14 @@ describe("the user's key in an error of a feature", () => {
   ])("does not reach the console: %s", async (_what, setup, use) => {
     abort = new AbortController();
     localStorage.setItem("mp.serviceKeys.v1", JSON.stringify({ keyed: KEY }));
-    sites["one"] = site("One", [
-      pins("bad", { service: "keyed" }, { type: "frail" }),
-      pins("bad2", {}, { type: "frail2" }),
-    ]);
+    sites["one"] = {
+      ...site(
+        "One",
+        [pins("bad", { service: "keyed" }, { type: "frail" }), pins("bad2", {}, { type: "frail2" })],
+        { userDataFile: "userdata.json" },
+      ),
+      "config/userdata.json": demoUserData,
+    };
     window.history.replaceState(null, "", "/?l=bad:bad=1");
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const frail: Feature = {

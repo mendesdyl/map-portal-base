@@ -92,8 +92,13 @@ export interface UserData {
   removeFeature(featureId: string): void;
 }
 
-export function createUserData(storage: StorageLike | null, maxStoredBytes: number): UserData {
-  const store = createStore<UserDataState>({ layers: loadLayers(storage) });
+/** `onError` gets what a listener of the store throws (see core/store.ts). */
+export function createUserData(
+  storage: StorageLike | null,
+  maxStoredBytes: number,
+  onError?: (e: unknown) => void,
+): UserData {
+  const store = createStore<UserDataState>({ layers: loadLayers(storage) }, onError);
   const persist = () => {
     try {
       const { keep, dropped } = selectForStorage(store.get().layers, maxStoredBytes);
