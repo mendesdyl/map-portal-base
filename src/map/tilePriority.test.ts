@@ -48,3 +48,13 @@ describe("geometry", () => {
     expect(distanceToCentre([WORLD_WIDTH - 10, -5, WORLD_WIDTH, 5], [5, 0])).toBeCloseTo(10);
   });
 });
+
+describe("a map in degrees", () => {
+  it("matches the copies of its own world", () => {
+    expect(overlaps([361, 0, 362, 1], [0, 0, 10, 10], 360)).toBe(true);
+    expect(overlaps([361, 0, 362, 1], [0, 0, 10, 10])).toBe(false);
+    expect(distanceToCentre([179, -1, 180, 1], [-179, 0], 360)).toBeCloseTo(1.5);
+    const v = view({ target: { z: 5, extent: [170, 0, 190, 10] }, world: 360 });
+    expect(isUseful({ key: "a", z: 5, extent: [-180, 0, -170, 10] }, v)).toBe(true);
+  });
+});

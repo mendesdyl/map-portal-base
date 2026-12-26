@@ -265,6 +265,17 @@ describe("decoding is forgiving", () => {
     expect(s.view.center[1]).toBeGreaterThan(37.5);
     expect(s.view.zoom).toBeGreaterThan(5);
   });
+  it("goes as far north as the map does, and to the middle of the map between two latitudes", () => {
+    const degrees = { ...ctx, config: { ...config, app: { ...config.app } } };
+    degrees.config.app.map = { projection: "EPSG:4326" };
+    const centre = (query: string, c = degrees) => decodeState(query, base, c).view.center;
+    expect(centre("?v=10,88.5,4")).toEqual([10, 88.5]);
+    expect(centre("?v=10,95,4")).toEqual([10, 90]);
+    expect(centre("?v=10,88.5,4", ctx)).toEqual([10, 85]);
+    expect(centre("?lat=-89&lon=10&z=3")).toEqual([10, -89]);
+    expect(centre("?bbox=0,30,20,80")).toEqual([10, 55]);
+    expect(centre("?bbox=0,30,20,80", ctx)).toEqual([10, 64.66673]);
+  });
   it("detects whether a query carries state", () => {
     expect(hasState("")).toBe(false);
     expect(hasState("?utm_source=x")).toBe(false);

@@ -14,10 +14,10 @@ export const GRID = { size: 512, first: 0.5625, levels: 7 };
 export const classAt = (lon: number, lat: number): number =>
   (7 * (Math.floor(lon) + 180) + 31 * (Math.floor(lat) + 90)) % 200;
 export const classRgb = (i: number): [number, number, number] => [i, 255 - i, 100];
-/** Ground of the basemap: another colour in each quarter of the world. */
+/** Ground of the basemaps: a board of ten degree squares, red by longitude and green by latitude. */
 export const groundRgb = (lon: number, lat: number): [number, number, number] => [
-  lon < 0 ? 60 : 180,
-  lat < 0 ? 60 : 180,
+  Math.floor(lon / 10) % 2 ? 60 : 180,
+  Math.floor(lat / 10) % 2 ? 60 : 180,
   40,
 ];
 
@@ -53,7 +53,7 @@ const grid = {
   resolution: GRID.first,
 };
 const tiling = { projection: "EPSG:4326", tileSize: GRID.size, grid };
-const layer = (id: string, more: object) => ({
+const layer = (id: string, more: Doc & { source: Doc }) => ({
   id,
   title: id,
   group: "g",
@@ -72,7 +72,14 @@ export const PLACES: Record<string, [number, number]> = {
   West: [-179.9, 40],
 };
 
-const CONFIG: Record<string, unknown> = {
+type Doc = Record<string, unknown>;
+export interface Files {
+  "app.json": Doc;
+  "layertree.json": Doc;
+  "palettes.json": Doc;
+  "layers.json": { layers: (Doc & { source: Doc })[] };
+}
+const CONFIG: Files = {
   "app.json": {
     title: "In degrees",
     shortTitle: "Degrees",
@@ -135,7 +142,11 @@ const CONFIG: Record<string, unknown> = {
       }),
       layer("places", {
         popup: { title: ["{name}"], fields: [{ field: "name", label: "Name" }] },
-        source: { type: "arcgis-featureserver", url: "https://tiles.test/places/FeatureServer/0" },
+        source: {
+          type: "arcgis-featureserver",
+          url: "https://tiles.test/places/FeatureServer/0",
+          symbol: { radius: 2, fill: "#0000ff", stroke: "#0000ff", strokeWidth: 0 },
+        },
       }),
       layer("asked", {
         popup: { title: ["{name}"], fields: [{ field: "name", label: "Name" }], query: { layer: 3 } },
@@ -161,14 +172,11 @@ export interface Asked {
   box: URLSearchParams[];
 }
 
-/**
- * Opens the portal. `config` changes its files, by name. `projection` "EPSG:3857" gives the same portal in the
- * projection that a portal has when it names none.
- */
+/** Opens the portal. `change` edits its files, by name, before it reads them. */
 export async function openDegrees(
   page: Page,
   query = "",
-  { change, hash = "" }: { change?: (files: typeof CONFIG) => void; hash?: string } = {},
+  change?: (files: Files) => void,
 ): Promise<MockedNetwork & Asked> {
   const files = structuredClone(CONFIG);
   change?.(files);
@@ -256,9 +264,9 @@ export async function openDegrees(
   ]);
   await page.route("**/degrees/**", (route) => {
     const file = new URL(route.request().url()).pathname.replace("/degrees/config/", "");
-    const json = files[file];
+    const json = (files as unknown as Record<string, unknown>)[file];
     return json ? route.fulfill({ json }) : route.fulfill({ status: 404, body: "" });
   });
-  await openPortal(page, `/e2e/pages/degrees.html${query}${hash}`);
+  await openPortal(page, `/e2e/pages/degrees.html${query}`);
   return Object.assign(network, asked);
 }

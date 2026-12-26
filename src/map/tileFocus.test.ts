@@ -111,3 +111,31 @@ describe("focusTiles", () => {
     s.dispose();
   });
 });
+
+describe("a map in degrees", () => {
+  /** Whether loads of a source are cancelled when the view moves on. */
+  const isCancelled = async (projection: "EPSG:3857" | "EPSG:4326") => {
+    const source = new XYZ({ url: "https://slow.test/{z}/{x}/{y}.png", transition: 0, projection });
+    const layer: TileLayerType = new TileLayer({ source });
+    const app = { hosts: {}, map: { projection: "EPSG:4326" } } as unknown as AppConfig;
+    const dispose = focusTiles(source, layer, { app, pools: new Map() });
+    const tile = source.getTile(3, 1, 1, 1, getProjection(projection)!)!;
+    tile.load();
+    layer.dispatchEvent(
+      new RenderEvent("postrender", undefined, {
+        viewState: { projection: getProjection("EPSG:4326"), resolution: 0.17, center: [0, 0] },
+        viewHints: [0, 0],
+        extent: [-1, -1, 1, 1],
+        wantedTiles: {},
+      } as never),
+    );
+    await flush();
+    const cancelled = wasCancelled(tile);
+    dispose();
+    return cancelled;
+  };
+  it("cancels tiles of its own projection, and leaves those that are redrawn", async () => {
+    expect(await isCancelled("EPSG:4326")).toBe(true);
+    expect(await isCancelled("EPSG:3857")).toBe(false);
+  });
+});
