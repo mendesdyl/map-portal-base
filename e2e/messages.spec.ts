@@ -30,13 +30,13 @@ const texts = (page: Page) => page.locator("mp-status .msg").filter({ visible: t
 /** The first words of each, in the order of the page. */
 const order = async (page: Page) => (await texts(page)).map((t) => /\w+/.exec(t)?.[0]);
 
-/** "Recent: shows 24 hours to 2026-12-14 …, not 3 days", with "Use 24 hours" and Dismiss. */
+/** "Recent: shows 24 hours to 12:00 UTC, not 3 days", with "Use 24 hours" and Dismiss. */
 async function openWithMessage(page: Page) {
   await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
   await openScene(page, WINDOW);
   await page.keyboard.press("Escape"); // a wide portal starts with its panel open
   const message = page.locator("mp-status .msg", {
-    hasText: / shows 24 hours to 2026-12-14 .+, not 3 days\./,
+    hasText: / shows 24 hours to 12:00 UTC, not 3 days\./,
   });
   await expect(message).toBeVisible();
   return message;

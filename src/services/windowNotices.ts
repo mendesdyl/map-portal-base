@@ -35,9 +35,15 @@ export function shownText(
   return when && whenText(when);
 }
 
-/** "24 hours" alone reads like the day in the date bar, and they end at another time. */
-const withEnd = (w: When) =>
-  w.unit === "day" ? lengthText(w) : `${lengthText(w)} to ${dayOf(w.end)} ${timeOf(w.end)} UTC`;
+/**
+ * "24 hours" alone reads like the day in the date bar, and they end at another time. The date is left out when it is the
+ * last one in the date bar: in a low portal a longer message takes the place of that bar.
+ */
+function withEnd(w: When, bar: When): string {
+  if (w.unit === "day") return lengthText(w);
+  const date = dayOf(w.end) === dayOf(bar.end) ? "" : `${dayOf(w.end)} `;
+  return `${lengthText(w)} to ${date}${timeOf(w.end)} UTC`;
+}
 
 /** Keeps the message up to date with the state and with what the map draws. Start it after the map. */
 export function watchWindowLengths(
@@ -59,7 +65,7 @@ export function watchWindowLengths(
     });
     const about = all.map((m) => `${m.title} ${lengthText(m.shown)} ${lengthText(m.asked)}`).join("|");
     const text = all
-      .map((m) => `${m.title} shows ${withEnd(m.shown)}, not ${lengthText(m.asked)}.`)
+      .map((m) => `${m.title} shows ${withEnd(m.shown, state.when)}, not ${lengthText(m.asked)}.`)
       .join(" ");
     const now = status.list().find((e) => e.uid === KEY);
     if (about === said && (!now || now.text === text)) return;
