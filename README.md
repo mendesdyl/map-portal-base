@@ -2,7 +2,7 @@
 
 A static map portal for dated satellite imagery and map layers. Everything a site shows (layers, palettes, basemaps, text) is JSON; the code names no data provider. It has no backend: build it and serve the files.
 
-This repository is a starting point for other map sites. The configuration in it is a small demo of public NASA GIBS and Esri layers.
+Other map sites are built on it: they install it as a package and add their own config, colours and features. The configuration in this repository is a small demo of public NASA GIBS and Esri layers.
 
 This is not an official product of NOAA, NASA or Esri. It is not affiliated with or endorsed by any of them.
 
@@ -18,27 +18,49 @@ This is not an official product of NOAA, NASA or Esri. It is not affiliated with
 - A download cart, a guided tour, site notices, and a link that restores the whole view.
 - Keyboard use throughout, and WCAG 2.1 AA contrast in light and dark.
 
-## Development
+## Start a portal of your own
 
-You need Node 24 or newer; pnpm is pinned in `package.json`.
+You need Node 24 or newer. The starter is a small portal in a folder of its own, which installs this base as a package:
+
+```sh
+curl -fL https://github.com/mendesdyl/map-portal-base/releases/latest/download/map-portal-starter.tgz | tar xz
+cd my-portal
+corepack enable
+pnpm install
+pnpm dev
+```
+
+Its [README](templates/starter/README.md) says what to change to make it yours, and how to update the base later. What you may import from
+the base, and what a new version may change, is in [ARCHITECTURE.md](ARCHITECTURE.md#the-package).
+
+Without a release, or to try a change of the base, make the package yourself:
+
+```sh
+git clone https://github.com/mendesdyl/map-portal-base.git
+cd map-portal-base
+corepack enable
+pnpm install
+pnpm package
+cp -R templates/starter ../my-portal
+cd ../my-portal
+pnpm add ../map-portal-base/release/map-portal-base-*.tgz
+pnpm dev
+```
+
+## Work on the base
 
 ```sh
 corepack enable
 pnpm install
-pnpm dev        # local dev server
+pnpm dev        # the demo on a local dev server
 pnpm check      # format, types, lint, unit tests
 pnpm test:e2e   # browser tests on the production build, no network needed
-pnpm build      # validate config, type-check, build to dist/
+pnpm build      # validate config, type-check, build the demo to dist/
+pnpm package    # the package for portals, to release/
 ```
 
-## Making it your own
-
-1. `public/config/app.json`: title, description, contact, first view, basemaps, the hosts your data comes from.
-2. `public/config/layers/*.json` and `layertree.json`: your layers and their groups.
-3. `public/config/services.json`: who serves them.
-4. `pnpm validate:config`.
-
-The formats are described in [`public/config/CLAUDE.md`](public/config/CLAUDE.md). [`ARCHITECTURE.md`](ARCHITECTURE.md) explains the code, [`CONTRIBUTING.md`](CONTRIBUTING.md) the way of working.
+[`ARCHITECTURE.md`](ARCHITECTURE.md) explains the code, [`CONTRIBUTING.md`](CONTRIBUTING.md) the way of working, and
+[`public/config/CLAUDE.md`](public/config/CLAUDE.md) the config files.
 
 ## Data
 
