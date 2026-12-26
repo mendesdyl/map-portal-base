@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { isMain } from "./main.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -68,7 +69,7 @@ export function reachable(modules, entries, ending) {
       }
       let full = withExtension(name);
       if (name.startsWith(".")) {
-        const target = path.posix.join(path.posix.dirname(at), name).replace(/\.js$/, "");
+        const target = path.posix.join(path.posix.dirname(at), name).replace(/\.[jt]s$/, "");
         const found = [target, `${target}/index`].find((t) => modules.has(t + ending));
         if (!found) throw new Error(`${at}: "${name}" leads nowhere`);
         queue.push(found + ending);
@@ -120,9 +121,26 @@ function compile() {
   return modules;
 }
 
+/** Whose work is inside the package itself, with the licences that ask to come along. */
+const notices = () => `This package contains work of others:
+
+- lib/theme.css begins with the style sheet of OpenLayers (https://openlayers.org/), under the licence below.
+- lib/src/ui/icons.js has shapes of Material Icons (https://github.com/google/material-design-icons), under the
+  Apache License 2.0, which is in the file LICENSE.
+
+The packages that it needs (see NOTICE) are installed beside it, each with its own licence file. A site that is built
+from them contains their code, so publish their notices with it.
+
+--- OpenLayers ---
+
+${readFileSync(path.join(root, "node_modules/ol/LICENSE.md"), "utf8")}`;
+
 export function build(out = path.join(root, "lib")) {
   const modules = compile();
-  const files = new Map([[THEME.replace("src/", ""), inlineCss(path.join(root, THEME))]]);
+  const files = new Map([
+    [path.basename(THEME), inlineCss(path.join(root, THEME))],
+    ["THIRD-PARTY-NOTICES", notices()],
+  ]);
   for (const ending of [".js", ".d.ts"]) {
     const entries = ENTRIES.map((e) => e.replace(/\.ts$/, ending));
     for (const [at, text] of reachable(modules, entries, ending)) files.set(at, text);
@@ -136,5 +154,4 @@ export function build(out = path.join(root, "lib")) {
   return files.size;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]))
-  console.log(`lib/: ${build()} files`);
+if (isMain(import.meta.url)) console.log(`lib/: ${build()} files`);
