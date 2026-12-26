@@ -27,7 +27,11 @@ import { tilingOptions } from "../tiling";
 export interface TileRequest {
   url: string;
   decode: PixelDecoder;
-  /** Fetches and returns the raw pixels of the whole tile: `tiling.tileSize` wide and high, 256 unless given. */
+  /**
+   * Fetches and returns the raw pixels of the whole tile: `tiling.tileSize` wide and high, 256 unless given. When the
+   * service answers that there is no such tile, throw an error with `status: 404`: then there is no data. Any other
+   * error is a failure of the service, and the portal says so.
+   */
   load(signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>>;
 }
 
@@ -69,6 +73,7 @@ async function rawPixels(
   req: TileRequest,
   keyed: Keyed,
   own: RawTiles,
+  size: number,
   signal: AbortSignal,
 ): Promise<Uint8ClampedArray<ArrayBuffer>> {
   const address = keyed(req.url);
@@ -76,13 +81,14 @@ async function rawPixels(
   const hit = tiles.get(address);
   if (hit) tiles.delete(address);
   const data = hit ?? (await req.load(signal));
+  if (data.length !== size * size * 4) throw new Error(`not a map tile of ${size} by ${size}`);
   tiles.set(address, data);
-  let size = 0;
-  for (const kept of tiles.values()) size += kept.length;
+  let all = 0;
+  for (const kept of tiles.values()) all += kept.length;
   for (const [key, { length }] of tiles) {
-    if (size <= RAW_LIMIT) break;
+    if (all <= RAW_LIMIT) break;
     tiles.delete(key);
-    size -= length;
+    all -= length;
   }
   return data;
 }
@@ -95,7 +101,6 @@ function toImage(
 ): Promise<void> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  // Refuses a picture of another size: that is no tile of this grid.
   canvas.getContext("2d")?.putImageData(new ImageData(data, size, size), 0, 0);
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -149,6 +154,8 @@ export function repaintedLayer(
   const urlFn = (tc: number[] | null) =>
     tc ? `${spec.hostUrl.split(/[?#{]/)[0]}#${tc.join("/")}` : undefined;
 
+  /** Why a tile failed that the service should have. One that it does not have is no failure. */
+  let broken: unknown;
   const aborts = new Set<AbortController>();
   const keyed = keyedBy(ctx, cfg, inst.uid);
   const keyless = new WeakSet<Tile>();
@@ -174,13 +181,14 @@ export function repaintedLayer(
       const req = await spec.request({ z, x, y }, w, st, keyed);
       let data: Uint8ClampedArray<ArrayBuffer>;
       if (req) {
-        data = new Uint8ClampedArray(await rawPixels(req, keyed, own, abort.signal));
+        data = new Uint8ClampedArray(await rawPixels(req, keyed, own, size, abort.signal));
         repaint(data, req.decode, colourer(p));
       } else data = new Uint8ClampedArray(size * size * 4); // outside the dataset
       if (abort.signal.aborted) return;
       await toImage(image, data, size, abort.signal);
     } catch (e) {
       if (e instanceof NoKey) keyless.add(tile);
+      else if (!abort.signal.aborted && (e as { status?: unknown } | null)?.status !== 404) broken ??= e;
       if (!abort.signal.aborted) tile.setState(TileState.ERROR);
     } finally {
       tile.removeEventListener("change", onChange);
@@ -222,7 +230,10 @@ export function repaintedLayer(
         else failed++;
       }
       if (pending.size > 0) return;
-      if (failed > 0 && loaded === 0) {
+      if (failed > 0 && loaded === 0 && broken !== undefined) {
+        const why = broken instanceof Error ? broken.message : String(broken);
+        ctx.status({ level: "error", text: `${title}: could not load (${why})`, uid: inst.uid });
+      } else if (failed > 0 && loaded === 0) {
         ctx.status({
           level: "error",
           text: `${title}: No data for ${whenText(shown)}`,
@@ -231,6 +242,7 @@ export function repaintedLayer(
         });
       } else ctx.clearStatus?.(inst.uid);
       loaded = failed = 0;
+      broken = undefined;
     };
   const events: EventsKey[] = [
     source.on("tileloadstart", onStart),
@@ -250,6 +262,7 @@ export function repaintedLayer(
       key = k;
       pending.clear();
       loaded = failed = 0;
+      broken = undefined;
       // A new key: the renderer asks for new tiles and keeps drawing the old ones until they arrive.
       source.setTileUrlFunction(urlFn, key);
     },
