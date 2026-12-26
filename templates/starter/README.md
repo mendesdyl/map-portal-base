@@ -44,7 +44,8 @@ Each [release](https://github.com/mendesdyl/map-portal-base/releases) has the co
 minor version (0.3 to 0.4) may break something: its notes then say how to move. Read those of every version in between, update, and run the
 checks. Commit `package.json` and `pnpm-lock.yaml`: the lockfile holds the hash of the file, and refuses any other.
 
-To try a change of the base before it is released, take it from its source: `BASE_SRC=../map-portal-base pnpm dev`.
+To try a change of the base before it is released, take it from its source: `BASE_SRC=../map-portal-base pnpm dev`. That is for trying:
+a site built that way does not list the licence of the base.
 
 ## Licence
 

@@ -86,6 +86,5 @@ test("the site has the licence texts of what is in it", async ({ request }) => {
   const texts = await (await request.get("/licenses.md")).text();
   // Only packages are listed. With BASE_SRC, to try a change of the base, the base is none.
   const base = process.env.BASE_SRC ? [] : ["map-portal-base"];
-  for (const name of [...base, "ol", "lit"])
-    expect(texts).toMatch(new RegExp(`^## ${name} - `, "m"));
+  for (const name of [...base, "ol", "lit"]) expect(texts).toMatch(new RegExp(`^## ${name} - `, "m"));
 });
