@@ -578,6 +578,51 @@ describe("a feature whose parts break takes nothing else with it", () => {
     expect(drawer().querySelector('[role="alert"]')).toBeNull();
   });
 
+  /** The innermost part breaks when it is told to, at once or later. */
+  class Whole extends LitElement {
+    override render() {
+      return html`<p><x-part-middle></x-part-middle></p>`;
+    }
+  }
+  class Middle extends LitElement {
+    override render() {
+      return html`<x-part-inner></x-part-inner>`;
+    }
+  }
+  class Inner extends LitElement {
+    static broken = false;
+    override render() {
+      return Inner.broken ? boom() : "Here I am";
+    }
+  }
+  it.each(["at once", "later"])("a part deep in a panel that cannot draw itself, %s", async (when) => {
+    const parts = { "x-part-whole": Whole, "x-part-middle": Middle, "x-part-inner": Inner };
+    for (const [tag, part] of Object.entries(parts))
+      if (!customElements.get(tag)) customElements.define(tag, part);
+    const { mount, ctx, heard } = await startFrail((api) =>
+      api.panel({ id: "bad", label: "Broken", icon: "help", tag: "x-part-whole", order: 1 }),
+    );
+    const drawer = () => shellRoot(mount).querySelector(".drawer-body")!;
+    Inner.broken = when === "at once";
+    await ctx.shell.openPanel("bad");
+    await settled({ ctx } as Portal);
+    if (when === "later") {
+      const middle = drawer().querySelector("x-part-whole")!.shadowRoot!.querySelector("x-part-middle")!;
+      const inner = middle.shadowRoot!.querySelector<Inner>("x-part-inner")!;
+      expect(inner.shadowRoot!.textContent).toContain("Here I am");
+      Inner.broken = true;
+      inner.requestUpdate();
+      await inner.updateComplete;
+      await settled({ ctx } as Portal);
+    }
+    expect(heard()).toEqual([expect.stringContaining('Panel "bad" broke')]);
+    expect(drawer().querySelector('[role="alert"]')?.textContent).toContain("could not be shown");
+    Inner.broken = false;
+    await ctx.shell.openPanel(null);
+    await ctx.shell.openPanel("bad");
+    expect(drawer().querySelector("x-part-whole")).not.toBeNull();
+  });
+
   class Shy extends HTMLElement {
     focusFirst = boom;
     override textContent = "Here I am";
