@@ -4,6 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 // E2E_PORT lets several worktrees run their suites at the same time.
 const port = Number(process.env.E2E_PORT ?? 4173);
 
+const PICTURES = "visual/shots.spec.ts";
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
@@ -25,9 +27,17 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    // The tests of the look set the size of the portal themselves.
+    // CI runs these in jobs of their own (.github/workflows/ci.yml): a project that is not there does not run.
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: "visual/**" },
     { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: "visual/**" },
+    // The tests of the look set the size of the portal themselves.
+    {
+      name: "look",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: "visual/*.spec.ts",
+      testIgnore: PICTURES,
+    },
+    { name: "pictures", use: { ...devices["Desktop Chrome"] }, testMatch: PICTURES },
   ],
   webServer: {
     command: `pnpm build && pnpm preview --port ${port} --strictPort`,
