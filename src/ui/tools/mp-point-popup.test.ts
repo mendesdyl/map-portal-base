@@ -137,6 +137,23 @@ describe("what the popup says about each service", () => {
     );
   });
 
+  it("says of which hours or days it is that there is nothing", async () => {
+    const { provider, of } = byHand();
+    const timed = (time: object) => ({ source: { type: "test", time } }) as unknown as Partial<LayerConfig>;
+    const { text } = await popupWith(
+      (api) => api.identify(provider),
+      [
+        layer("a", timed({ step: "PT10M", window: { minute: { min: 10, max: 1440 } } })),
+        layer("b", timed({ step: "P1D" })),
+        layer("c"),
+        layer("d"),
+      ],
+    );
+    of("d").give(named("Alpha"));
+    for (const id of ["a", "b", "c"]) of(id).give({ kind: "none" });
+    expect(await text()).toContain("Nothing here: A (24 hours to 2026-12-10 23:59 UTC), B (2026-12-10), C |");
+  });
+
   it("a late answer that opens it does not make the others look like nothing here", async () => {
     const { provider, of } = byHand();
     const { text } = await popupWith((api) => api.identify(provider), [layer("a"), layer("b"), layer("c")]);

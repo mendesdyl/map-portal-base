@@ -15,7 +15,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { MpElement } from "../base";
 import type { Answer } from "../../core/answer";
 import { resolveFeaturePopup } from "../../core/ui";
-import type { LayerConfig, LayerInstance, LonLat, PopupConfig } from "../../core/types";
+import type { LayerConfig, LayerInstance, LonLat, PopupConfig, When } from "../../core/types";
 import { drawnFeatures, inZoomRange, type HitFeature } from "../../map/featureHits";
 import {
   ask,
@@ -85,6 +85,8 @@ type Section = {
   layer: string;
   order: number;
   title: string;
+  /** What it was asked about; empty for a layer without time. */
+  when: string;
   state: "loading" | "ready" | "none" | "failed" | "unknown";
   /** Why there is no answer. */
   reason?: string;
@@ -122,6 +124,8 @@ function serviceName(config: Parameters<typeof serviceOf>[0], cfg: LayerConfig):
     return "";
   }
 }
+
+const askedAbout = (cfg: LayerConfig, when: When) => (timeTemplate(cfg.source) ? whenText(when) : "");
 
 export class MpPointPopup extends MpElement {
   static override properties = {
@@ -324,7 +328,7 @@ export class MpPointPopup extends MpElement {
       uid: inst.uid,
       order,
       title: cfg.shortTitle ?? cfg.title,
-      when: timeTemplate(cfg.source) ? whenText(when) : "",
+      when: askedAbout(cfg, when),
       units: cfg.style?.units ?? "",
       from: serviceName(config, cfg),
       state: "loading",
@@ -372,12 +376,22 @@ export class MpPointPopup extends MpElement {
   }
 
   private emptySection(
-    { request: { cfg, inst }, order, key }: Asked<FeatureProvider>,
+    { request: { cfg, inst, when }, order, key }: Asked<FeatureProvider>,
     state: Section["state"],
     reason?: string,
   ): Section {
     const title = cfg.shortTitle ?? cfg.title;
-    return { uid: key, layer: inst.uid, order, title, state, cards: [], ...(reason ? { reason } : {}) };
+    const about = askedAbout(cfg, when);
+    return {
+      uid: key,
+      layer: inst.uid,
+      order,
+      title,
+      when: about,
+      state,
+      cards: [],
+      ...(reason ? { reason } : {}),
+    };
   }
 
   /** What an answer shows. Remembers where the features are. An answer that makes no sense is a failure. */

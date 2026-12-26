@@ -141,7 +141,7 @@ test("a day that goes on: a layer of minutes says that it shows the last 24 hour
   await expect.poll(() => drawn("hours")).toContain("2026-12-13T12:30Z_2026-12-14T12:30Z");
   expect((await state(page)).when).toEqual({ unit: "day", end: "2026-12-14", days: 1 });
   await expectBadge(["24 hours to 2026-12-14 12:30 UTC"]);
-  await expect(notice).toContainText(`${HOURS} shows 24 hours, not 1 day.`);
+  await expect(notice).toContainText(`${HOURS} shows 24 hours to 2026-12-14 12:30 UTC, not 1 day.`);
   const legend = page.locator("mp-legend");
   await legend.locator(".toggle").first().click();
   await expect(legend.locator(".badge")).toHaveText(["24 hours to 2026-12-14 12:30 UTC"]);

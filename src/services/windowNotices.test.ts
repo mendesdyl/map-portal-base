@@ -48,7 +48,9 @@ describe("a length that a layer cannot show", () => {
     expect(setup(month, on("ten")).said()).toEqual(["Ten shows 10 days, not 31 days."]);
     const last24 = minuteWindow("2026-12-14T18:37Z", 1440);
     expect(setup(last24, on("ten")).said()).toEqual(["Ten shows 2 days, not 24 hours."]);
-    expect(setup(month, on("hours")).said()).toEqual(["Hours shows 24 hours, not 31 days."]);
+    expect(setup(month, on("hours")).said()).toEqual([
+      "Hours shows 24 hours to 2026-12-12 23:59 UTC, not 31 days.",
+    ]);
   });
 
   it("is said of 24 hours that are not the day in the date bar", () => {
@@ -57,7 +59,7 @@ describe("a length that a layer cannot show", () => {
     const badge = () => shownText(config.layers.get("hours")!, on("hours"), t.store.get(), t.active);
     expect([t.said(), badge()]).toEqual([[], null]);
     t.set({ when: today });
-    expect(t.said()).toEqual(["Hours shows 24 hours, not 1 day."]);
+    expect(t.said()).toEqual(["Hours shows 24 hours to 2026-12-14 18:30 UTC, not 1 day."]);
     expect(badge()).toBe("24 hours to 2026-12-14 18:30 UTC");
     t.status.list()[0]!.action!.run();
     expect(t.store.get().when).toEqual(minuteWindow("2026-12-14T18:37Z", 1440));
@@ -73,7 +75,7 @@ describe("a length that a layer cannot show", () => {
       "failed 2",
       "failed 3",
       "failed 4",
-      "Ten shows 10 days, not 31 days. Five shows 5 days, not 31 days. Hours shows 24 hours, not 31 days.",
+      "Ten shows 10 days, not 31 days. Five shows 5 days, not 31 days. Hours shows 24 hours to 2026-12-12 23:59 UTC, not 31 days.",
     ]);
   });
 
@@ -85,6 +87,17 @@ describe("a length that a layer cannot show", () => {
     expect(t.said()).toEqual([]);
     t.set({ when: dayWindow("2026-12-01", 21) });
     expect(t.said()).toEqual(["Ten shows 10 days, not 21 days."]);
+  });
+
+  it("names the end that is shown now, and does not come back for another end once it is dismissed", () => {
+    const t = setup(month, on("hours"));
+    t.set({ when: dayWindow("2026-12-10", 31) });
+    expect(t.said()).toEqual(["Hours shows 24 hours to 2026-12-10 23:59 UTC, not 31 days."]);
+    t.status.clear(t.status.list()[0]!.id);
+    t.set({ when: dayWindow("2026-12-09", 31) });
+    expect(t.said()).toEqual([]);
+    t.set({ when: dayWindow("2026-12-09", 21) });
+    expect(t.said()).toEqual(["Hours shows 24 hours to 2026-12-09 23:59 UTC, not 21 days."]);
   });
 
   it("goes when the length fits, and when the layer is hidden or removed", () => {
@@ -107,12 +120,14 @@ describe("a length that a layer cannot show", () => {
 
   it("follows the service that draws the layer", () => {
     const t = setup(dayWindow("2026-12-12", 7), on("ten"), on("hours"));
-    expect(t.said()).toEqual(["Hours shows 24 hours, not 7 days."]);
+    expect(t.said()).toEqual(["Hours shows 24 hours to 2026-12-12 23:59 UTC, not 7 days."]);
     t.active.set("ten", { index: 1, status: "trying" });
     t.active.set("hours", { index: 1, status: "trying" });
-    expect(t.said()).toEqual(["Ten shows 1 day, not 7 days. Hours shows 10 minutes, not 7 days."]);
+    expect(t.said()).toEqual([
+      "Ten shows 1 day, not 7 days. Hours shows 10 minutes to 2026-12-12 00:00 UTC, not 7 days.",
+    ]);
     t.active.set("ten", { index: 2, status: "ok" });
-    expect(t.said()).toEqual(["Hours shows 10 minutes, not 7 days."]);
+    expect(t.said()).toEqual(["Hours shows 10 minutes to 2026-12-12 00:00 UTC, not 7 days."]);
   });
 
   it("is on the card when the layer's own source or the service that draws it cannot show all", () => {
