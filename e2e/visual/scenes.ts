@@ -262,7 +262,9 @@ export const VIEWS: Record<string, View> = {
       await WINDOW.show(page);
       for (const where of ["mp-active-section", "mp-legend"])
         await expect(page.locator(`${where} .badge`).first()).toHaveText("24 hours to 2026-12-14 12:00 UTC");
-      await page.locator("mp-app .drawer h2").hover(); // and not a day, which would show it
+      // Nothing is pointed at, and no part of a date is marked: the browser writes that in a colour of its own.
+      await page.locator("mp-app .drawer h2").hover();
+      await page.locator("mp-datebar #from").blur();
     },
     surfaces: {
       card: "mp-active-section",

@@ -10,7 +10,7 @@ export const dateTagStyles = css`
     padding: 1px 8px;
     border-radius: 999px;
     background: var(--mp-well);
-    color: var(--mp-fg-muted);
+    color: var(--mp-fg);
     font-size: 11px;
     line-height: 1.3;
     font-variant-numeric: tabular-nums;

@@ -115,7 +115,7 @@ const controlStyles = css`
     font-weight: 600;
     line-height: 16px;
     background: var(--mp-well);
-    color: var(--mp-fg-muted);
+    color: var(--mp-fg);
   }
   .badge.test {
     background: var(--mp-warn-bg);
