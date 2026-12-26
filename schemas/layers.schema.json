@@ -105,6 +105,49 @@
       "minItems": 2,
       "maxItems": 2
     },
+    "projection": {
+      "enum": ["EPSG:3857", "EPSG:4326"],
+      "description": "What the tiles are cut in: Web Mercator (metres) unless given, or degrees. In another projection than the map's (app.json map.projection) they are redrawn, and small dots and text go soft."
+    },
+    "tileSize": {
+      "type": "integer",
+      "minimum": 64,
+      "description": "Width and height of a tile in pixels, 256 unless given."
+    },
+    "grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "extent", "levels", "zoomOffset"],
+      "description": "The service's own tile grid, in the units of its projection. Without it the world is one tile wide at level 0.",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/lonLat",
+          "description": "The top left corner that columns and rows are counted from."
+        },
+        "extent": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "The part of the world that has tiles: left, bottom, right, top."
+        },
+        "levels": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "zoomOffset": {
+          "type": "integer",
+          "description": "What {z} is at the first level."
+        },
+        "resolution": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Units per pixel at the first level, half of it at the next. Without it the extent is one tile tall there."
+        }
+      }
+    },
     "valueUnits": {
       "type": "object",
       "additionalProperties": false,
@@ -219,6 +262,15 @@
                 "minimum": 0,
                 "maximum": 13
               },
+              "projection": {
+                "$ref": "#/$defs/projection"
+              },
+              "tileSize": {
+                "$ref": "#/$defs/tileSize"
+              },
+              "grid": {
+                "$ref": "#/$defs/grid"
+              },
               "colormap": {
                 "$ref": "#/$defs/url"
               },
@@ -274,11 +326,10 @@
                 "$ref": "#/$defs/url"
               },
               "projection": {
-                "enum": ["EPSG:3857", "EPSG:4326"]
+                "$ref": "#/$defs/projection"
               },
               "tileSize": {
-                "type": "integer",
-                "minimum": 64
+                "$ref": "#/$defs/tileSize"
               },
               "minZoom": {
                 "type": "integer",
@@ -289,29 +340,7 @@
                 "maximum": 22
               },
               "grid": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["origin", "extent", "levels", "zoomOffset"],
-                "properties": {
-                  "origin": {
-                    "$ref": "#/$defs/lonLat"
-                  },
-                  "extent": {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    },
-                    "minItems": 4,
-                    "maxItems": 4
-                  },
-                  "levels": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "zoomOffset": {
-                    "type": "integer"
-                  }
-                }
+                "$ref": "#/$defs/grid"
               },
               "time": {
                 "$ref": "#/$defs/time"
@@ -373,6 +402,15 @@
               },
               "tiled": {
                 "type": "boolean"
+              },
+              "projection": {
+                "$ref": "#/$defs/projection"
+              },
+              "tileSize": {
+                "$ref": "#/$defs/tileSize"
+              },
+              "grid": {
+                "$ref": "#/$defs/grid"
               },
               "layers": {
                 "type": "string"

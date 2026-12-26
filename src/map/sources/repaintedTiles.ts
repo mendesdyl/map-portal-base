@@ -1,4 +1,4 @@
-// What repainted sources share (gibs-wmts is the one built in): an XYZ layer in EPSG:3857 whose
+// What repainted sources share (gibs-wmts is the one built in): an XYZ layer on the service's own grid whose
 // tileLoadFunction fetches the service's picture, keeps its raw pixels, and shows them repainted in the
 // layer's own colours. A style change gives the source a new key: OpenLayers keeps showing the old tiles
 // while the new ones are painted, from the kept pixels when the request is the same (no network).
@@ -14,27 +14,33 @@ import { isCorsHost } from "../../core/config";
 import { activeCrop, effectiveStyle, type EffectiveStyle } from "../../core/layerStyle";
 import { effectiveOutside } from "../../core/outsideRange";
 import { timeTemplate } from "../../core/steps";
-import type { LayerConfig, LayerInstance, When } from "../../core/types";
+import type { LayerConfig, LayerInstance, Tiling, When } from "../../core/types";
 import { NoKey } from "../../services/serviceKeys";
-import type { TileCoord } from "../../services/serviceRequests";
+import { tileSizeOf, type TileCoord } from "../../services/tiling";
 import { whenText } from "../../time/window";
 import type { LayerContext, LayerHandle } from "../registry";
 import { colourer, repaint, type PaintStyle, type PixelDecoder } from "../repaint";
 import { focusTiles, wasCancelled } from "../tileFocus";
+import { tilingOptions } from "../tiling";
 
 /** One tile's picture as the service has it. `url` identifies it, without a key: equal URLs are fetched once. */
 export interface TileRequest {
   url: string;
   decode: PixelDecoder;
-  /** Fetches and returns the raw pixels of a 256 px Web Mercator tile. */
+  /** Fetches and returns the raw pixels of the whole tile: `tiling.tileSize` wide and high, 256 unless given. */
   load(signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>>;
 }
 
 export interface RepaintedSpec {
   maxZoom: number;
+  /** How the service cuts its tiles. Left out: Web Mercator, 256 px. */
+  tiling?: Tiling;
   /** Any URL on the host the tiles come from (CORS check and connection limit). */
   hostUrl: string;
-  /** Whatever must be known before a tile can be asked for (colour map, grid), then the tile's request. */
+  /**
+   * Whatever must be known before a tile can be asked for (colour map, grid), then the tile's request. `tile.z` is
+   * the level of the grid, counted from 0.
+   */
   request(tile: TileCoord, when: When, style: EffectiveStyle, keyed: Keyed): Promise<TileRequest | null>;
 }
 
@@ -50,9 +56,8 @@ export function keyedBy(ctx: LayerContext, cfg: LayerConfig, uid: string): Keyed
   };
 }
 
-const SIZE = 256;
-/** Raw tiles kept for repainting (256 KB each), oldest first. */
-const RAW_LIMIT = 192;
+/** What the raw tiles that are kept for repainting may take, the oldest go first: 192 tiles of 256 px. */
+const RAW_LIMIT = 192 * 256 * 256 * 4;
 type RawTiles = Map<string, Uint8ClampedArray<ArrayBuffer>>;
 /**
  * Pure cache by address, shared by the page: the picture a service sent, before any layer's colours. Only what
@@ -72,9 +77,12 @@ async function rawPixels(
   if (hit) tiles.delete(address);
   const data = hit ?? (await req.load(signal));
   tiles.set(address, data);
-  for (const key of tiles.keys()) {
-    if (tiles.size <= RAW_LIMIT) break;
+  let size = 0;
+  for (const kept of tiles.values()) size += kept.length;
+  for (const [key, { length }] of tiles) {
+    if (size <= RAW_LIMIT) break;
     tiles.delete(key);
+    size -= length;
   }
   return data;
 }
@@ -82,11 +90,13 @@ async function rawPixels(
 function toImage(
   image: HTMLImageElement,
   data: Uint8ClampedArray<ArrayBuffer>,
+  size: number,
   signal: AbortSignal,
 ): Promise<void> {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = SIZE;
-  canvas.getContext("2d")?.putImageData(new ImageData(data, SIZE, SIZE), 0, 0);
+  canvas.width = canvas.height = size;
+  // Refuses a picture of another size: that is no tile of this grid.
+  canvas.getContext("2d")?.putImageData(new ImageData(data, size, size), 0, 0);
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob || signal.aborted) return reject(new Error("aborted"));
@@ -128,6 +138,8 @@ export function repaintedLayer(
   if (!timeTemplate(cfg.source)) throw new Error("source has no time template");
   const title = cfg.shortTitle ?? cfg.title;
   const cors = isCorsHost(ctx.app, spec.hostUrl);
+  const tiling = spec.tiling ?? {};
+  const size = tileSizeOf(tiling);
 
   let shown = when;
   let style = effectiveStyle(cfg, inst);
@@ -164,9 +176,9 @@ export function repaintedLayer(
       if (req) {
         data = new Uint8ClampedArray(await rawPixels(req, keyed, own, abort.signal));
         repaint(data, req.decode, colourer(p));
-      } else data = new Uint8ClampedArray(SIZE * SIZE * 4); // outside the dataset
+      } else data = new Uint8ClampedArray(size * size * 4); // outside the dataset
       if (abort.signal.aborted) return;
-      await toImage(image, data, abort.signal);
+      await toImage(image, data, size, abort.signal);
     } catch (e) {
       if (e instanceof NoKey) keyless.add(tile);
       if (!abort.signal.aborted) tile.setState(TileState.ERROR);
@@ -177,6 +189,7 @@ export function repaintedLayer(
   };
 
   const source = new XYZ({
+    ...tilingOptions(tiling),
     tileUrlFunction: urlFn,
     tileLoadFunction: (tile, url) => void load(tile as ImageTile, url),
     maxZoom: spec.maxZoom,

@@ -14,6 +14,7 @@ import { overlayUrls } from "../../time/datedUrl";
 import { hasTimeTokens } from "../../time/template";
 import { whenText } from "../../time/window";
 import { createLayerData } from "../layerData";
+import { viewProjection } from "../projection";
 import type { LayerFactory } from "../registry";
 import { applySymbol, fetchBytes, HttpError, layerLabel, symbolStyle } from "./vectorShared";
 
@@ -75,7 +76,7 @@ export const kmlLayer: LayerFactory = (cfg, inst, when, ctx) => {
         try {
           const bytes = await fetchBytes(url, ctl.signal);
           const { kmlText, parseKml } = await import("./vectorParse");
-          const features = parseKml(kmlText(bytes));
+          const features = parseKml(kmlText(bytes), viewProjection(ctx.app));
           if (ctl.signal.aborted) return;
           if (features) {
             applySymbol(features, src.symbol);

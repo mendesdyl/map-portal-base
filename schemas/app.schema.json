@@ -67,6 +67,16 @@
         }
       }
     },
+    "map": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projection": {
+          "enum": ["EPSG:3857", "EPSG:4326"],
+          "description": "What the map is drawn in: Web Mercator unless given, or degrees, the grid of many data services. A zoom level is equally wide in both."
+        }
+      }
+    },
     "defaultBasemap": {
       "type": "string"
     },
@@ -100,6 +110,15 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 22
+          },
+          "projection": {
+            "$ref": "layers.schema.json#/$defs/projection"
+          },
+          "tileSize": {
+            "$ref": "layers.schema.json#/$defs/tileSize"
+          },
+          "grid": {
+            "$ref": "layers.schema.json#/$defs/grid"
           }
         }
       }

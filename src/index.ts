@@ -33,7 +33,9 @@ export type { LiveRequest } from "./services/featurePopup";
 export type { UrlField } from "./url/layerFields";
 export { answerOf, failed, type Answer, type Failed } from "./core/answer";
 
-// To draw tiles from a service of your own.
+// To draw something of your own.
+/** What the map is drawn in: `fromLonLat(lonLat, viewProjection(ctx.app))` is where a place lies on it. */
+export { viewProjection } from "./map/projection";
 /** A layer of tiles whose colours stand for values: you say how to get a tile, it paints it in the palette. */
 export {
   repaintedLayer,
@@ -106,7 +108,9 @@ export type {
   LayerInstance,
   LayerSource,
   LonLat,
+  ProjectionCode,
   SourceTraits,
+  Tiling,
   ViewState,
   When,
 } from "./core/types";

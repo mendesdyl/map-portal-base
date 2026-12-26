@@ -1,34 +1,23 @@
 // "xyz-time": date/time addressed raster tiles (true colour, geostationary imagery, masks).
 // Many services publish tiles only where there is data, so missing
-// tiles (404) are normal: they stay blank and never raise a status error. OpenLayers reprojects
-// EPSG:4326 tiles to the EPSG:3857 view. crossOrigin is set only for hosts marked CORS-enabled, because
+// tiles (404) are normal: they stay blank and never raise a status error. OpenLayers reprojects tiles
+// in another projection than the map's. crossOrigin is set only for hosts marked CORS-enabled, because
 // reprojection needs readable pixels but a crossOrigin request to a non-CORS host breaks the layer.
 import TileLayer from "ol/layer/Tile";
-import { get as getProjection } from "ol/proj";
 import type { TileSourceEvent } from "ol/source/Tile";
 import XYZ from "ol/source/XYZ";
-import TileGrid from "ol/tilegrid/TileGrid";
 import type Tile from "ol/Tile";
 import { isCorsHost } from "../../core/config";
 import type { When, XyzTimeSource } from "../../core/types";
-import { gridResolutions } from "../../time/template";
 import { sameWhen, whenText } from "../../time/window";
 import type { LayerFactory } from "../registry";
 import { focusTiles, wasCancelled } from "../tileFocus";
+import { tilingOptions } from "../tiling";
 import { tileUrl } from "./xyzTimeParams";
 
 export const xyzTimeLayer: LayerFactory = (cfg, inst, when, ctx) => {
   const src = cfg.source as XyzTimeSource;
   const title = cfg.shortTitle ?? cfg.title;
-  const grid = src.grid;
-  const tileGrid = grid
-    ? new TileGrid({
-        extent: grid.extent,
-        origin: grid.origin,
-        tileSize: src.tileSize,
-        resolutions: gridResolutions(grid.extent[3] - grid.extent[1], src.tileSize, grid.levels),
-      })
-    : undefined;
 
   let shown = when;
   const keyed = (u: string) => (ctx.withKey ? ctx.withKey(cfg, u, inst.uid) : u);
@@ -36,8 +25,7 @@ export const xyzTimeLayer: LayerFactory = (cfg, inst, when, ctx) => {
     tc ? keyed(tileUrl(src, w, [tc[0] as number, tc[1] as number, tc[2] as number])) : undefined;
 
   const source = new XYZ({
-    projection: getProjection(src.projection) ?? src.projection,
-    ...(tileGrid ? { tileGrid } : { tileSize: src.tileSize }),
+    ...tilingOptions(src),
     minZoom: src.minZoom,
     maxZoom: src.maxZoom,
     tileUrlFunction: urlFn(shown),

@@ -2,13 +2,22 @@
 // GeoJSON snapshots, ArcGIS FeatureServer features): no refetch. Layers are found by the `uid` layerSync sets.
 // Where nothing is drawn, the layer says whether its data is there (`dataAt`): until then the answer waits.
 import type { Coordinate } from "ol/coordinate";
-import { buffer, getBottomLeft, getBottomRight, getTopLeft, getTopRight, type Extent } from "ol/extent";
+import {
+  buffer,
+  getBottomLeft,
+  getBottomRight,
+  getTopLeft,
+  getTopRight,
+  getWidth,
+  type Extent,
+} from "ol/extent";
 import Feature, { type FeatureLike } from "ol/Feature";
 import type { Geometry } from "ol/geom";
 import type BaseLayer from "ol/layer/Base";
 import Layer, { inView } from "ol/layer/Layer";
 import type OlMap from "ol/Map";
 import { fromLonLat } from "ol/proj";
+import type Projection from "ol/proj/Projection";
 import VectorSource from "ol/source/Vector";
 import type { StyleFunction } from "ol/style/Style";
 import { getUid } from "ol/util";
@@ -17,6 +26,7 @@ import { whyNoAnswer } from "../services/request";
 import { effectivePopup, type FeatureInput } from "../services/featurePopup";
 import type { FeatureAnswer, FeatureProvider } from "./identify";
 import { dataAtOf, NOT_ON_THE_MAP, type NoData } from "./layerData";
+import { metresPerUnit, viewProjection } from "./projection";
 
 /** A hit: the plain data the popup text uses, plus the OL geometry so the map can highlight it. */
 export interface HitFeature extends FeatureInput {
@@ -39,11 +49,26 @@ export const drawnFeatures: Readonly<FeatureProvider> = {
     const popup = effectivePopup(cfg, traits);
     return popup !== null && !popup.query;
   },
-  identify({ map, pixel, inst, lonLat, resolution }) {
+  identify({ app, map, pixel, inst, lonLat, resolution }) {
     const drawn = answerOf(featureHitsAt(map, pixel, (uid) => uid === inst.uid).flatMap((h) => h.features));
-    return drawn.kind === "ok" ? drawn : loadedAt(map, inst.uid, fromLonLat(lonLat), resolution);
+    if (drawn.kind === "ok") return drawn;
+    const projection = viewProjection(app);
+    const spot = {
+      place: fromLonLat(lonLat, projection),
+      resolution: resolution / metresPerUnit(projection),
+      projection,
+    };
+    return loadedAt(map, inst.uid, spot);
   },
 };
+
+/** The clicked place on the map, in the units of its projection. */
+interface Spot {
+  place: Coordinate;
+  /** Units per pixel. */
+  resolution: number;
+  projection: Projection;
+}
 
 const layerOf = (map: OlMap, uid: string) => map.getAllLayers().find((l) => l.get("uid") === uid);
 
@@ -57,23 +82,18 @@ export function inZoomRange(map: OlMap, uid: string): boolean {
  * What the layer's data has at `place`, as soon as the layer knows. A layer without `dataAt` never does: that is one
  * whose feature does not say how its data is doing, or a picture, which has no features to look for.
  */
-function loadedAt(
-  map: OlMap,
-  uid: string,
-  place: Coordinate,
-  resolution: number,
-): FeatureAnswer | Promise<FeatureAnswer> {
+function loadedAt(map: OlMap, uid: string, spot: Spot): FeatureAnswer | Promise<FeatureAnswer> {
   const layer = layerOf(map, uid);
   if (!layer) return failed(NOT_ON_THE_MAP);
   const dataAt = dataAtOf(layer);
   const conclude = (why: NoData | undefined): ReturnType<typeof loadedAt> => {
     // Meanwhile another service may draw the layer: then that one has the answer.
-    if (layerOf(map, uid) !== layer) return loadedAt(map, uid, place, resolution);
-    const found = answerOf(featuresNear(layer, place, resolution));
+    if (layerOf(map, uid) !== layer) return loadedAt(map, uid, spot);
+    const found = answerOf(featuresNear(layer, spot.place, spot.resolution, spot.projection));
     if (found.kind !== "none") return found;
     return why ?? (dataAt ? found : { kind: "unknown" });
   };
-  const data = dataAt?.(place);
+  const data = dataAt?.(spot.place);
   if (!(data instanceof Promise)) return conclude(data);
   return (data as Promise<NoData | undefined>).catch((e: unknown) => failed(whyNoAnswer(e))).then(conclude);
 }
@@ -96,9 +116,14 @@ function hitOf(f: FeatureLike): HitFeature {
 /**
  * The features that a layer has at `place`, the top one first, by the rules of the map: what has no style is not
  * drawn, and an area without a fill is only its outline. For what the map cannot be asked: features that came in
- * after its last picture, or a place that is out of view by now.
+ * after its last picture, or a place that is out of view by now. Place and resolution are in the units of the projection.
  */
-export function featuresNear(layer: BaseLayer, place: Coordinate, resolution: number): HitFeature[] {
+export function featuresNear(
+  layer: BaseLayer,
+  place: Coordinate,
+  resolution: number,
+  projection: Projection = viewProjection({}),
+): HitFeature[] {
   const source = layer instanceof Layer ? (layer.getSource() as unknown) : null;
   if (!(source instanceof VectorSource)) return [];
   const [x = 0, y = 0] = place;
@@ -115,10 +140,10 @@ export function featuresNear(layer: BaseLayer, place: Coordinate, resolution: nu
     );
     return styles.some((s) => !inside || s.getFill());
   };
-  const [half = 0] = fromLonLat([180, 0]);
+  const world = getWidth(projection.getExtent());
   const found = new Set<Feature>();
   // A shape across the date line can lie in the next world.
-  for (const shift of [0, -2 * half, 2 * half]) {
+  for (const shift of [0, -world, world]) {
     const area = buffer([x + shift, y, x + shift, y], HIT_TOLERANCE_PX * resolution);
     for (const f of source.getFeaturesInExtent(area) as Feature[]) if (isDrawn(f, area)) found.add(f);
   }

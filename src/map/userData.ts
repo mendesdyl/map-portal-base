@@ -14,7 +14,7 @@ import ImageArcGISRest from "ol/source/ImageArcGISRest";
 import TileArcGISRest from "ol/source/TileArcGISRest";
 import VectorSource from "ol/source/Vector";
 import { Circle as CircleStyle, Fill, Icon, Stroke, Style } from "ol/style";
-import { fromLonLat, toLonLat, transformExtent } from "ol/proj";
+import { toLonLat, transformExtent } from "ol/proj";
 import { isCorsHost } from "../core/config";
 import { wrapLon } from "../core/format";
 import type { Config, LayerConfig, LayerInstance, LonLat, UserDataConfig } from "../core/types";
@@ -40,6 +40,7 @@ import { fitToVisible } from "./fitView";
 import { createLayerData, setDataAt, type LayerData } from "./layerData";
 import { drawingActive } from "./pointQuery";
 import { perMap } from "./perMap";
+import { viewProjection } from "./projection";
 
 /** For a layer or a drawing when the config names no colours. */
 export const FALLBACK_COLOUR = "#1a73e8";
@@ -102,7 +103,6 @@ const ROLE = "user-data";
 const Z = 850;
 const HIT_TOLERANCE = 8;
 const GJ: Readonly<GeoJSON> = new GeoJSON();
-const PROJ = { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" } as const;
 
 /** The tools for this map, or undefined when `initUserData` has not run (the module is off). */
 export function userDataTools(api: MapApi): UserDataTools | undefined {
@@ -130,6 +130,8 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
 
 function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataConfig): UserDataTools {
   const { app } = deps.config;
+  const projection = viewProjection(app);
+  const PROJ = { dataProjection: "EPSG:4326", featureProjection: projection } as const;
   const data = createUserData(deps.storage, cfg.limits.maxStoredBytes);
 
   // ---------- styles ----------
@@ -332,7 +334,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
 
   async function fromKml(bytes: Uint8Array): Promise<UserFeatureCollection> {
     const { kmlText, parseKml } = await import("./sources/vectorParse");
-    const feats = parseKml(kmlText(bytes));
+    const feats = parseKml(kmlText(bytes), projection);
     if (!feats) throw new Error("it only links to other files, which are not read");
     const flat: Feature[] = [];
     for (const f of feats) {
@@ -541,7 +543,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
     return `${label} ${Math.max(0, ...used.filter(Number.isFinite)) + 1}`;
   };
   const lonLat = (c: number[]): [number, number] => {
-    const [lon = 0, lat = 0] = toLonLat(c, map.getView().getProjection());
+    const [lon = 0, lat = 0] = toLonLat(c, projection);
     return [wrapLon(lon), lat];
   };
   const addPoint = (pos: [number, number], m: MarkerChoice) =>
@@ -593,7 +595,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
     return () => drawListeners.delete(fn);
   };
   tools.addPointAtCentre = (m) => {
-    const c = map.getView().getCenter() ?? fromLonLat([0, 0]);
+    const c = map.getView().getCenter() ?? [0, 0];
     addPoint(lonLat(c), m);
   };
 

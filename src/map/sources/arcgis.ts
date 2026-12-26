@@ -8,6 +8,7 @@ import ImageLayer from "ol/layer/Image";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import { bbox as bboxStrategy } from "ol/loadingstrategy";
+import { get as getProjection, type ProjectionLike } from "ol/proj";
 import ImageArcGISRest from "ol/source/ImageArcGISRest";
 import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
@@ -19,6 +20,7 @@ import { jsonError, readList } from "../../services/errorReport";
 import { whyNoAnswer } from "../../services/request";
 import { createLayerData } from "../layerData";
 import type { LayerContext, LayerFactory } from "../registry";
+import { tiledAt } from "../tiling";
 import { applySymbol, layerLabel, symbolStyle } from "./vectorShared";
 
 type ServiceCfg = LayerConfig & { source: ArcGisServiceSource };
@@ -74,7 +76,7 @@ export const mapServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   const title = layerLabel(c);
   if (src.tiled) {
     const source = new XYZ({
-      url: `${base}/tile/{z}/{y}/{x}`,
+      ...tiledAt(`${base}/tile/{z}/{y}/{x}`, src),
       crossOrigin,
       maxZoom: c.maxZoom ?? 18,
       attributions: c.attribution,
@@ -109,24 +111,31 @@ export const mapServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   };
 };
 
-/** Query URL for one view extent (EPSG:3857). Exported for tests. */
+/** Query URL for one view extent, in the units of its projection. Exported for tests. */
 export function featureQueryUrl(
   base: string,
   extent: number[],
   resolution: number,
   layerId?: string,
+  projection: ProjectionLike = "EPSG:3857",
 ): string {
-  const [xmin, ymin, xmax, ymax] = extent;
+  const on = getProjection(projection);
+  const wkid = Number(on?.getCode().split(":")[1]);
+  const [xmin = 0, y0 = 0, xmax = 0, y1 = 0] = extent;
+  // OpenLayers asks for a little more than is in view. There is nothing beyond the poles, and not every service
+  // takes such a latitude.
+  const inDegrees = on?.getUnits() === "degrees";
+  const [ymin, ymax] = inDegrees ? [Math.max(-90, y0), Math.min(90, y1)] : [y0, y1];
   const p = new URLSearchParams({
     f: "json",
     where: "1=1",
     outFields: layerId ?? "*",
     returnGeometry: "true",
-    geometry: JSON.stringify({ xmin, ymin, xmax, ymax, spatialReference: { wkid: 3857 } }),
+    geometry: JSON.stringify({ xmin, ymin, xmax, ymax, spatialReference: { wkid } }),
     geometryType: "esriGeometryEnvelope",
     spatialRel: "esriSpatialRelIntersects",
-    inSR: "3857",
-    outSR: "3857",
+    inSR: String(wkid),
+    outSR: String(wkid),
     maxAllowableOffset: String(resolution),
   });
   return `${base.replace(/\/+$/, "")}/query?${p}`;
@@ -166,7 +175,7 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
   source.setLoader((extent, resolution, projection, success, failure) => {
     const here = data.load(extent);
     ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
-    fetch(featureQueryUrl(src.url, extent, resolution))
+    fetch(featureQueryUrl(src.url, extent, resolution, undefined, projection))
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = (await res.json()) as { features?: unknown; exceededTransferLimit?: boolean } | null;
@@ -176,7 +185,7 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
         readList(json?.features, (f) => (f as { geometry?: object } | null)?.geometry ?? null, "features");
         const features = format.readFeatures(json, {
           featureProjection: projection,
-          dataProjection: "EPSG:3857",
+          dataProjection: projection,
         }) as Feature[];
         if (disposed) return;
         applySymbol(features, src.symbol);

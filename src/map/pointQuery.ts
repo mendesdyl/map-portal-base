@@ -16,6 +16,7 @@ import type { LonLat } from "../core/types";
 import { wrapLon } from "../core/format";
 import type { MapApi } from "./createMap";
 import { perMap } from "./perMap";
+import { metresPerUnit } from "./projection";
 
 export type PointSource = "click" | "keyboard";
 export interface PointEvent {
@@ -23,7 +24,7 @@ export interface PointEvent {
   source: PointSource;
   /** Map pixel of the point (the map centre for a keyboard request), for feature hit-testing. */
   pixel: [number, number];
-  /** View resolution in EPSG:3857 metres per pixel, to turn a pixel tolerance into ground distance. */
+  /** Metres per pixel at the equator, to turn a pixel tolerance into ground distance. */
   resolution: number;
 }
 
@@ -96,8 +97,10 @@ function createPointQuery(map: OlMap): PointQuery {
     }),
   );
 
+  const projection = map.getView().getProjection();
+  const resolution = () => (map.getView().getResolution() ?? 1) * metresPerUnit(projection);
   const lonLatOf = (coordinate: number[]): LonLat => {
-    const [lon, lat] = toLonLat(coordinate) as [number, number];
+    const [lon, lat] = toLonLat(coordinate, projection) as [number, number];
     return [wrapLon(lon), lat];
   };
 
@@ -120,7 +123,7 @@ function createPointQuery(map: OlMap): PointQuery {
       lonLat: lonLatOf(e.coordinate),
       source: "click",
       pixel: [e.pixel[0] ?? 0, e.pixel[1] ?? 0],
-      resolution: map.getView().getResolution() ?? 1,
+      resolution: resolution(),
     };
     fns.forEach((fn) => fn(p));
   });
@@ -136,7 +139,7 @@ function createPointQuery(map: OlMap): PointQuery {
       lonLat: q.centre(),
       source: "keyboard",
       pixel: [px?.[0] ?? 0, px?.[1] ?? 0],
-      resolution: map.getView().getResolution() ?? 1,
+      resolution: resolution(),
     };
     fns.forEach((fn) => fn(p));
   });
@@ -150,7 +153,7 @@ function createPointQuery(map: OlMap): PointQuery {
       return lonLatOf(map.getView().getCenter() ?? [0, 0]);
     },
     screenPoint(lonLat) {
-      const px = map.getPixelFromCoordinate(fromLonLat(lonLat));
+      const px = map.getPixelFromCoordinate(fromLonLat(lonLat, projection));
       const rect = map.getTargetElement()?.getBoundingClientRect();
       return px && rect ? [rect.left + (px[0] ?? 0), rect.top + (px[1] ?? 0)] : null;
     },
@@ -165,7 +168,7 @@ function createPointQuery(map: OlMap): PointQuery {
         markers.delete(key);
       }
       if (!lonLat) return;
-      const f = new Feature(new Point(fromLonLat(lonLat)));
+      const f = new Feature(new Point(fromLonLat(lonLat, projection)));
       f.set("key", key);
       source.addFeature(f);
       markers.set(key, f);

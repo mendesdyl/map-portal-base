@@ -2,10 +2,13 @@
 // which dates belong to which source. Pure, and free of runtime imports: Node loads it as it is.
 import type { LayerSource } from "./types";
 
-/** NASA GIBS layer id and tile grid of a GIBS address, or null for any other address. */
+/**
+ * NASA GIBS layer id and tile grid of a GIBS address, or null for any other address. The grid is named after its depth
+ * in Web Mercator ("GoogleMapsCompatible_Level7"), and after the size of its pixels in degrees ("1km").
+ */
 export function gibsLayer(url: string): { id: string; grid: string; root: string } | null {
   const m =
-    /^(https:\/\/gibs[^/]*\/wmts\/epsg3857\/[^/]+)\/([^/]+)\/default\/.*?(GoogleMapsCompatible_Level\d+)\//.exec(
+    /^(https:\/\/gibs[^/]*\/wmts\/epsg(?:3857|4326)\/[^/]+)\/([^/]+)\/default\/.*?(GoogleMapsCompatible_Level\d+|\d+(?:\.\d+)?k?m)\//.exec(
       url,
     );
   return m ? { root: m[1] as string, id: m[2] as string, grid: m[3] as string } : null;

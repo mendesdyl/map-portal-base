@@ -4,6 +4,7 @@ import { unzipSync } from "fflate";
 import type { Feature } from "ol";
 import GeoJSON from "ol/format/GeoJSON";
 import KML from "ol/format/KML";
+import type { ProjectionLike } from "ol/proj";
 import { checkGeoJson, reportedError } from "../../services/errorReport";
 import { looksLikeHtml } from "./vectorShared";
 
@@ -19,7 +20,8 @@ export function kmlText(bytes: Uint8Array): string {
   return new TextDecoder().decode(files[name]);
 }
 
-const PROJ = { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" } as const;
+/** Files are in longitude and latitude. The features are in the projection of the map they are for. */
+const inMap = (featureProjection: ProjectionLike) => ({ dataProjection: "EPSG:4326", featureProjection });
 
 const KML_NAMESPACE = "http://www.opengis.net/kml/2.2";
 const GEOMETRY = /^(Point|LineString|LinearRing|Polygon|Model|Track|Multi(Geometry|Track))$/;
@@ -64,7 +66,7 @@ function parseXml(text: string): Document {
  * The features of a KML file; none when it has no placemarks. Null when it only links to other files: those are not
  * read, so nobody knows what there is. Throws for any other text and for half a file.
  */
-export function parseKml(text: string): Feature[] | null {
+export function parseKml(text: string, projection: ProjectionLike = "EPSG:3857"): Feature[] | null {
   const doc = parseXml(text);
   const tags = [...doc.getElementsByTagName("*")].map((el) => el.localName);
   const [first = ""] = tags;
@@ -72,7 +74,10 @@ export function parseKml(text: string): Feature[] | null {
   const isPart = ["Document", "Folder", "Placemark"].includes(first) && tags.includes("Placemark");
   if (first !== "kml" && !isPart) throw new Error(reportedError(text) ?? "not a KML file");
   if (tags.includes("parsererror")) throw new Error("the KML file is damaged or not complete");
-  const features = new KML({ extractStyles: true, showPointNames: false }).readFeatures(doc, PROJ);
+  const features = new KML({ extractStyles: true, showPointNames: false }).readFeatures(
+    doc,
+    inMap(projection),
+  );
   if (features.some((f) => f.getGeometry())) return features;
   // A placemark may have only a name. One with a place that cannot be read is something else.
   if (tags.includes("Placemark") && (!features.length || tags.some((tag) => GEOMETRY.test(tag))))
@@ -80,9 +85,9 @@ export function parseKml(text: string): Feature[] | null {
   return tags.includes("NetworkLink") ? null : features;
 }
 
-export function parseGeoJson(text: string): Feature[] {
+export function parseGeoJson(text: string, projection: ProjectionLike = "EPSG:3857"): Feature[] {
   if (looksLikeHtml(text)) throw new Error("not a GeoJSON file");
   const json: unknown = JSON.parse(text);
   checkGeoJson(json);
-  return new GeoJSON().readFeatures(json, PROJ);
+  return new GeoJSON().readFeatures(json, inMap(projection));
 }

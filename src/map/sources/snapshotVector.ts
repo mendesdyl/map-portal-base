@@ -8,6 +8,7 @@ import type { LayerConfig, SnapshotVectorSource } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
 import type { SnapshotClient } from "../../services/snapshots";
 import { createLayerData } from "../layerData";
+import { viewProjection } from "../projection";
 import type { LayerFactory } from "../registry";
 import { applySymbol, fetchBytes, layerLabel, symbolStyle } from "./vectorShared";
 
@@ -52,8 +53,11 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     try {
       const bytes = await fetchBytes(ctx.snapshots.url(src.file), ctl.signal);
       const { kmlText, parseGeoJson, parseKml } = await import("./vectorParse");
+      const projection = viewProjection(ctx.app);
       const features =
-        src.format === "geojson" ? parseGeoJson(new TextDecoder().decode(bytes)) : parseKml(kmlText(bytes));
+        src.format === "geojson"
+          ? parseGeoJson(new TextDecoder().decode(bytes), projection)
+          : parseKml(kmlText(bytes), projection);
       if (ctl.signal.aborted) return;
       if (features) {
         applySymbol(features, src.symbol);

@@ -1,7 +1,7 @@
 // What a click on a feature shows in the point popup, from the layer's `popup` config. Pure: no DOM
 // (except descriptionFields, which uses DOMParser when there is one), no OpenLayers. The UI sanitises any
 // HTML description (services/sanitizeHtml.ts) and fetches the live reading (services/featureLive.ts).
-import type { LayerConfig, LonLat, PopupConfig, PopupField, SourceTraits } from "../core/types";
+import type { Extent4326, LayerConfig, LonLat, PopupConfig, PopupField, SourceTraits } from "../core/types";
 import { descriptionFields, isBlankValue } from "./descriptionFields";
 import { jsonError, readList } from "./errorReport";
 
@@ -238,33 +238,34 @@ export function resolveCard(
   };
 }
 
-/** Ground metres covered by `tolerancePx` pixels at `lat`, for a view resolution in EPSG:3857 metres per pixel. */
+/** Ground metres covered by `tolerancePx` pixels at `lat`, for a resolution in metres per pixel at the equator. */
 export function queryDistanceMetres(resolution: number, lat: number, tolerancePx: number): number {
   const m = resolution * Math.cos((lat * Math.PI) / 180) * tolerancePx;
   return Math.max(1, Math.round(Number.isFinite(m) ? m : 1));
 }
 
 /**
- * ArcGIS `/query` for the features within `distance` metres of a point: raw field names, and the geometry in
- * EPSG:4326 simplified to about one screen pixel (`resolution` is EPSG:3857 metres per pixel) for the map highlight.
+ * ArcGIS `/query` for the features within `near` of a point, metres or a box around it: raw field names, and the
+ * geometry in EPSG:4326 simplified to about one screen pixel (`resolution` is metres per pixel at the equator) for the
+ * map highlight.
  */
 export function arcgisQueryUrl(
   serviceUrl: string,
   layer: number,
   [lon, lat]: LonLat,
-  distance: number,
+  near: number | Extent4326,
   maxRecords: number,
   resolution = 1000,
 ): string {
+  const asBox = typeof near !== "number";
   const p = new URLSearchParams({
     f: "json",
     where: "1=1",
-    geometry: `${lon},${lat}`,
-    geometryType: "esriGeometryPoint",
+    geometry: asBox ? JSON.stringify({ rings: ringsOf(near) }) : `${lon},${lat}`,
+    geometryType: asBox ? "esriGeometryPolygon" : "esriGeometryPoint",
     inSR: "4326",
     spatialRel: "esriSpatialRelIntersects",
-    distance: String(distance),
-    units: "esriSRUnit_Meter",
+    ...(asBox ? {} : { distance: String(near), units: "esriSRUnit_Meter" }),
     outFields: "*",
     returnGeometry: "true",
     outSR: "4326",
@@ -272,6 +273,23 @@ export function arcgisQueryUrl(
     resultRecordCount: String(maxRecords),
   });
   return `${serviceUrl.replace(/\/+$/, "")}/${layer}/query?${p}`;
+}
+
+/** The box as the outlines of a polygon, one for each side of the date line when it lies across. */
+function ringsOf([west, south, east, north]: Extent4326): number[][][] {
+  const [s, n] = [Math.max(-90, south), Math.min(90, north)];
+  const ring = (w: number, e: number) =>
+    [
+      [w, s],
+      [w, n],
+      [e, n],
+      [e, s],
+      [w, s],
+    ].map((corner) => corner.map((v) => Number(v.toFixed(6))));
+  if (east - west >= 360) return [ring(-180, 180)];
+  if (west < -180) return [ring(west + 360, 180), ring(-180, east)];
+  if (east > 180) return [ring(west, 180), ring(-180, east - 360)];
+  return [ring(west, east)];
 }
 
 /** The features of an ArcGIS query answer. Throws on an error, which ArcGIS sends with status 200. */
