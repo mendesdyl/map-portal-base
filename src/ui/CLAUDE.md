@@ -67,7 +67,11 @@
   aside; `roomKeeper.ts` measures the grid's rows and sets `data-aside` and `data-squeeze` for the styles in `mp-app.ts` and `theme.css`, before the
   page is painted. A part of the shell that can change its height calls `askForRoom()` in `updated()`; a new one needs a place in the order. Nothing is
   ever shown in part: it is there, scrolls in at least 40 px, or is put aside until there is room. In a low portal (`LOW` in `theme/size.ts`) a panel
-  scrolls as one with its title, so a part of a panel must not scroll by itself there.
+  scrolls as one under its title, so a part of a panel must not scroll by itself there. Site notices that are put aside open from a bell beside the
+  icons (narrow layout). A finger needs more height than a mouse: try low sizes with `hasTouch` too.
+- **Messages** (`mp-status.ts`) stand in the order in which they came; `messages.ts` (pure) puts failures first only where the list has to scroll
+  (`crowded`, set by `roomKeeper.ts`). While a message has the focus or the pointer, nothing on the list changes places, and the shell keeps the one
+  under the pointer where it is (`under`): a room in which it moves does not fit. What somebody is about to press must never become something else.
 - **Versions** (`theme/display.ts`): `data-theme`, `data-surface` (glass, solid, contrast) and `data-motion` on the portal's element, from the system's settings
   and the user's choice (`mp-display-settings` in Help, kept in localStorage `mp.display.v1` per portal). Components never ask for them.
 - **Contrast** is measured on pixels in `e2e/visual/`. Text straight on glass is `--mp-fg` or `--mp-fg-muted`, also on `--mp-accent-bg`. A portal's accent

@@ -26,6 +26,33 @@ describe("makeRoom", () => {
     const fits = column(200, { coords: 30, offer: 40, tools: 50, notices: 60, pill: 50, error: 20 });
     expect(names(makeRoom(fits, none))).toEqual(["coords", "offer"]);
   });
+  it("puts them aside in this order, one after the other, as the portal gets lower", () => {
+    const px = {
+      coords: 10,
+      offer: 10,
+      brief: 10,
+      zoom: 10,
+      notices: 10,
+      tools: 10,
+      legend: 10,
+      nodata: 10,
+      pill: 10,
+    };
+    const went: string[] = [];
+    for (let height = 80; height >= 0; height -= 10)
+      went.push(...names(makeRoom(column(height, px), none)).filter((p) => !went.includes(p)));
+    expect(went).toEqual([
+      "coords",
+      "offer",
+      "brief",
+      "zoom",
+      "notices",
+      "tools",
+      "legend",
+      "nodata",
+      "pill",
+    ]);
+  });
   it("brings back what went for nothing", () => {
     // Without the coordinates it is still too much, and without the zoom buttons there is room for them.
     const fits = column(200, { coords: 10, zoom: 40, pill: 50, error: 130 });
@@ -47,6 +74,10 @@ describe("makeRoom", () => {
     expect(names(room)).toEqual(expect.arrayContaining(["notices", "pill", "tools"]));
     expect(room.aside.has("legend")).toBe(false);
     expect(room.squeeze).toBe(2);
+  });
+  it("lets opened notices go before the icons, which hold their button", () => {
+    const fits = column(200, { rail: 50, notices: 80, error: 140 }, { notices: [2, 44] });
+    expect(makeRoom(fits, new Set<Part>(["notices"])).aside.has("rail")).toBe(false);
   });
   it("lets even that go for a failure, and says when the failure itself has to scroll", () => {
     const parts = { rail: 50, legend: 150, error: 120 };

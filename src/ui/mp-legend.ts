@@ -555,6 +555,10 @@ export class MpLegend extends MpElement {
         justify-content: space-between;
         padding: 4px 5px;
       }
+      /* The shell has too little room (roomKeeper.ts): each px goes to what scrolls. */
+      :host([squeezed]) .bar {
+        padding-block: 0;
+      }
       /* It fills a corner of the legend: a ring round it would lie on the legend's own edge. */
       .toggle:focus-visible {
         outline-offset: -4px;

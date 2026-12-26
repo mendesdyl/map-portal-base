@@ -9,9 +9,9 @@ const ORDER = [
   "offer", // of the tour, also in Help
   "brief", // "Loading …"
   "zoom", // also with + and -, the wheel and two fingers
+  "notices", // a button beside the icons brings them back
   "tools",
   "legend",
-  "notices",
   "nodata",
   "pill",
 ] as const;
@@ -56,7 +56,13 @@ export function makeRoom(fits: (room: Room) => boolean, opened: ReadonlySet<Part
   };
   // Before a message shrinks, what says least goes: that is worth less than the end of a sentence.
   const [idle, others] = [rest.filter((p) => IDLE.includes(p)), rest.filter((p) => !IDLE.includes(p))];
-  const last: Part[] = ["rail", ...ORDER.filter((p) => opened.has(p))];
+  // Notices go before the icons: the button that opens and closes them is there.
+  const used = ORDER.filter((p) => opened.has(p));
+  const last: Part[] = [
+    ...used.filter((p) => p === "notices"),
+    "rail",
+    ...used.filter((p) => p !== "notices"),
+  ];
   const room = some(0, [...idle, ...others.filter((p) => p === "zoom")]) ??
     some(1, others, idle) ??
     some(2, last, rest) ?? { aside: new Set<Part>([...rest, "rail"]), squeeze: 3 as const };

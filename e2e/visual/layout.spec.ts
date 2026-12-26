@@ -164,6 +164,7 @@ async function expectPressable(area: Locator, least: number, when = "") {
 const LOW = [
   [320, 256],
   [400, 300],
+  [568, 232],
   [640, 360],
   [667, 331],
   [740, 340],
@@ -218,58 +219,117 @@ async function expectFailure(page: Page, when: string) {
   await expectPressable(page.locator("mp-status"), 2, when);
 }
 
-for (const [width, height] of LOW)
-  for (const [visit, { notices, offer }] of Object.entries<{ notices?: object[]; offer?: boolean }>(VISITS))
-    test(`${width} x ${height} with ${visit}: a failure stays, and what is open`, async ({ page }) => {
-      if (!offer) await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
-      await page.setViewportSize({ width, height });
-      await openScene(page, { layers: DATA, ...(notices ? { notices } : {}) });
-      const drawer = page.locator("mp-app .drawer");
-      await page.keyboard.press("Escape"); // a wide portal starts with its panel open
-      await expect(drawer).toBeHidden();
-      const before = Object.keys(await boxes(page, SURFACES));
-      // With nothing said and nothing open, all that can be used is there: a site notice may be there for days.
-      expect(before).toEqual(
-        expect.arrayContaining([
-          "mp-app .groups",
-          "mp-map-tools .tools",
-          "mp-legend .legend",
-          ...(notices ? ["mp-notices .card"] : []),
-        ]),
-      );
-      expect(before.some((s) => s.startsWith("mp-datebar"))).toBe(true);
-      for (const open of ["nothing", "Layers", "legend", "date bar"]) {
-        if (open === "Layers") await openPanel(page, "Layers");
-        const legend = page.getByRole("button", { name: /^Legend \(/ });
-        if (open === "legend") await legend.click();
-        const pill = page.getByRole("button", { name: /show date bar/ });
-        if (open === "date bar" && (await pill.isVisible())) await pill.click();
-        for (const said of [[], ["no data"], ["error"], ["no data", "error"], ["loading", "error"]]) {
-          const when = `${open} open, ${said.join(" and ") || "no message"}`;
-          if (said.includes("no data")) await noData(page, false);
-          if (said.includes("loading"))
-            await status(page, { level: "busy", text: "Loading Sea level anomaly" });
-          if (said.includes("error")) await status(page, FAILED);
-          await expectClear(page, when, 4);
-          expect(await inPart(page), when).toEqual([]);
-          if (said.includes("error")) await expectFailure(page, when);
-          if (open === "Layers") {
-            const { "mp-app .drawer": box } = await boxes(page, ["mp-app .drawer"]);
-            expect(box!.height, `${when}: height of the panel`).toBeGreaterThanOrEqual(88);
-          }
-          if (open === "legend") {
-            const { "mp-legend .legend": box } = await boxes(page, ["mp-legend .legend"]);
-            expect(box!.height, `${when}: height of the legend`).toBeGreaterThanOrEqual(80);
-          }
-          await clearMessages(page);
-        }
-        if (open === "Layers") await page.keyboard.press("Escape");
-        if (open === "legend") await legend.click();
+const bell = (page: Page) => page.getByRole("button", { name: "Site notices" });
+
+const lowPortal = (width: number, height: number, visit: keyof typeof VISITS) =>
+  test(`${width} x ${height} with ${visit}: a failure stays, and what is open`, async ({ page }) => {
+    const { notices, offer }: { notices?: object[]; offer?: boolean } = VISITS[visit];
+    if (!offer) await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+    await page.setViewportSize({ width, height });
+    await openScene(page, { layers: DATA, ...(notices ? { notices } : {}) });
+    const drawer = page.locator("mp-app .drawer");
+    await page.keyboard.press("Escape"); // a wide portal starts with its panel open
+    await expect(drawer).toBeHidden();
+    const before = Object.keys(await boxes(page, SURFACES));
+    // With nothing said and nothing open, all that can be used is there: a site notice may be there for days.
+    expect(before).toEqual(
+      expect.arrayContaining(["mp-app .groups", "mp-map-tools .tools", "mp-legend .legend"]),
+    );
+    expect(before.some((s) => s.startsWith("mp-datebar"))).toBe(true);
+    if (notices && !before.includes("mp-notices .card")) await expectNotice(page);
+    else await expect(bell(page)).toBeHidden();
+    for (const open of ["nothing", "Layers", "legend", "date bar"]) {
+      if (open === "Layers") {
+        await openPanel(page, "Layers");
+        await status(page, FAILED);
+        await expect(bell(page), "a notice has no place beside a panel").toBeHidden();
+        await clearMessages(page);
       }
-      const hide = page.getByRole("button", { name: "Hide date bar" });
-      if (height <= 420) await hide.click();
-      await expect.poll(async () => Object.keys(await boxes(page, SURFACES))).toEqual(before);
-    });
+      const legend = page.getByRole("button", { name: /^Legend \(/ });
+      if (open === "legend") await legend.click();
+      const pill = page.getByRole("button", { name: /show date bar/ });
+      if (open === "date bar" && (await pill.isVisible())) await pill.click();
+      for (const said of [[], ["no data"], ["error"], ["no data", "error"], ["loading", "error"]]) {
+        const when = `${open} open, ${said.join(" and ") || "no message"}`;
+        if (said.includes("no data")) await noData(page, false);
+        if (said.includes("loading"))
+          await status(page, { level: "busy", text: "Loading Sea level anomaly" });
+        if (said.includes("error")) await status(page, FAILED);
+        await expectClear(page, when, 4);
+        expect(await inPart(page), when).toEqual([]);
+        if (said.includes("error")) await expectFailure(page, when);
+        if (open === "Layers") {
+          const { "mp-app .drawer": box } = await boxes(page, ["mp-app .drawer"]);
+          expect(box!.height, `${when}: height of the panel`).toBeGreaterThanOrEqual(88);
+          await expect(page.getByRole("button", { name: "Close panel" }), when).toBeInViewport({ ratio: 1 });
+        }
+        if (open === "legend") {
+          const { "mp-legend .legend": box } = await boxes(page, ["mp-legend .legend"]);
+          expect(box?.height, `${when}: height of the legend`).toBeGreaterThanOrEqual(80);
+        }
+        await clearMessages(page);
+      }
+      if (open === "Layers") await page.keyboard.press("Escape");
+      if (open === "legend") await legend.click();
+    }
+    const hide = page.getByRole("button", { name: "Hide date bar" });
+    if (height <= 420) await hide.click();
+    await expect.poll(async () => Object.keys(await boxes(page, SURFACES))).toEqual(before);
+  });
+
+/** A site notice that has no room opens from its button, whole or scrolling, and closes with it. */
+async function expectNotice(page: Page) {
+  await bell(page).click();
+  await expect(bell(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(bell(page)).toBeInViewport({ ratio: 1 });
+  await expectClear(page, "the site notice open", 4);
+  expect(await inPart(page), "the site notice open").toEqual([]);
+  const text = page.locator("mp-notices").getByText("Some layers may answer slowly.");
+  await text.scrollIntoViewIfNeeded();
+  await expect(text).toBeInViewport({ ratio: 1 });
+  await bell(page).click();
+  await expect(page.locator("mp-notices .card")).toBeHidden();
+}
+
+/** Beside a failure too, and the failure stays whole. */
+const noticeAndFailure = (width: number, height: number) =>
+  test(`${width} x ${height}: a site notice opens and closes beside a failure`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+    await page.setViewportSize({ width, height });
+    await openScene(page, { layers: DATA, ...VISITS["a site notice"] });
+    await status(page, FAILED);
+    await expectFailure(page, "before");
+    await expectNotice(page);
+    await bell(page).click();
+    await expectFailure(page, "the site notice open");
+    // With room for everything it needs no button.
+    await page.mouse.move(0, 0); // off the message, which would stay where it is
+    await page.setViewportSize({ width, height: 700 });
+    await expect(bell(page)).toBeHidden();
+    await expect(page.locator("mp-notices .card")).toBeVisible();
+    await page.setViewportSize({ width, height });
+    await expect(bell(page)).toHaveAttribute("aria-expanded", "false");
+  });
+
+const VISIT_NAMES = Object.keys(VISITS) as (keyof typeof VISITS)[];
+for (const [width, height] of LOW) for (const visit of VISIT_NAMES) lowPortal(width, height, visit);
+
+noticeAndFailure(320, 256);
+noticeAndFailure(568, 232);
+
+// A finger needs higher buttons, and so do the credits.
+test.describe("with touch", () => {
+  test.use({ hasTouch: true });
+  for (const [width, height] of [
+    [320, 256],
+    [568, 232],
+    [640, 264],
+    [667, 331],
+    [844, 390],
+  ] as const)
+    for (const visit of VISIT_NAMES.slice(0, 2)) lowPortal(width, height, visit);
+  noticeAndFailure(320, 256);
+});
 
 // 320 x 256 is what is left of a window of 1280 x 1024 at 400% zoom (WCAG 1.4.10).
 for (const [width, height] of [
@@ -284,6 +344,16 @@ for (const [width, height] of [
     await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
     await page.setViewportSize({ width, height });
     await openScene(page, { layers: DATA });
+    // The title and its cross stay where they are, however far the panel scrolls; also when it opens further down.
+    const cross = page.getByRole("button", { name: "Close panel" });
+    await openPanel(page, "Active layers", "Layers");
+    await expect(
+      page.locator("mp-active-section").getByRole("button", { name: /^On the map/ }),
+    ).toBeInViewport({ ratio: 0.9 });
+    await expect(cross).toBeInViewport({ ratio: 1 });
+    await page.locator("mp-app .drawer-body").evaluate((e) => e.scrollTo(0, 10_000));
+    await expect(cross).toBeInViewport({ ratio: 1 });
+    await cross.click();
     for (const [panel, least] of [
       ["Layers", 20],
       ["Toolkit", 4],
@@ -304,7 +374,7 @@ for (const [width, height] of [
           .locator("mp-active-section")
           .getByRole("button", { name: /^On the map/ })
           .click();
-        await expectClear(page, "On the map open");
+        await expectClear(page, "On the map open", 4);
         expect(await inPart(page), "On the map open").toEqual([]);
         await expectPressable(page.locator("mp-app .drawer"), least + 12, "On the map open");
       }
@@ -418,4 +488,42 @@ test("trying out the room neither moves nor scrolls what stays", async ({ page }
   expect(at).toBeGreaterThan(0);
   await status(page, { level: "busy", text: "Loading Sea level anomaly" });
   await expect.poll(() => fields.evaluate((e) => e.scrollTop)).toBe(at);
+});
+
+test("what somebody is using is not put aside for a failure", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+  await page.setViewportSize({ width: 320, height: 256 });
+  await openScene(page, { layers: DATA });
+  await status(page, FAILED);
+  const tool = page.locator("mp-map-tools").getByRole("button").first();
+  await expect(tool, "there is no room for the map tools").toBeHidden();
+  await clearMessages(page);
+  await tool.focus();
+  await status(page, FAILED);
+  await expect(tool).toBeFocused();
+  await expect(tool).toBeInViewport({ ratio: 1 });
+  await expectFailure(page, "a tool has the focus");
+});
+
+test("a portal that is moved to a higher place shows all that it had put aside", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openScene(page, { layers: DATA, box: [667, 270] });
+  await status(page, FAILED);
+  await noData(page);
+  await expect(page.locator("mp-map-tools .tools")).toBeHidden();
+  await page.evaluate(() => {
+    const mount = document.getElementById("portal")!;
+    const place = document.createElement("div");
+    document.body.append(place);
+    mount.style.blockSize = "700px";
+    place.append(mount);
+  });
+  await expect(page.locator("mp-map-tools .tools")).toBeVisible();
+  await expect(page.locator("mp-legend .legend")).toBeVisible();
+  await expect(page.locator(".mp-portal .ol-zoom")).toBeVisible();
+  // And it goes on looking.
+  await page.locator("#portal").evaluate((e) => (e.style.blockSize = "270px"));
+  await expect(page.locator("mp-map-tools .tools")).toBeHidden();
+  await expectFailure(page, "moved");
 });

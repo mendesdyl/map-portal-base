@@ -34,6 +34,7 @@ export class MpApp extends MpElement implements Shell {
     fullMap: { state: true },
     cue: { state: true },
     drawer: { reflect: true },
+    noticesOpen: { type: Boolean, reflect: true, attribute: "notices-open" },
   };
   declare open: string | null;
   /** Id of the rail entry that opened `open` when it is not the panel's own button (Active layers). */
@@ -43,6 +44,8 @@ export class MpApp extends MpElement implements Shell {
   declare fullMap: boolean;
   /** Where the open drawer hangs, for the layout; null while none shows. */
   declare drawer: "top" | "bottom" | null;
+  /** The site notices were put aside and the user asked for them; ends when there is room for them. */
+  declare noticesOpen: boolean;
   private panelEls = new Map<string, PanelElement>();
   private initialised = false;
   /** Somebody opened or closed a panel, or hid them all: the default panel must not come after that. */
@@ -57,6 +60,7 @@ export class MpApp extends MpElement implements Shell {
     this.fullMap = false;
     this.cue = { start: false, end: false };
     this.drawer = null;
+    this.noticesOpen = false;
   }
 
   /** Last rendered panel counts, so a state change only re-renders the shell when a count moved. */
@@ -98,6 +102,13 @@ export class MpApp extends MpElement implements Shell {
     super.connectedCallback();
     window.addEventListener("resize", this.placeCaret);
     window.addEventListener("keydown", this.onKey);
+    // Moved in the page: there may be more room here, or less.
+    if (this.hasUpdated) this.keepRoom();
+  }
+
+  private keepRoom(): void {
+    this.room ??= new RoomKeeper(this, this.ctx.scope.root);
+    this.room.settle();
   }
 
   override disconnectedCallback(): void {
@@ -297,9 +308,8 @@ export class MpApp extends MpElement implements Shell {
     if (this.drawer) root.dataset["drawer"] = this.drawer;
     else delete root.dataset["drawer"];
     // Another panel starts at its top.
-    if (changed.has("open")) this.renderRoot.querySelector(".drawer-in")?.scrollTo(0, 0);
-    this.room ??= new RoomKeeper(this, root);
-    this.room.settle();
+    if (changed.has("open")) this.renderRoot.querySelector(".drawer-body")?.scrollTo(0, 0);
+    this.keepRoom();
     const rail = this.railEl();
     if (rail && !this.railRo) {
       this.railRo = new ResizeObserver(this.measureRail);
@@ -496,6 +506,15 @@ export class MpApp extends MpElement implements Shell {
           </nav>
         </div>
         ${this.railMore("start", this.cue.start)}${this.railMore("end", this.cue.end)}
+        <button
+          class="icon-btn bell"
+          aria-label="Site notices"
+          title="Site notices"
+          aria-expanded=${this.noticesOpen}
+          @click=${() => (this.noticesOpen = !this.noticesOpen)}
+        >
+          ${icon("bell")}
+        </button>
       </div>
       <div class="drawer-pos" ?hidden=${!this.drawer}>
         <span class="caret" aria-hidden="true"></span>
@@ -508,8 +527,7 @@ export class MpApp extends MpElement implements Shell {
         >
           ${
             current
-              ? html`<div class="drawer-in">
-                  <header>
+              ? html`<header>
                     <h2 id="drawer-title" tabindex="-1">${current.label}</h2>
                     <button
                       class="icon-btn"
@@ -526,8 +544,7 @@ export class MpApp extends MpElement implements Shell {
                         ? html`<p role="alert">This panel could not be shown. Close it and try again.</p>`
                         : this.panelEl(current)
                     }
-                  </div>
-                </div>`
+                  </div>`
               : nothing
           }
         </section>
@@ -605,7 +622,8 @@ export class MpApp extends MpElement implements Shell {
         pointer-events: none;
       }
       .rail::before,
-      .rail-more {
+      .rail-more,
+      .bell {
         display: none;
       }
       .groups {
@@ -708,9 +726,6 @@ export class MpApp extends MpElement implements Shell {
           transform: translateX(-12px);
         }
       }
-      .drawer-in {
-        display: contents;
-      }
       .drawer header {
         display: flex;
         align-items: center;
@@ -799,7 +814,8 @@ export class MpApp extends MpElement implements Shell {
       /* ---- Messages ---- */
       mp-status {
         grid-area: status / mid / auto / side;
-        margin-block-start: var(--mp-gap);
+        /* The message under the pointer stays where it is (roomKeeper.ts). */
+        margin-block: calc(var(--mp-gap) + var(--mp-before, 0px)) var(--mp-after, 0px);
       }
       mp-nodata-notice {
         grid-area: note / mid / auto / side;
@@ -881,20 +897,13 @@ export class MpApp extends MpElement implements Shell {
           margin-inline-end: var(--mp-gap);
         }
       }
-      /* There all of the panel scrolls as one, with its title: parts that scroll by themselves would be slits. */
+      /* There all of the panel scrolls as one, under its title: parts that scroll by themselves would be slits. */
       @container ${LOW} {
-        .drawer-in {
-          flex: 1 1 auto;
-          min-block-size: 0;
-          display: block;
-          overflow: auto;
-          overscroll-behavior: contain;
-          border-radius: inherit;
-          scrollbar-width: thin;
-          scrollbar-color: var(--mp-fg-muted) transparent;
-        }
         .drawer-body {
-          overflow: visible;
+          display: block;
+        }
+        .drawer header {
+          padding-block: 4px 2px;
         }
       }
 
@@ -910,6 +919,7 @@ export class MpApp extends MpElement implements Shell {
            that has more of them shows it, and scrolls on a tap. */
         .rail {
           grid-area: head / rail / auto / zoom;
+          display: flex;
           min-block-size: auto;
           justify-self: start;
           max-inline-size: calc(100% - var(--mp-gap));
@@ -920,6 +930,7 @@ export class MpApp extends MpElement implements Shell {
         }
         .groups {
           block-size: auto;
+          min-inline-size: 0;
           flex-direction: row;
           justify-content: start;
           gap: 2px;
@@ -932,6 +943,15 @@ export class MpApp extends MpElement implements Shell {
         }
         .groups::-webkit-scrollbar {
           display: none;
+        }
+        /* The site notices, while there is no room for them. It does not scroll with the others. */
+        :host([data-bell]:not([drawer])) .bell {
+          display: inline-grid;
+          margin: 5px 5px 5px 0;
+          pointer-events: auto;
+        }
+        :host([data-bell]:not([drawer])) .rail-more.end {
+          inset-inline-end: calc(var(--mp-btn) + 8px);
         }
         /* What scrolls under a chevron fades out before it. */
         .groups {
@@ -1053,6 +1073,7 @@ export class MpApp extends MpElement implements Shell {
           margin: var(--mp-gap) 0 0;
         }
         :host([drawer]) mp-status {
+          --mp-grows: up; /* for mp-status.ts: what comes goes above the message that has to stay */
           grid-area: legend / rail / auto / end;
         }
         .caret,
@@ -1115,7 +1136,7 @@ export class MpApp extends MpElement implements Shell {
         }
       }
       :host([drawer]:is([data-squeeze="2"], [data-squeeze="3"])) {
-        --body-min: 88px;
+        --body-min: 95px; /* the title, and 44px that scroll */
       }
       @media (forced-colors: active) {
         .caret {

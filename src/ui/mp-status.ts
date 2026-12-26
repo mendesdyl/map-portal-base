@@ -1,21 +1,31 @@
-// Status messages, announced politely to screen readers.
+// Status messages, announced politely to screen readers. messages.ts has their order.
 import { html, css } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { MpElement } from "./base";
 import type { StatusEntry } from "../services/status";
 import { icon } from "./icons";
-
-/** Says something and goes away by itself. */
-const brief = (e: StatusEntry) => e.level !== "error" && !e.action;
+import { arrange, brief, type Hold, type Line } from "./messages";
 
 export class MpStatus extends MpElement {
-  static override properties = { ...MpElement.properties, entries: { state: true } };
-  declare entries: StatusEntry[];
+  static override properties = {
+    ...MpElement.properties,
+    said: { state: true },
+    crowded: { type: Boolean },
+  };
+  declare said: StatusEntry[];
+  /** The list scrolls (roomKeeper.ts says so). */
+  declare crowded: boolean;
+  /** The message under the pointer, and where it stands: the shell keeps it there. */
+  under: { id: number; left: number; top: number } | null = null;
+  private lines: Line[] = [];
+  private hold: Hold | null = null;
   private off: (() => void) | null = null;
   private timers = new Map<number, number>();
 
   constructor() {
     super();
-    this.entries = [];
+    this.said = [];
+    this.crowded = false;
   }
 
   protected override watches(): boolean {
@@ -30,15 +40,9 @@ export class MpStatus extends MpElement {
 
   private show(l: StatusEntry[]): void {
     // "No data for this date" messages are shown by mp-nodata-notice, above the date bar.
-    // Failures first, then what asks for something, then "Loading …": where there is little room, what is last goes.
-    const said = l.filter((e) => !e.noData);
-    this.entries = [
-      ...said.filter((e) => e.level === "error"),
-      ...said.filter((e) => e.level !== "error" && e.action),
-      ...said.filter((e) => brief(e)),
-    ];
-    this.toggleAttribute("quiet", !this.entries.length);
-    this.toggleAttribute("asks", !this.entries.every(brief));
+    this.said = l.filter((e) => !e.noData);
+    this.toggleAttribute("quiet", !this.said.length);
+    this.toggleAttribute("asks", !this.said.every(brief));
     // Info messages fade on their own; errors stay until dismissed.
     for (const e of l) {
       if (e.level === "info" && !e.action && !this.timers.has(e.id)) {
@@ -55,17 +59,74 @@ export class MpStatus extends MpElement {
     this.off?.();
     this.timers.forEach((t) => clearTimeout(t));
     this.timers.clear();
+    this.under = null;
+  }
+
+  /** The number of the message that `el` is in, while it is said. */
+  private idOf(el: EventTarget | null | undefined): number | null {
+    const id = el instanceof Element ? Number(el.closest<HTMLElement>(".msg")?.dataset["id"]) : NaN;
+    return this.said.some((e) => e.id === id) ? id : null;
+  }
+
+  protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    super.willUpdate(changed);
+    if (this.under && !this.said.some((e) => e.id === this.under?.id)) this.under = null;
+    const id = this.under?.id ?? this.idOf(this.renderRoot.querySelector(".msg:focus-within"));
+    this.hold = id === null ? null : this.hold?.id === id ? this.hold : { id, lines: this.lines };
+    // The shell says which end of the list stays where it is.
+    const up = id !== null && getComputedStyle(this).getPropertyValue("--mp-grows").trim() === "up";
+    this.lines = arrange(this.said, { crowded: this.crowded, up }, this.hold);
   }
 
   protected override updated(): void {
     this.askForRoom();
   }
 
+  private readonly onPointer = (e: PointerEvent) => {
+    const id = this.idOf(e.target);
+    if (id === null || id === this.under?.id) return; // between two messages it is still on the last one
+    this.under = { id, left: 0, top: 0 };
+    this.stands();
+    this.requestUpdate();
+  };
+  private readonly onPointerGone = () => {
+    this.under = null;
+    this.requestUpdate();
+  };
+  /** The message under the pointer belongs where it is now: it is new there, was scrolled, or could not stay. */
+  readonly stands = (): void => {
+    const box = this.boxOf(this.under?.id);
+    if (this.under && box) this.under = { id: this.under.id, left: box.left, top: box.top };
+  };
+  /** Where a message is on the page now. */
+  boxOf(id: number | undefined): DOMRect | null {
+    return this.renderRoot.querySelector(`[data-id="${id}"]`)?.getBoundingClientRect() ?? null;
+  }
+  private readonly onFocus = (e: FocusEvent) => {
+    // On its way to another message it is nowhere for a moment.
+    if (e.type === "focusin" || this.idOf(e.relatedTarget) === null) this.requestUpdate();
+  };
+
   override render() {
-    return html`<div class="list" role="status" aria-live="polite">
-      ${this.entries.map(
-        (e) =>
-          html`<div class=${`msg glass ${e.level} ${brief(e) ? "brief" : ""}`}>
+    return html`<div
+      class="list"
+      role="status"
+      aria-live="polite"
+      @pointerover=${this.onPointer}
+      @pointerleave=${this.onPointerGone}
+      @focusin=${this.onFocus}
+      @focusout=${this.onFocus}
+      @scroll=${this.stands}
+    >
+      ${repeat(
+        this.lines,
+        ({ e }) => e.id,
+        ({ e, gone }) =>
+          html`<div
+            class=${`msg glass ${e.level} ${brief(e) ? "brief" : ""}`}
+            data-id=${e.id}
+            ?hidden=${gone}
+          >
             ${e.level === "busy" ? html`<span class="spinner" aria-hidden="true"></span>` : ""}
             <span>${e.text}</span>
             ${
@@ -114,6 +175,9 @@ export class MpStatus extends MpElement {
         padding: 8px 16px;
         font-size: 13.5px;
         overflow-wrap: anywhere;
+      }
+      .msg[hidden] {
+        display: none;
       }
       .acts {
         flex: 1 0 auto;

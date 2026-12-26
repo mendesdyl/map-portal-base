@@ -175,14 +175,15 @@ export const noData = async (page: Page, seen = true) => {
   if (seen) await expect(page.locator("mp-nodata-notice .notice")).toBeVisible();
 };
 
-export const openPanel = async (page: Page, name: string) => {
+/** The panel of a button at the side; its title is another one when the button opens a part of it. */
+export const openPanel = async (page: Page, name: string, title = name) => {
   const button = page
     .locator("mp-app .rail")
     .getByRole("button", { name: new RegExp(`^${name}`) })
     .first();
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
   // Not by its button: a very low portal has no place for the icons beside an open panel.
-  await expect(page.locator("mp-app .drawer").getByRole("heading", { name }).first()).toBeVisible();
+  await expect(page.locator("mp-app .drawer").getByRole("heading", { name: title }).first()).toBeVisible();
 };
 const clickMap = async (page: Page) => {
   await page.locator(".mp-map").focus();

@@ -148,7 +148,8 @@
 
 @media (pointer: coarse) {
   :where(.mp-portal) {
-    --mp-attr-line: 44px; /* a 44px touch target for the credits button */
+    /* A 44px touch target for the credits button; one line again below 304px, where each px is needed. */
+    --mp-attr-line: clamp(28px, 100cqh - 276px, 44px);
   }
 }
 
