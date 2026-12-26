@@ -37,6 +37,8 @@ test.describe("guided tour", () => {
     test.skip(isMobile, "keyboard flow is the desktop project");
     await openApp(page);
     await page.keyboard.press("?"); // opens Help and moves focus into it
+    // Its code comes first: a Tab before that would walk through the icons.
+    await expect(page.locator("mp-app .drawer:focus-within")).toHaveCount(1);
     for (let i = 0; i < 6; i++) {
       if ((await deepFocusText(page)).includes("Take the tour")) break;
       await page.keyboard.press("Tab");

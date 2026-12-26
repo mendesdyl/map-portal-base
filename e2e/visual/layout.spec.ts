@@ -318,6 +318,29 @@ for (const [width, height] of LOW)
     await expectPressable(bar, 10);
   });
 
+for (const width of [768, 1280])
+  test(`the legend ends where everything ends in a page of ${width}px, however long its lines`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+    await openScene(page, { layers: `${DATA}&l=hourly` });
+    const legend = page.locator("mp-legend .legend");
+    const right = async () => {
+      const box = (await legend.boundingBox())!;
+      return box.x + box.width;
+    };
+    const zoom = (await page.locator(".ol-zoom").boundingBox())!;
+    expect(await right()).toBeCloseTo(zoom.x + zoom.width, 0);
+    await legend.getByRole("button", { name: /^Legend \(/ }).click();
+    expect(await right()).toBeCloseTo(zoom.x + zoom.width, 0);
+    await page
+      .locator("mp-legend .rows > li")
+      .first()
+      .evaluate((e) => e.append("A note that goes on, and on, and on. ".repeat(6)));
+    expect(await right()).toBeCloseTo(zoom.x + zoom.width, 0);
+  });
+
 for (const [width, height] of [
   [320, 256],
   [400, 740],

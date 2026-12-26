@@ -62,15 +62,21 @@
 - **Layout**: `mp-app` is one grid, and everything that floats has a cell in it, so nothing can cover anything else. Add a surface by giving it a cell,
   not a position. `@container (max-width: 720px)` is the narrow layout; scripts ask `isNarrow(scope)` (`theme/size.ts`). Modal dialogs and popovers lie
   over the whole page and are the only ones to use `vw` and `dvh`. The scale lines and zoom buttons are OpenLayers' and lie in places the grid keeps free.
-  In the narrow layout messages lie under an open panel: above it they would move it under the finger that turns a layer on. In a low portal
-  (420 px) the message and the open date bar share the height that is left, and scroll inside.
+  In the narrow layout messages lie under an open panel: above it they would move it under the finger that turns a layer on.
+- **Too little height**: a failure stays whole, then comes what the user opened, then the rest. `room.ts` (pure) holds the order and picks what to put
+  aside; `roomKeeper.ts` measures the grid's rows and sets `data-aside` and `data-squeeze` for the styles in `mp-app.ts` and `theme.css`, before the
+  page is painted. A part of the shell that can change its height calls `askForRoom()` in `updated()`; a new one needs a place in the order. Nothing is
+  ever shown in part: it is there, scrolls in at least 40 px, or is put aside until there is room. In a low portal (`LOW` in `theme/size.ts`) a panel
+  scrolls as one with its title, so a part of a panel must not scroll by itself there.
 - **Versions** (`theme/display.ts`): `data-theme`, `data-surface` (glass, solid, contrast) and `data-motion` on the portal's element, from the system's settings
   and the user's choice (`mp-display-settings` in Help, kept in localStorage `mp.display.v1` per portal). Components never ask for them.
-- **Contrast** is measured on pixels in `e2e/visual/`. Text straight on glass is `--mp-fg` or `--mp-fg-muted`; the accent as text is `--mp-accent-ink`.
+- **Contrast** is measured on pixels in `e2e/visual/`. Text straight on glass is `--mp-fg` or `--mp-fg-muted`, also on `--mp-accent-bg`. A portal's accent
+  may be any colour, so `--mp-accent` is only for a fill with `--mp-on-accent` on it; as text it is `--mp-accent-ink`, and for icons, sliders, edges and
+  dots `--mp-accent-mark`. `core/look.ts` works these out for each accent. `CONTRAST_LOG=1` prints the least contrast of each view.
 
 ## On the map (active layers)
 
-- The Active layers panel is retired. `panels/mp-active-section.ts` is pinned to the bottom of the Layers panel: header `On the map (n)` (collapsed by default, `app.json ui.activeLayers.startExpanded`; the user's choice is remembered in localStorage `mp.activeSection.open`, never the URL), and an expanded list (max height `ui.activeLayers.maxHeight` of the drawer cap) of cards in draw order, top of the map first: drag handle (pointer drag via `tools/dragReorder.ts`, which auto-scrolls the list; Alt+ArrowUp/Down on the handle or title), title (selects), hide/show (`h=1`), remove, palette bar (`mp-palette-bar` with `uid`, click opens the palette editor), tool row, opacity. Pure helpers in `panels/activeSectionLogic.ts`.
+- The Active layers panel is retired. `panels/mp-active-section.ts` is pinned to the bottom of the Layers panel: header `On the map (n)` (collapsed by default, `app.json ui.activeLayers.startExpanded`; the user's choice is remembered in localStorage `mp.activeSection.open`, never the URL), and an expanded list (max height `ui.activeLayers.maxHeight` of the drawer cap) of cards in draw order, top of the map first: drag handle (pointer drag via `tools/dragReorder.ts`, which auto-scrolls the list, or in a low portal the panel; Alt+ArrowUp/Down on the handle or title), title (selects), hide/show (`h=1`), remove, palette bar (`mp-palette-bar` with `uid`, click opens the palette editor), tool row, opacity. Pure helpers in `panels/activeSectionLogic.ts`.
 - The rail's Active layers button (count in a circle, shortcut `a`) is a `PanelDef` with `opens: { panel: "layers", section: "active" }`: `mp-app.openPanel` opens the target panel, sets `via`, then calls the panel's `reveal(section)`, which expands the section, gives it focus and returns true; otherwise the panel's `focusFirst()` runs.
 
 ## Phone rail

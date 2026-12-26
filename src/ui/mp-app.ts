@@ -829,6 +829,7 @@ export class MpApp extends MpElement implements Shell {
         grid-area: status / side / bottom / end;
         align-self: end;
         justify-self: end;
+        max-inline-size: 320px; /* not only in it: it would hang at the start of a wider box */
         max-block-size: 100%;
         margin-block-start: var(--mp-gap);
         margin-inline-start: var(--mp-gap);

@@ -84,6 +84,26 @@ test.describe("no-data notice", () => {
     expect((await state(page)).when.end).toBe("2026-12-10");
   });
 
+  test("its buttons stay together, with the cross at the end", async ({ page }) => {
+    await failOnNextDay(page);
+    for (const width of [320, 375, 440, 900]) {
+      await page.setViewportSize({ width, height: 740 });
+      await settled(page); // the map asks for other tiles, and until they fail there is nothing to say
+      await expect(notice(page).locator(".notice")).toHaveCount(1);
+      const [fromEnd, belowTop, aboveBottom] = await notice(page)
+        .locator(".notice")
+        .evaluate((e) => {
+          const box = (at: string) => e.querySelector(at)!.getBoundingClientRect();
+          const [jump, cross] = [box(".jump"), box(".dismiss")];
+          const middle = cross.y + cross.height / 2;
+          return [e.getBoundingClientRect().right - cross.right, middle - jump.top, jump.bottom - middle];
+        });
+      expect(fromEnd, `${width}: from the cross to the edge`).toBeLessThan(12);
+      expect(belowTop, `${width}: on the line of the button`).toBeGreaterThan(0);
+      expect(aboveBottom, `${width}: on the line of the button`).toBeGreaterThan(0);
+    }
+  });
+
   test("it bounces on appearance (not on re-render) and stays still with reduced motion", async ({
     page,
   }) => {

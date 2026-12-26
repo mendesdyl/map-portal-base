@@ -3,7 +3,17 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { strip } from "./page";
 import { readPng, ringContrast } from "./pixels";
-import { backdrops, openView, REPORT, setBackdrop, setMode, VIEWS, type Surface } from "./scenes";
+import {
+  backdrops,
+  openScene,
+  openView,
+  REPORT,
+  setBackdrop,
+  setMode,
+  VIEWS,
+  WINDOW,
+  type Surface,
+} from "./scenes";
 
 const SCALE = 2;
 test.use(REPORT);
@@ -115,6 +125,21 @@ test.describe("the system's own colours (forced-colors)", () => {
         });
       expect(look, surface).toEqual(["solid", true, "none"]);
     }
+  });
+
+  test("a list to choose from has its arrow, and the selected day stands out", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await openScene(page, WINDOW);
+    await WINDOW.show(page);
+    const lists = page.locator("mp-datebar select:enabled");
+    expect(await lists.count()).toBeGreaterThan(0);
+    for (const list of await lists.all()) await expect(list).toHaveCSS("appearance", "auto");
+    const colour = (day: string) =>
+      page
+        .locator(`mp-datebar .day${day}`)
+        .first()
+        .evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(await colour(".sel")).not.toBe(await colour(":not(.sel)"));
   });
 });
 

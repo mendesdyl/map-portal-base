@@ -608,6 +608,17 @@ export class MpDatebar extends MpElement {
         color: var(--mp-on-accent);
         box-shadow: inset 0 0 0 1px var(--mp-accent-mark);
       }
+      @media (forced-colors: active) {
+        .day.sel {
+          forced-color-adjust: none;
+          background: Highlight;
+          color: HighlightText;
+        }
+        .day.in-range:not(:focus-visible) {
+          outline: 1px solid Highlight;
+          outline-offset: -1px;
+        }
+      }
       /* The shell has too little room for all of it (roomKeeper.ts). */
       :host([squeezed]) .bar {
         max-block-size: 100%;

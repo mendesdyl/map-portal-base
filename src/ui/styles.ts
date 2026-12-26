@@ -217,6 +217,11 @@ const controlStyles = css`
     input:is([type="checkbox"], [type="radio"]) {
       appearance: auto;
     }
+    /* Our arrow is a background, and those go. */
+    select {
+      appearance: auto;
+      background-image: none;
+    }
   }
 `;
 
