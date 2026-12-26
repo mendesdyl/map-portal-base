@@ -12,6 +12,18 @@ it("the starter installs the version that package.json names", () => {
   expect(starter.dependencies["map-portal-base"]).toBe(addressOf(version));
 });
 
+it("only the last job of the workflow may write, only for a tag, and it runs no code of the repository", () => {
+  const workflow = readFileSync(".github/workflows/release.yml", "utf8");
+  const [before, publish] = workflow.split(/^ {2}publish:$/m);
+  expect(before).not.toMatch(/: write\b/);
+  expect(before).toMatch(/^permissions:\n {2}contents: read$/m);
+  expect(publish.match(/\w+: write\b/g)).toEqual(["contents: write"]);
+  expect(publish).toMatch(/^ {4}if: github\.event_name == 'push'$/m);
+  expect(publish).not.toMatch(/checkout|node |pnpm/);
+  // Nothing else starts it than a tag or a hand.
+  expect(/^on:\n([\s\S]+?)\n\n/m.exec(workflow)?.[1]).toBe('  push:\n    tags: ["v*"]\n  workflow_dispatch:');
+});
+
 describe("a repository with releases", () => {
   let dir;
   let hub;
