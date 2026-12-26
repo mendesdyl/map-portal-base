@@ -5,6 +5,7 @@ import type { Feature } from "ol";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import type { VectorSymbol } from "../../core/types";
 import { fetchWithin } from "../../services/request";
+import type { StatusMessage } from "../../services/status";
 
 export class HttpError extends Error {
   constructor(
@@ -54,3 +55,11 @@ export function applySymbol(features: Feature[], symbol: VectorSymbol | undefine
 }
 
 export const layerLabel = (cfg: { title: string; shortTitle?: string }) => cfg.shortTitle ?? cfg.title;
+
+/** The file came, and there is nothing to draw because of what is in it (KmlFile). It stays: the map is still empty. */
+export const saysUnread = (title: string, unread: string, uid: string): StatusMessage => ({
+  level: "info",
+  standing: true,
+  text: `${title}: the file ${unread}`,
+  uid,
+});

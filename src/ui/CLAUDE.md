@@ -76,6 +76,7 @@
 - **Which messages are kept** (`services/status.ts`): about five. "Loading…" and what fades goes first, then what belongs to no layer. What a layer says
   under its `uid` (it failed, it needs a key) is never pushed out, so whoever says it also takes it back: `clearStatus(uid)`, or a new message with
   that `uid`. The same failure again keeps its message. News about a layer that is not its state (put in the cart) needs a `uid` of its own.
+  A `standing` message says what stays true (a file that is not read whole): it does not fade, and takes no place from the others.
 - **Messages out of view are always told of** (`count()` in `mp-status.ts`, attribute `data-sign`): "1 more message" (or "1 more") between the
   buttons of a message, else on a line of its own (`row`) if that takes nothing away from a message, else a shaded edge. Pressing it goes to the next.
 - **Versions** (`theme/display.ts`): `data-theme`, `data-surface` (glass, solid, contrast) and `data-motion` on the portal's element, from the system's settings

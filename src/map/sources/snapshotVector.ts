@@ -10,7 +10,7 @@ import { isSilence, silenceLimit, whyNoAnswer } from "../../services/request";
 import type { SnapshotClient } from "../../services/snapshots";
 import { createLayerData } from "../layerData";
 import type { LayerFactory } from "../registry";
-import { applySymbol, fetchBytes, layerLabel, symbolStyle } from "./vectorShared";
+import { applySymbol, fetchBytes, layerLabel, saysUnread, symbolStyle } from "./vectorShared";
 
 type SnapCfg = LayerConfig & { source: SnapshotVectorSource };
 
@@ -59,15 +59,20 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     try {
       const bytes = await fetchBytes(ctx.snapshots.url(src.file), silenceLimit(ctx.app), ctl.signal);
       const { kmlText, parseGeoJson, parseKml } = await import("./vectorParse");
-      const features =
-        src.format === "geojson" ? parseGeoJson(new TextDecoder().decode(bytes)) : parseKml(kmlText(bytes));
+      const { features, unread } =
+        src.format === "geojson"
+          ? { features: parseGeoJson(new TextDecoder().decode(bytes)), unread: null }
+          : parseKml(kmlText(bytes));
       if (ctl.signal.aborted) return;
-      if (features) {
-        applySymbol(features, src.symbol);
-        source.addFeatures(features);
-        all.done();
-      } else all.unknown();
       ctx.clearStatus?.(inst.uid);
+      if (unread) {
+        all.unknown();
+        ctx.status(saysUnread(title, unread, inst.uid));
+        return;
+      }
+      applySymbol(features, src.symbol);
+      source.addFeatures(features);
+      all.done();
     } catch (e) {
       if (ctl.signal.aborted) return;
       const { text, why } = notLoaded(title, e);

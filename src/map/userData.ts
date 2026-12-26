@@ -331,8 +331,8 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
 
   async function fromKml(bytes: Uint8Array): Promise<UserFeatureCollection> {
     const { kmlText, parseKml } = await import("./sources/vectorParse");
-    const feats = parseKml(kmlText(bytes));
-    if (!feats) throw new Error("it only links to other files, which are not read");
+    const { features: feats, unread } = parseKml(kmlText(bytes));
+    if (unread) throw new Error(`it ${unread}`);
     const flat: Feature[] = [];
     for (const f of feats) {
       const g = f.getGeometry();

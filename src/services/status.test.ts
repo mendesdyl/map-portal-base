@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createStatusBus } from "./status";
+import { createStatusBus, isBrief } from "./status";
 
 describe("status bus", () => {
   it("replaces a layer's previous message", () => {
@@ -77,5 +77,10 @@ describe("status bus", () => {
     b.push({ level: "error", text: "x", uid: "a" });
     b.clearFor("a");
     expect(b.list()).toEqual([]);
+  });
+
+  it("what stays true does not pass by itself", () => {
+    expect(isBrief({ level: "info", text: "done" })).toBe(true);
+    expect(isBrief({ level: "info", text: "not all of it is shown", standing: true })).toBe(false);
   });
 });

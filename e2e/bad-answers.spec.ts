@@ -53,6 +53,7 @@ test.describe("a KML layer", () => {
   const upTo = (file: string, end: string) => file.slice(0, file.lastIndexOf(end));
   const bad: Record<string, string | Buffer> = {
     ...NOT_DATA,
+    "a place without coordinates": kml(city("Hamilton").replace("-64.78,32.29", "")),
     "a file cut off half way": half(whole),
     "a file cut off after its first place": whole.subarray(0, whole.indexOf("<name>St.")),
     "a packed file cut off half way": half(Buffer.from(zipSync({ "doc.kml": strToU8(whole.toString()) }))),
@@ -80,6 +81,24 @@ test.describe("a KML layer", () => {
     await expect(statusOf(page)).not.toContainText("Cities");
   });
 
+  const UNREAD: Record<string, string> = {
+    "only links to other files, which are not read":
+      "<NetworkLink><Link><href>https://example.test/more.kml</href></Link></NetworkLink>",
+    "only has pictures, which are not shown":
+      "<GroundOverlay><Icon><href>https://example.test/x.png</href></Icon></GroundOverlay>",
+  };
+  for (const [what, inside] of Object.entries(UNREAD))
+    test(`a file that ${what}: says so until it is dismissed`, async ({ page }) => {
+      await page.clock.install();
+      await ask(page, kml(inside));
+      await expect(popupOf(page)).not.toContainText("Cities");
+      const message = statusOf(page).locator(".msg", { hasText: `Cities: the file ${what}` });
+      await page.clock.runFor(3500); // longer than a message that only passes by
+      await expect(message).toBeVisible();
+      await message.getByRole("button", { name: "Dismiss" }).click();
+      await expect(message).toHaveCount(0);
+    });
+
   const OLD = `<!-- ${city("Old")} -->`;
   const good: Record<string, string> = {
     "a prefix that it never declares": kml(city("Hamilton", ORDER) + city("Hamilton")),
@@ -104,6 +123,17 @@ test.describe("a KML layer", () => {
         `<when>2026-12-10T00:00:00Z</when><when>2026-12-10T01:00:00Z</when>` +
         `<gx:coord>-66 32.29 0</gx:coord><gx:coord>-63 32.29 0</gx:coord></gx:Track></Placemark>`,
     ),
+    "such a prefix on a name that is not the placemark's": kml(
+      city("Hamilton", "<o:name>Something else</o:name><o:Point>1</o:Point>"),
+    ),
+    "such a prefix on a track": kml(
+      `<Placemark><name>Hamilton</name><gx:Track>` +
+        `<when>2026-12-10T00:00:00Z</when><when>2026-12-10T01:00:00Z</when>` +
+        `<gx:coord>-66 32.29 0</gx:coord><gx:coord>-63 32.29 0</gx:coord></gx:Track></Placemark>`,
+    ),
+    "such a prefix on every tag": kml(city("Hamilton"))
+      .replace(/(<\/?)(\w)/g, "$1k:$2")
+      .replace(/ xmlns="[^"]*"/, ""),
     "such a prefix and others that are only text": kml(
       city(
         "Hamilton",

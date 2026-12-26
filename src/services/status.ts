@@ -8,7 +8,10 @@ export interface StatusMessage {
   uid?: string;
   /** Optional button. A message with an action stays until it is dismissed or the action is run. */
   action?: { label: string; run: () => void };
-  /** Something that stays true, not something that happened: it has its own place and takes none of the others'. */
+  /**
+   * Something that stays true, not something that happened: it stays until it is dismissed or taken back, has its own
+   * place and takes none of the others'.
+   */
   standing?: boolean;
   /**
    * Set when the message means "this layer has no data for this date". These are not shown in the status
@@ -34,7 +37,7 @@ export interface StatusBus {
 }
 
 /** Says something and goes away by itself. */
-export const isBrief = (msg: StatusMessage) => msg.level !== "error" && !msg.action;
+export const isBrief = (msg: StatusMessage) => msg.level !== "error" && !msg.action && !msg.standing;
 
 /**
  * About `maxEntries` messages, and beside them the standing ones. When there are more, the oldest goes that only says

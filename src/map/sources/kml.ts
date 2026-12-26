@@ -15,7 +15,7 @@ import { hasTimeTokens } from "../../time/template";
 import { whenText } from "../../time/window";
 import { createLayerData } from "../layerData";
 import type { LayerFactory } from "../registry";
-import { applySymbol, fetchBytes, HttpError, layerLabel, symbolStyle } from "./vectorShared";
+import { applySymbol, fetchBytes, HttpError, layerLabel, saysUnread, symbolStyle } from "./vectorShared";
 
 type KmlCfg = LayerConfig & { source: KmlSource };
 
@@ -75,14 +75,17 @@ export const kmlLayer: LayerFactory = (cfg, inst, when, ctx) => {
         try {
           const bytes = await fetchBytes(url, silenceLimit(ctx.app), ctl.signal);
           const { kmlText, parseKml } = await import("./vectorParse");
-          const features = parseKml(kmlText(bytes));
+          const { features, unread } = parseKml(kmlText(bytes));
           if (ctl.signal.aborted) return;
-          if (features) {
-            applySymbol(features, src.symbol);
-            source.addFeatures(features);
-            all.done();
-          } else all.unknown();
           ctx.clearStatus?.(inst.uid);
+          if (unread) {
+            all.unknown();
+            ctx.status(saysUnread(title, unread, inst.uid));
+            return;
+          }
+          applySymbol(features, src.symbol);
+          source.addFeatures(features);
+          all.done();
           return;
         } catch (e) {
           if (ctl.signal.aborted) return;

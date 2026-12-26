@@ -54,9 +54,9 @@ export class MpStatus extends MpElement {
     this.said = l.filter((e) => !e.noData);
     this.toggleAttribute("quiet", !this.said.length);
     this.toggleAttribute("asks", !this.said.every(brief));
-    // Info messages fade on their own; errors stay until dismissed.
+    // What only says something in passing fades on its own; the rest stays until dismissed.
     for (const e of l) {
-      if (e.level === "info" && !e.action && !this.timers.has(e.id)) {
+      if (e.level === "info" && brief(e) && !this.timers.has(e.id)) {
         this.timers.set(
           e.id,
           window.setTimeout(() => this.ctx.status.clear(e.id), 3000),
@@ -242,7 +242,7 @@ export class MpStatus extends MpElement {
               ${e.level === "busy" ? html`<span class="spinner" aria-hidden="true"></span>` : ""}
               <span>${e.text}</span>
               ${
-                e.level === "error" || e.action
+                !brief(e)
                   ? html`<span class="acts">
                       ${
                         e.action
