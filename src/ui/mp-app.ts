@@ -1065,7 +1065,7 @@ export class MpApp extends MpElement implements Shell {
           margin: 0;
         }
       }
-      @container (max-width: 720px) and (max-height: 520px) {
+      @container (max-width: 720px) and (max-height: 500px) {
         :host([drawer]) {
           --body-min: 160px;
         }

@@ -7,9 +7,9 @@ export const NARROW_PX = 720;
 
 /**
  * For "@container ${LOW}": a portal with too little height for a panel with parts that scroll by themselves, so there the
- * whole panel scrolls. A phone on its side, or 400% zoom.
+ * whole panel scrolls. The layer list and "On the map" need about 80 px each, besides their titles and the search field.
  */
-export const LOW = unsafeCSS("(max-height: 420px) or ((max-width: 720px) and (max-height: 520px))");
+export const LOW = unsafeCSS("(max-height: 500px)");
 
 /** A portal that is not laid out yet (its tab is hidden) has no width; then the window's is the most it can get. */
 export const isNarrow = (scope: Pick<Scope, "frame">): boolean =>

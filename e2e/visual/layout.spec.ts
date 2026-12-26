@@ -276,6 +276,9 @@ for (const [width, height] of [
   [320, 256],
   [667, 331],
   [844, 340],
+  [900, 440],
+  [900, 510],
+  [390, 510],
 ] as const)
   test(`everything in every panel can be pressed in a page of ${width} x ${height}`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
@@ -296,6 +299,14 @@ for (const [width, height] of [
         await expectFailure(page, "Layers open");
         await expectPressable(page.locator("mp-app .drawer"), least, "Layers, with a failure");
         await clearMessages(page);
+        // With both of its lists open.
+        await page
+          .locator("mp-active-section")
+          .getByRole("button", { name: /^On the map/ })
+          .click();
+        await expectClear(page, "On the map open");
+        expect(await inPart(page), "On the map open").toEqual([]);
+        await expectPressable(page.locator("mp-app .drawer"), least + 12, "On the map open");
       }
       await page.keyboard.press("Escape");
     }

@@ -235,7 +235,7 @@ test.describe("ended layers in the layer list", () => {
 
 test.describe("layer list scroll area", () => {
   test("the (i) button is pinned to the card's right edge and clear of the scrollbar", async ({ page }) => {
-    await page.setViewportSize({ width: page.viewportSize()!.width, height: 440 }); // short: the list scrolls
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 560 }); // short: the list scrolls (lower, all of the panel does)
     await openApp(page);
     await page.keyboard.press("l");
     const panel = page.locator("mp-layers-panel");

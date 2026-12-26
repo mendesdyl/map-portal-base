@@ -270,7 +270,7 @@ export class MpLayersPanel extends MpElement {
       /* Gives way long before the active layers do. */
       .scroll {
         flex: 0 1000 auto;
-        min-block-size: 110px;
+        min-block-size: 80px;
         overflow: auto;
         overscroll-behavior: contain;
         scrollbar-width: thin;

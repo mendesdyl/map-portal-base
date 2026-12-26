@@ -99,10 +99,11 @@ for (const [width, height] of SHORT) {
       }
       // The rail's buttons can be used.
       await page.getByRole("button", { name: "Active layers", exact: false }).first().click();
-      await expect(page.getByRole("button", { name: "Active layers", exact: false }).first()).toHaveAttribute(
-        "aria-expanded",
-        "true",
-      );
+      const section = page.locator("mp-active-section").getByRole("button", { name: /^On the map/ });
+      await expect(section).toHaveAttribute("aria-expanded", "true");
+      // In the lowest portals the panel has the place of the rail; the rail and the focus are back when it closes.
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("button", { name: "Active layers", exact: false }).first()).toBeFocused();
     });
 
     test("opening the bar is for this visit only", async ({ page, isMobile }) => {
