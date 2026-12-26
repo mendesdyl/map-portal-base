@@ -77,7 +77,6 @@ export class MpApp extends MpElement implements Shell {
 
   /** Last rendered panel counts, so a state change only re-renders the shell when a count moved. */
   private counts = new Map<string, number | null>();
-  private offCounts: (() => void)[] = [];
 
   // The shell re-renders on its own state, and when a panel's count changes; children subscribe themselves.
   protected override watches(next: AppState): boolean {
@@ -131,9 +130,6 @@ export class MpApp extends MpElement implements Shell {
     this.railRo = null;
     this.room?.stop();
     this.room = null;
-    this.offCounts.forEach((f) => f());
-    this.offCounts = [];
-    this.initialised = false;
     window.removeEventListener("resize", this.placeCaret);
     window.removeEventListener("keydown", this.onKey);
   }
@@ -147,20 +143,23 @@ export class MpApp extends MpElement implements Shell {
     this.drawer = shown ? (shown.placement === "bottom" ? "bottom" : "top") : null;
   }
 
+  /** Counts that live outside AppState (e.g. the cart) tell the shell when to re-render. */
+  protected override follow() {
+    return this.panels().flatMap((p) => {
+      try {
+        return p.count?.subscribe?.(() => this.requestUpdate(), this.ctx) ?? [];
+      } catch (e) {
+        this.report(p, e);
+        return [];
+      }
+    });
+  }
+
   private start(): void {
     this.initialised = true;
     this.chosen = false;
     // Tell the map layer what floats over it, so zoom-to-fit keeps targets in the clear area.
     this.ctx.map.map.set(COVERS_KEY, this.coveredRects);
-    // Counts that live outside AppState (e.g. the cart) tell the shell when to re-render.
-    for (const p of this.panels()) {
-      try {
-        const off = p.count?.subscribe?.(() => this.requestUpdate(), this.ctx);
-        if (off) this.offCounts.push(off);
-      } catch (e) {
-        this.report(p, e);
-      }
-    }
     const id = resolveUi(this.ctx.config.app).defaultPanel;
     // In a narrow portal the drawer covers the whole map, so it stays closed until asked for.
     const panel = id && !isNarrow(this.ctx.scope) ? this.panelDef(id) : undefined;

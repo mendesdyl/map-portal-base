@@ -16,7 +16,6 @@ import { openInfo } from "./tools/infoDialog";
 export class MpNodataNotice extends MpElement {
   static override properties = { ...MpElement.properties, entries: { state: true } };
   declare entries: StatusEntry[];
-  private off: (() => void) | null = null;
 
   constructor() {
     super();
@@ -28,17 +27,11 @@ export class MpNodataNotice extends MpElement {
     return next.layers !== prev.layers;
   }
 
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.off?.();
-    this.off = null;
-  }
-
-  protected override firstUpdated(): void {
-    this.entries = this.ctx.status.list().filter((e) => e.noData);
-    this.off = this.ctx.status.subscribe((l) => {
-      this.entries = l.filter((e) => e.noData);
-    });
+  protected override follow() {
+    const { status } = this.ctx;
+    const take = (l: StatusEntry[]) => (this.entries = l.filter((e) => e.noData));
+    take(status.list());
+    return [status.subscribe(take)];
   }
 
   protected override updated(): void {

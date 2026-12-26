@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pinsFeature } from "./fixtures/pinsFeature";
 import { dayWindow, whenText } from "./time/window";
 import { MpDateTag } from "./ui/mp-date-tag";
+import type { MpDatebar } from "./ui/mp-datebar";
 import { addDefaultToCart, linksFor } from "./ui/tools/dataAccessState";
 import { openInfo } from "./ui/tools/infoDialog";
 import type { MpPointPopup } from "./ui/tools/mp-point-popup";
@@ -1033,7 +1034,9 @@ describe("the panel that app.json opens at the start", () => {
 
   /** Starts with `defaultPanel` set to a panel of a feature, or to another id. */
   async function startWith(over: Partial<PanelDef>, id = "own") {
-    sites["one"] = site("One", [pins("a")], { ui: { defaultPanel: id } });
+    sites["one"] = site("One", [pins("a", { attribution: "Test, https://a.test" })], {
+      ui: { defaultPanel: id },
+    });
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const own: Feature = {
       id: "own",
@@ -1125,6 +1128,28 @@ describe("the panel that app.json opens at the start", () => {
       expect(started.errors).not.toHaveBeenCalled();
       started.portal.dispose();
     }
+  });
+
+  it("does not open again when the portal is moved on the page, where the rest goes on as it was", async () => {
+    const { mount, ctx } = await startWith({});
+    const shell = shellRoot(mount);
+    const later = () => new Promise((done) => setTimeout(done));
+    await ctx.shell.openPanel(null);
+    await later();
+    const need = () => ctx.scope.root.style.getPropertyValue("--mp-attr-need");
+    add(ctx, "a");
+    await later();
+    expect(need()).not.toBe("");
+    const bar = shell.querySelector<MpDatebar>("mp-datebar")!;
+    bar.fromOpen = true;
+    document.body.appendChild(document.createElement("main")).append(mount);
+    await later();
+    expect(ctx.shell.open).toBeNull();
+    expect(need(), "room for the credits").not.toBe("");
+    expect(bar.fromOpen).toBe(true);
+    ctx.cart.add({ label: "X", url: "https://data.test/x", filename: "x", method: "file" });
+    await later();
+    expect(shell.querySelector('[data-panel="cart"]')!.textContent).toMatch(/1/);
   });
 
   it("can be a button that opens part of another panel, and in a narrow portal it stays closed", async () => {

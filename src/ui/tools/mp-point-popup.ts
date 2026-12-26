@@ -154,7 +154,6 @@ export class MpPointPopup extends MpElement {
   }
 
   private q: PointQuery | null = null;
-  private off: (() => void) | null = null;
   private abort: AbortController | null = null;
   private onMove = () => this.place();
   private pages: PopupPage[] = [];
@@ -172,11 +171,6 @@ export class MpPointPopup extends MpElement {
   }
 
   protected override updated(_changed: PropertyValues): void {
-    if (this.ctx && !this.q) {
-      this.q = pointQuery(this.ctx.map);
-      this.off = this.q.onPoint((e) => void this.open(e));
-      this.ctx.map.map.on("postrender", this.onMove);
-    }
     // Every update: a page change resizes the box.
     this.place();
     const cur = this.point ? this.pages[this.pageIdx] : undefined;
@@ -189,19 +183,16 @@ export class MpPointPopup extends MpElement {
     }
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    // Listening starts in `updated`. A portal that was moved on the page would not get there by itself.
-    if (this.hasUpdated) this.requestUpdate();
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.off?.();
-    this.ctx?.map.map.un("postrender", this.onMove);
-    this.abort?.abort();
-    document.removeEventListener("keydown", this.onKey, true);
-    this.q = null;
+  protected override follow() {
+    const { map } = this.ctx.map;
+    const q = (this.q = pointQuery(this.ctx.map));
+    map.on("postrender", this.onMove);
+    if (this.point) document.addEventListener("keydown", this.onKey, true);
+    return [
+      q.onPoint((e) => void this.open(e)),
+      () => map.un("postrender", this.onMove),
+      () => document.removeEventListener("keydown", this.onKey, true),
+    ];
   }
 
   private onKey = (e: KeyboardEvent) => {
@@ -307,8 +298,10 @@ export class MpPointPopup extends MpElement {
    * that there is nothing, it stays closed. It closes again when in the end nobody knows whether there is something.
    */
   async open(e: PointEvent): Promise<void> {
-    const { config } = this.ctx;
+    const { config, scope } = this.ctx;
     const abort = new AbortController();
+    // Not when it leaves the page: a portal that is moved goes on, with this box and what it still asks.
+    scope.signal.addEventListener("abort", () => abort.abort(), { once: true, signal: abort.signal });
     const { values, features } = this.asked(e, abort.signal);
     const limitMs = silenceLimit(config.app);
     const geoms = new Map<string, Geometry | null>();
