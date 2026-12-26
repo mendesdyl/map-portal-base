@@ -108,7 +108,7 @@ export class MpNotices extends MpElement {
         position: absolute;
         inset-block: 13px;
         inset-inline-start: 7px;
-        border-inline-start: 4px solid var(--mp-accent-ink);
+        border-inline-start: 4px solid var(--mp-accent-mark);
         border-radius: 2px;
       }
       .notice.warning::before {

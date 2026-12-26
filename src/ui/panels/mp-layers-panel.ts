@@ -352,6 +352,7 @@ export class MpLayersPanel extends MpElement {
       }
       .row.on,
       .row.on:hover {
+        --mp-fg-muted: var(--mp-fg); /* on the accent, small text needs the full colour */
         background: var(--mp-accent-bg);
       }
       /* The view toggle: eye plus name in one button, so the whole of it is the click target; the
@@ -381,7 +382,7 @@ export class MpLayersPanel extends MpElement {
         color: var(--mp-fg-muted);
       }
       .row.on .pick svg.icon {
-        color: var(--mp-accent-ink);
+        color: var(--mp-accent-mark);
       }
       .row.on .pick .name {
         font-weight: 600;

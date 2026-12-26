@@ -35,7 +35,7 @@ test.describe("focus rings", () => {
   for (const theme of ["light", "dark"] as const)
     for (const [surface, backdrop] of STATES)
       test(`stand out in ${theme}, ${surface} over ${backdrop}`, async ({ page }) => {
-        await openView(page, { ...VIEW, look: "warm" });
+        await openView(page, { ...VIEW, look: "orange" });
         await setMode(page, theme, surface);
         await setBackdrop(page, backdrop);
         await page.keyboard.press("Tab"); // from here on the focus counts as the keyboard's

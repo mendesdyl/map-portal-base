@@ -536,7 +536,7 @@ export class MpDatebar extends MpElement {
         inline-size: 8px;
         block-size: 8px;
         border-radius: 50%;
-        background: var(--mp-accent-ink);
+        background: var(--mp-accent-mark);
       }
       .pill {
         display: inline-flex;
@@ -600,10 +600,12 @@ export class MpDatebar extends MpElement {
       }
       .day.in-range {
         background: var(--mp-accent-bg);
+        color: var(--mp-fg);
       }
       .day.sel {
         background: var(--mp-accent);
         color: var(--mp-on-accent);
+        box-shadow: inset 0 0 0 1px var(--mp-accent-mark);
       }
       @container (max-height: 420px) {
         .bar {

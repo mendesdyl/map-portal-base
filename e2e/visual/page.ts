@@ -19,7 +19,7 @@ export const strip = (page: Page, what: "" | "ink" | "rings") =>
       "": "",
       ink: `*, *::before, *::after, *::placeholder { -webkit-text-fill-color: transparent !important;
               text-decoration-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; }
-            svg, input:is([type="checkbox"], [type="radio"]) { visibility: hidden !important; }`,
+            svg, input:is([type="checkbox"], [type="radio"], [type="range"]) { visibility: hidden !important; }`,
       rings: "* { outline-color: transparent !important; } .mp-map::after { visibility: hidden !important; }",
     };
     const w = window as unknown as { __strip?: CSSStyleSheet };
@@ -33,7 +33,34 @@ export const strip = (page: Page, what: "" | "ink" | "rings") =>
     dress(document);
   }, what);
 
-/** Every line of text, icon, checkbox and radio button that is on screen, but for those of disabled controls, which WCAG leaves out. */
+/**
+ * Everything looks as it does under the pointer, all at once: what is written on a row that is pointed at has to stay
+ * readable too. It stays so until the page is loaded again.
+ */
+export const hoverAll = (page: Page) =>
+  page.evaluate(() => {
+    const copies = new Map<CSSStyleSheet, CSSStyleSheet>();
+    const hovered = (sheet: CSSStyleSheet) => {
+      const text = [...sheet.cssRules].map((rule) => rule.cssText).join("\n");
+      if (!text.includes(":hover")) return sheet;
+      const copy = copies.get(sheet) ?? new CSSStyleSheet();
+      copies.set(sheet, copy);
+      copy.replaceSync(text.replaceAll(":hover", ":not(.never)")); // as specific as it was
+      return copy;
+    };
+    document.adoptedStyleSheets = [...document.styleSheets].map(hovered).filter((s) => !s.ownerNode);
+    const walk = (root: ParentNode) => {
+      for (const { shadowRoot } of root.querySelectorAll("*")) {
+        if (!shadowRoot) continue;
+        shadowRoot.adoptedStyleSheets = shadowRoot.adoptedStyleSheets.map(hovered);
+        walk(shadowRoot);
+      }
+    };
+    walk(document);
+    return copies.size;
+  });
+
+/** Every line of text, icon, checkbox, radio button and slider that is on screen, but for those of disabled controls, which WCAG leaves out. */
 export const marks = (page: Page): Promise<Mark[]> =>
   page.evaluate(() => {
     const out: Mark[] = [];
@@ -91,7 +118,23 @@ export const marks = (page: Page): Promise<Mark[]> =>
             `${el.getAttribute("type")} ${el.parentElement?.textContent?.trim().slice(0, 30)}`,
             3,
           );
-        else if (el.matches("select, input:not([type=range], [type=color])"))
+        else if (el.matches("[type=range]")) {
+          // The thumb (16 px in Chromium), and the part of the track before it.
+          const { min, max, value } = el as HTMLInputElement;
+          const r = el.getBoundingClientRect();
+          const part = (Number(value) - Number(min || 0)) / (Number(max || 100) - Number(min || 0));
+          const thumb = r.left + 8 + part * (r.width - 16);
+          const middle = r.top + r.height / 2;
+          const label = el.getAttribute("aria-label") ?? el.id;
+          add(el, new DOMRect(thumb - 6, middle - 6, 12, 12), `thumb of slider ${label}`, 3);
+          if (thumb - 10 > r.left + 8)
+            add(
+              el,
+              new DOMRect(r.left + 2, middle - 2, thumb - r.left - 12, 4),
+              `track of slider ${label}`,
+              3,
+            );
+        } else if (el.matches("select, input:not([type=range], [type=color])"))
           add(el, el.getBoundingClientRect(), `<${el.localName}> ${el.id}`, large ? 3 : 4.5);
         else
           for (const node of el.childNodes) {

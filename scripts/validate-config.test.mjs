@@ -414,13 +414,24 @@ describe("a portal's own colours (app.json ui.look)", () => {
   }
 
   it("may be any accent, and a tint on which text stays readable", async () => {
-    const accent = { light: "#a63c00", dark: "#ff9d4d" };
-    expect(await errorsWith({ accent, tint: { light: "#FDFBF8", dark: "#181410" } })).toBe("");
+    // src/core/look.ts works out shades that can be read, also for a yellow in the light theme.
+    for (const accent of ["#ff9f45", "#ffe000", "#050510", "#fdf6e3", "#808080"])
+      expect(await errorsWith({ accent: { light: accent, dark: accent } })).toBe("");
+    expect(await errorsWith({ tint: { light: "#FDFBF8", dark: "#181410" } })).toBe("");
     // The limits themselves: e2e/visual/contrast.spec.ts measures these two.
     expect(await errorsWith({ tint: { light: "#f8f8f8", dark: "#181818" } })).toBe("");
   });
   it("may not be a tint that is too dark for the light theme, or too light for the dark one", async () => {
-    expect(await errorsWith({ tint: { light: "#fff7ff" } })).toContain("app.json/ui/look/tint/light");
-    expect(await errorsWith({ tint: { dark: "#190000" } })).toContain("app.json/ui/look/tint/dark");
+    const [light, dark] = [
+      await errorsWith({ tint: { light: "#fff7ff" } }),
+      await errorsWith({ tint: { dark: "#190000" } }),
+    ];
+    expect(light).toContain("app.json/ui/look/tint/light");
+    expect(dark).toContain("app.json/ui/look/tint/dark");
+    for (const message of [light, dark])
+      expect(message).toMatch(/so that text can be read on it over any map/);
+  });
+  it("must be a colour that the shades can be worked out from", async () => {
+    expect(await errorsWith({ accent: { light: "orange" } })).toContain("six digits");
   });
 });

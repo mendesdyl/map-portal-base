@@ -484,7 +484,7 @@ export class MpLegend extends MpElement {
         inline-size: 8px;
         block-size: 8px;
         border-radius: 50%;
-        background: var(--mp-accent-ink);
+        background: var(--mp-accent-mark);
         flex: none;
       }
       .dot[data-hidden] {

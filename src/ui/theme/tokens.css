@@ -3,9 +3,11 @@
  * written in a component fails src/ui/theme/theme.test.ts.
  *
  * A portal makes it its own in one of two ways:
- *   - app.json `ui.look`: the accent and the tint, for light and dark;
- *   - its own CSS: `.mp-portal { --mp-accent-dark: …; --mp-r-panel: 12px; }`. The defaults below have no
- *     specificity (`:where`), so such a rule wins wherever it is loaded.
+ *   - app.json `ui.look`: the accent and the tint, for light and dark. Any accent will do: the text on it and its
+ *     readable shades are worked out from it (src/core/look.ts);
+ *   - its own CSS, for all the rest: `.mp-portal { --mp-r-panel: 12px; }`. The defaults below have no specificity
+ *     (`:where`), so such a rule wins wherever it is loaded. It works nothing out: who sets --mp-accent-dark here
+ *     sets --mp-on-accent-dark and the three shades of it too.
  *
  * light-dark(light, dark) follows `color-scheme`, which follows the system until the portal or its user picks
  * a side (`data-theme`). `data-surface` (glass, solid, contrast) and `data-motion` (full, still) are set by
@@ -21,6 +23,14 @@
   /* Text and icons on such a fill. */
   --mp-on-accent-light: #ffffff;
   --mp-on-accent-dark: #04121c;
+  /* The accent as links, as icons, sliders and edges, and how much of it is behind a chosen row. Where the accent
+     itself is too close to grey glass, a darker or lighter one: what lookTokens() works out for the two above. */
+  --mp-accent-ink-light: #003d69;
+  --mp-accent-ink-dark: #99dcff;
+  --mp-accent-mark-light: #00497e;
+  --mp-accent-mark-dark: #77d1ff;
+  --mp-accent-row-light: 20%;
+  --mp-accent-row-dark: 20%;
   /* The colour of the glass itself. */
   --mp-tint-light: #fafafc;
   --mp-tint-dark: #12151e;
@@ -34,11 +44,15 @@
   /* ---- Accent ---- */
   --mp-accent: light-dark(var(--mp-accent-light), var(--mp-accent-dark));
   --mp-on-accent: light-dark(var(--mp-on-accent-light), var(--mp-on-accent-dark));
-  /* The accent as text or an icon straight on glass. A strong accent alone is too close to grey glass, so it
-     is mixed with the text colour: any accent stays readable. */
-  --mp-accent-ink: color-mix(in srgb, var(--mp-accent) 45%, var(--mp-fg));
-  /* Behind a selected row. */
-  --mp-accent-bg: color-mix(in srgb, var(--mp-accent) 20%, transparent);
+  /* For links. */
+  --mp-accent-ink: light-dark(var(--mp-accent-ink-light), var(--mp-accent-ink-dark));
+  /* For icons, sliders, the edge of a chosen card, and round what the accent fills. */
+  --mp-accent-mark: light-dark(var(--mp-accent-mark-light), var(--mp-accent-mark-dark));
+  /* Behind a chosen row; text on it is --mp-fg. */
+  --mp-accent-bg: light-dark(
+    color-mix(in srgb, var(--mp-accent-light) var(--mp-accent-row-light), transparent),
+    color-mix(in srgb, var(--mp-accent-dark) var(--mp-accent-row-dark), transparent)
+  );
   --mp-focus: var(--mp-fg);
   /* The other half of a focus ring that lies straight on the map. */
   --mp-focus-rim: var(--mp-tint);
@@ -76,7 +90,7 @@
   /* ---- Parts inside a surface: plain tints, never glass in glass ---- */
   --mp-well: light-dark(rgb(20 26 36 / 0.09), rgb(0 0 0 / 0.26));
   --mp-well-line: transparent; /* its edge, for when the tint is not there to show it */
-  --mp-hover: light-dark(rgb(20 26 36 / 0.08), rgb(255 255 255 / 0.14));
+  --mp-hover: light-dark(rgb(20 26 36 / 0.08), rgb(255 255 255 / 0.08));
   --mp-line: light-dark(rgb(20 26 36 / 0.16), rgb(255 255 255 / 0.18));
   /* The edge of a field: it is what shows that there is one. */
   --mp-field-line: light-dark(#59616d, rgb(255 255 255 / 0.62));
@@ -160,6 +174,7 @@
   --mp-fg: light-dark(#000000, #ffffff);
   --mp-fg-muted: var(--mp-fg);
   --mp-accent-ink: var(--mp-fg);
+  --mp-accent-mark: var(--mp-fg);
   --mp-warn: light-dark(#4d3000, #ffe2a6);
   --mp-error: light-dark(#7a0c06, #ffdad6);
   --mp-well: transparent;

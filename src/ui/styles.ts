@@ -93,7 +93,7 @@ const controlStyles = css`
   .btn.primary {
     background: var(--mp-accent);
     color: var(--mp-on-accent);
-    border-color: transparent;
+    border-color: var(--mp-accent-mark);
   }
   .visually-hidden {
     position: absolute !important;
@@ -159,7 +159,7 @@ const controlStyles = css`
     color: var(--mp-fg);
   }
   input[type="range"] {
-    accent-color: var(--mp-accent);
+    accent-color: var(--mp-accent-mark);
     min-block-size: 24px;
   }
   /* Drawn here: the edge that a browser gives them is too weak on dark glass. */
@@ -178,7 +178,7 @@ const controlStyles = css`
     border-radius: 50%;
   }
   input:is([type="checkbox"], [type="radio"]):checked {
-    border-color: var(--mp-accent-ink);
+    border-color: var(--mp-accent-mark);
     background: var(--mp-accent);
   }
   input:is([type="checkbox"], [type="radio"]):checked::before {

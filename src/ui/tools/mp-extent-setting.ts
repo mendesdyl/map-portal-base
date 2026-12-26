@@ -223,7 +223,7 @@ export class MpExtentSetting extends MpElement {
       }
       .actions .btn[aria-pressed="true"] {
         background: var(--mp-accent-bg);
-        border-color: var(--mp-accent-ink);
+        border-color: var(--mp-accent-mark);
       }
       [role="status"] {
         margin: 4px 0 0;

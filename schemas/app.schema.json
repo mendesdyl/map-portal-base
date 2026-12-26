@@ -254,15 +254,23 @@
           "properties": {
             "accent": {
               "$ref": "#/$defs/themeColours",
-              "description": "Buttons, the selected day and counts. The text on it is black or white, whichever reads better; text and icons in this colour are mixed with the text colour so they stay readable on glass."
+              "description": "Any colour. It fills buttons, the selected day and counts, with text in black or white, whichever reads better. Links, icons and sliders take it too where it can be read on the glass, and otherwise the nearest darker or lighter shade that can (src/core/look.ts)."
             },
             "tint": {
               "type": "object",
               "additionalProperties": false,
-              "description": "The colour of the glass. Text must stay readable on it over any map, so it is near white for light (every part f8 to ff) and near black for dark (every part 00 to 18).",
+              "description": "The colour of the glass.",
               "properties": {
-                "light": { "type": "string", "pattern": "^#([fF][89a-fA-F]){3}$" },
-                "dark": { "type": "string", "pattern": "^#(0[0-9a-fA-F]|1[0-8]){3}$" }
+                "light": {
+                  "type": "string",
+                  "pattern": "^#([fF][89a-fA-F]){3}$",
+                  "description": "The light glass is nearly white, #f8f8f8 to #ffffff, so that text can be read on it over any map."
+                },
+                "dark": {
+                  "type": "string",
+                  "pattern": "^#(0[0-9a-fA-F]|1[0-8]){3}$",
+                  "description": "The dark glass is nearly black, #000000 to #181818, so that text can be read on it over any map."
+                }
               }
             }
           }
@@ -424,9 +432,14 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "light": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
-        "dark": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        "light": { "$ref": "#/$defs/colour" },
+        "dark": { "$ref": "#/$defs/colour" }
       }
+    },
+    "colour": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "A colour is written as # and six digits (0 to 9, a to f)."
     },
     "id": {
       "type": "string",

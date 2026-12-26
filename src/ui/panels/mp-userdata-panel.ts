@@ -446,7 +446,7 @@ export class MpUserDataPanel extends UserDataElement {
         font-size: 13px;
       }
       .wrap.over {
-        outline: 3px dashed var(--mp-accent-ink);
+        outline: 3px dashed var(--mp-accent-mark);
         outline-offset: -3px;
       }
       .pad {
@@ -552,8 +552,8 @@ export class MpUserDataPanel extends UserDataElement {
         block-size: 24px;
       }
       input:checked + .face {
-        border-color: var(--mp-accent-ink);
-        box-shadow: 0 0 0 2px var(--mp-accent-ink);
+        border-color: var(--mp-accent-mark);
+        box-shadow: 0 0 0 2px var(--mp-accent-mark);
         background: var(--mp-accent-bg);
       }
       input:focus-visible + .face,
@@ -602,8 +602,7 @@ export class MpUserDataPanel extends UserDataElement {
       }
       .btn[aria-pressed="true"] {
         background: var(--mp-accent-bg);
-        border-color: var(--mp-accent-ink);
-        color: var(--mp-accent-ink);
+        border-color: var(--mp-accent-mark);
       }
       ul {
         list-style: none;

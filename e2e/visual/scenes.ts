@@ -2,6 +2,8 @@
 import { expect, type Page } from "@playwright/test";
 import type { LookConfig } from "../../src/core/types";
 import type { AppContext } from "../../src/index";
+import { lookTokens } from "../../src/core/look";
+import { ACCENTS } from "../fixtures/accents";
 import { RECENT } from "../fixtures/layers";
 import {
   editConfig,
@@ -37,15 +39,18 @@ export type Backdrop = keyof typeof BACKDROPS;
 export const backdrops = Object.keys(BACKDROPS) as Backdrop[];
 const clear = makePng(256, () => [0, 0, 0, 0]);
 
-/** What a portal might set: nothing (the base's own blue), or a warm orange with the greyest tints that the schema allows. */
-export const LOOKS: Record<"base" | "warm", LookConfig | undefined> = {
+/** The greyest tints that the schema allows: on these everything is hardest to read. */
+const GREYEST = { light: "#f8f8f8", dark: "#181818" };
+/** What a portal might set: nothing (the base's own blue), or an accent of its own. */
+export const LOOKS: Record<string, LookConfig | undefined> = {
   base: undefined,
-  warm: {
-    accent: { light: "#a63c00", dark: "#ff9d4d" },
-    tint: { light: "#f8f8f8", dark: "#181818" },
-  },
+  ...Object.fromEntries(
+    Object.entries({ "greyest blue": { light: "#005ea2", dark: "#4cc2ff" }, ...ACCENTS }).map(([name, c]) => [
+      name,
+      { accent: typeof c === "string" ? { light: c, dark: c } : c, tint: GREYEST },
+    ]),
+  ),
 };
-export type Look = keyof typeof LOOKS;
 
 /**
  * What a failing test here leaves behind: the steps, the page at each step, and a last picture. No film strip: over the
@@ -61,7 +66,8 @@ type Window_ = { __mp: AppContext };
 const shown = new WeakMap<Page, Backdrop>();
 
 export interface Scene {
-  look?: Look;
+  /** One of LOOKS. */
+  look?: string;
   /** Size of the portal in the page; without it, it fills the page. */
   box?: [width: number, height: number];
   /** Address fields for the layers. */
@@ -125,6 +131,12 @@ const mapShows = (page: Page): Promise<Backdrop> =>
     if (colours.size > 2) return "busy";
     return (colours.has("0,0,0") ? "black" : "white") as "black" | "white";
   });
+
+/** Another of LOOKS, without loading the page again. */
+export const setLook = (page: Page, look: string) =>
+  page.locator(".mp-portal").evaluate((el, tokens) => {
+    for (const [name, value] of Object.entries(tokens)) el.style.setProperty(name, value);
+  }, lookTokens(LOOKS[look]));
 
 export type Surface = "glass" | "solid" | "contrast";
 /** Choose the mode as the Display settings do. e2e/display.spec.ts has the system. */

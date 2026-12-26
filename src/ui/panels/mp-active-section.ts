@@ -312,16 +312,16 @@ export class MpActiveSection extends UserDataElement {
         min-inline-size: 0;
       }
       li.sel {
-        border-color: var(--mp-accent-ink);
+        border-color: var(--mp-accent-mark);
       }
       li[data-dragging] {
         opacity: 0.5;
       }
       li[data-drop="before"] {
-        box-shadow: 0 -3px 0 var(--mp-accent-ink);
+        box-shadow: 0 -3px 0 var(--mp-accent-mark);
       }
       li[data-drop="after"] {
-        box-shadow: 0 3px 0 var(--mp-accent-ink);
+        box-shadow: 0 3px 0 var(--mp-accent-mark);
       }
       .handle {
         touch-action: none;

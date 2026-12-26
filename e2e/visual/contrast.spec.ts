@@ -1,18 +1,18 @@
-// WCAG 2.1 AA, measured on the pixels that are drawn: every line of text and every icon of every surface, over a black,
-// a white and a busy map, light and dark, with the base's accent and with a warm one.
+// WCAG 2.1 AA, measured on the pixels that are drawn: every line of text, icon and slider of every surface, over a black,
+// a white and a busy map, light and dark, at rest and pointed at, with the base's accent and with hard ones.
 import { expect, test, type Page } from "@playwright/test";
-import { marks, strip } from "./page";
+import { hoverAll, marks, strip } from "./page";
 import { inkContrast, readPng, type Box } from "./pixels";
 import {
   backdrops,
   LOOKS,
+  openScene,
   openView,
   REPORT,
   setBackdrop,
+  setLook,
   setMode,
   VIEWS,
-  type Look,
-  type Surface,
 } from "./scenes";
 
 const SCALE = 2;
@@ -47,39 +47,108 @@ async function measure(page: Page): Promise<Finding[]> {
   });
 }
 
-const looks = Object.keys(LOOKS) as Look[];
 const themes = ["light", "dark"] as const;
+type Theme = (typeof themes)[number];
+/** Text is dark on light glass, so the black map is the hard one there, and the white one for dark glass. */
+const HARDEST = { light: "black", dark: "white" } as const;
+
+/** Collects what is too weak over the views of one test, and the least of each kind for the report. */
+function collect() {
+  const low: string[] = [];
+  const least: Record<string, number> = {};
+  return {
+    async add(page: Page, where: string) {
+      const found = await measure(page);
+      expect(found.length, "lines of text and icons measured").toBeGreaterThan(5);
+      for (const f of found)
+        if (f.contrast < f.least) low.push(`${f.contrast.toFixed(2)} of ${f.least}: ${f.name} (${where})`);
+      for (const need of [4.5, 3]) {
+        const values = found.filter((f) => f.least === need).map((f) => f.contrast);
+        if (values.length)
+          least[`${where}, ${need === 3 ? "icons" : "text"}`] = Number(Math.min(...values).toFixed(2));
+      }
+    },
+    async done() {
+      const body = JSON.stringify(least, null, 2);
+      await test.info().attach("least contrast", { body, contentType: "application/json" });
+      if (process.env.CONTRAST_LOG) console.log(`LEAST ${test.info().title} ${JSON.stringify(least)}`);
+      expect(low).toEqual([]);
+    },
+  };
+}
 
 for (const [name, view] of Object.entries(VIEWS))
+  for (const theme of themes) {
+    test(`text, icons and sliders: ${name}, ${theme}`, async ({ page }) => {
+      await openView(page, view);
+      const all = collect();
+      await setMode(page, theme, "glass");
+      for (const backdrop of backdrops.filter((b) => b !== HARDEST[theme])) {
+        await setBackdrop(page, backdrop);
+        await all.add(page, `glass over ${backdrop}`);
+      }
+      await setBackdrop(page, HARDEST[theme]);
+      await all.add(page, `glass over ${HARDEST[theme]}`);
+      expect(await hoverAll(page), "styles with a hover").toBeGreaterThan(1);
+      await all.add(page, `glass over ${HARDEST[theme]}, pointed at`);
+      await all.done();
+    });
+
+    test(`text, icons and sliders: ${name}, ${theme}, orange on the greyest glass`, async ({ page }) => {
+      await openView(page, { ...view, look: "orange" });
+      const all = collect();
+      await setMode(page, theme, "glass");
+      for (const backdrop of backdrops) {
+        await setBackdrop(page, backdrop);
+        await all.add(page, `glass over ${backdrop}`);
+      }
+      // What is solid looks the same over every map.
+      for (const surface of ["solid", "contrast"] as const) {
+        await setMode(page, theme, surface);
+        await all.add(page, surface);
+      }
+      await all.done();
+    });
+  }
+
+// The surfaces that show an accent: chosen rows and cards, sliders, links, the chosen day, checkboxes.
+for (const name of ["layers", "description", "palette", "help"])
   for (const theme of themes)
-    for (const look of looks)
-      test(`text and icons: ${name}, ${theme}, ${look} accent`, async ({ page }) => {
-        await openView(page, { ...view, look });
-        const low: string[] = [];
-        const least: Record<string, number> = {};
-        // What is solid looks the same over every map, and its colours are the same for every accent but the accent's.
-        const modes: Surface[] = look === "warm" ? ["glass", "solid", "contrast"] : ["glass"];
-        for (const surface of modes) {
-          await setMode(page, theme, surface);
-          for (const backdrop of surface === "glass" ? backdrops : (["busy"] as const)) {
-            await setBackdrop(page, backdrop);
-            const found = await measure(page);
-            expect(found.length, "lines of text and icons measured").toBeGreaterThan(5);
-            const where = `${surface} over ${backdrop}`;
-            for (const f of found)
-              if (f.contrast < f.least)
-                low.push(`${f.contrast.toFixed(2)} of ${f.least}: ${f.name} (${where})`);
-            for (const need of [4.5, 3]) {
-              const values = found.filter((f) => f.least === need).map((f) => f.contrast);
-              if (values.length)
-                least[`${where}, ${need === 3 ? "icons" : "text"}`] = Number(Math.min(...values).toFixed(2));
-            }
-          }
-        }
-        await test.info().attach("least contrast", {
-          body: JSON.stringify(least, null, 2),
-          contentType: "application/json",
-        });
-        if (process.env.CONTRAST_LOG) console.log(`LEAST ${name} ${theme} ${look} ${JSON.stringify(least)}`);
-        expect(low).toEqual([]);
-      });
+    test(`every accent on the greyest glass: ${name}, ${theme}`, async ({ page }) => {
+      await openView(page, { ...VIEWS[name]!, look: "greyest blue" });
+      await setMode(page, theme, "glass");
+      await setBackdrop(page, HARDEST[theme]);
+      const all = collect();
+      for (const look of Object.keys(LOOKS).filter((l) => l !== "base" && l !== "orange")) {
+        await setLook(page, look);
+        await all.add(page, look);
+      }
+      await all.done();
+    });
+
+/**
+ * The greyest that bare glass and a bare veil get, of 255, on the greyest tint: what the shades of an accent are worked
+ * out from (BEHIND in src/core/look.ts), and with little to spare for the grey text. When this fails because the tint
+ * changed, measure BEHIND again.
+ */
+const DENSITY: Record<Theme, { glass: number; veil: number }> = {
+  light: { glass: 202, veil: 210 },
+  dark: { glass: 92, veil: 70 },
+};
+for (const theme of themes)
+  test(`the glass is as dense as it was measured: ${theme}`, async ({ page }) => {
+    await openScene(page, { look: "greyest blue" });
+    await setMode(page, theme, "glass");
+    await setBackdrop(page, HARDEST[theme]);
+    await strip(page, "ink");
+    const greyest = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      const round = box.height / 2; // its ends
+      const inner = { x: box.x + round, y: box.y + 3, width: box.width - 2 * round, height: box.height - 6 };
+      const { rgb } = await picture(page, inner);
+      return theme === "light" ? Math.min(...rgb) : Math.max(...rgb);
+    };
+    const [glass, veil] = [await greyest("mp-map-tools .tools"), await greyest("mp-readout .readout")];
+    expect(Math.abs(glass - DENSITY[theme].glass), `glass: ${glass}`).toBeLessThan(2);
+    expect(Math.abs(veil - DENSITY[theme].veil), `veil: ${veil}`).toBeLessThan(2);
+  });

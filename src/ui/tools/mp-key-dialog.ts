@@ -224,7 +224,7 @@ export class MpKeyDialog extends LitElement {
       }
       .btn[aria-pressed="true"] {
         background: var(--mp-accent-bg);
-        color: var(--mp-accent-ink);
+        border-color: var(--mp-accent-mark);
       }
       .error {
         color: var(--mp-error);

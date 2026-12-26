@@ -881,7 +881,7 @@ export class MpPaletteWindow extends MpElement {
         background: var(--mp-hover);
       }
       .palette-btn[aria-pressed="true"] {
-        border-color: var(--mp-accent-ink);
+        border-color: var(--mp-accent-mark);
         background: var(--mp-accent-bg);
       }
       .palette-btn .swatch {

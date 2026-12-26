@@ -461,6 +461,8 @@ export class MpInfoDialog extends LitElement {
         border-color: var(--mp-error);
       }
       .marked {
+        --mp-fg-muted: var(--mp-fg);
+        --mp-accent-ink: var(--mp-fg);
         background: var(--mp-accent-bg);
       }
       .why.marked {
