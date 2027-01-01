@@ -19,7 +19,7 @@ import { viewProjection } from "./projection";
 import { distanceToCentre, isUseful, type Box, type FocusView } from "./tilePriority";
 
 /** ol/ViewHint values (the module is not typed for import). */
-const ANIMATING = 0;
+export const ANIMATING = 0;
 const INTERACTING = 1;
 
 interface ImageTileInternals {

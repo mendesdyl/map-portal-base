@@ -108,3 +108,30 @@ test("a view across the date line asks for real tile columns and fills both side
   expect(Math.max(...columns)).toBeLessThan(16); // zoom 4 has 16 columns
   expect([...columns]).toEqual(expect.arrayContaining([0, 15])); // the two sides of the line
 });
+
+test("a failed square is said to be missing at its zoom level, also when the map comes back to it", async ({
+  page,
+}) => {
+  await prepare(page);
+  let asked = 0;
+  // One tile of level 4, north east of the middle.
+  await page.route(/\/Test_Sea_Level\/.*\/4\/6\/8\.png$/, (route) => {
+    asked++;
+    return route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "" });
+  });
+  await openApp(page, "?d=2026-12-10&l=level&v=0,20,4");
+  const missing = page.locator("mp-status").getByText("parts of it could not load (HTTP 500)");
+  await expect(missing).toBeVisible();
+  const zoomTo = (zoom: number) =>
+    page.evaluate((zoom) => {
+      type State = { view: object };
+      const mp = (window as unknown as { __mp: { store: { update(f: (s: State) => State): void } } }).__mp;
+      mp.store.update((s) => ({ ...s, view: { ...s.view, zoom } }));
+    }, zoom);
+  await zoomTo(6);
+  await expect(missing).toHaveCount(0);
+  const before = asked;
+  await zoomTo(4);
+  await expect(missing).toBeVisible();
+  expect(asked, "the map does not ask for it again").toBe(before);
+});

@@ -6,6 +6,7 @@ import type { EventsKey } from "ol/events";
 import type ImageTile from "ol/ImageTile";
 import TileLayer from "ol/layer/Tile";
 import { unByKey } from "ol/Observable";
+import type RenderEvent from "ol/render/Event";
 import XYZ from "ol/source/XYZ";
 import type { TileSourceEvent } from "ol/source/Tile";
 import type Tile from "ol/Tile";
@@ -20,7 +21,7 @@ import { tileSizeOf, type TileCoord } from "../../services/tiling";
 import { whenText } from "../../time/window";
 import type { LayerContext, LayerHandle } from "../registry";
 import { colourer, repaint, type PaintStyle, type PixelDecoder } from "../repaint";
-import { focusTiles, wasCancelled } from "../tileFocus";
+import { ANIMATING, focusTiles, wasCancelled } from "../tileFocus";
 import { tilingOptions } from "../tiling";
 
 /** One tile's picture as the service has it. `url` identifies it, without a key: equal URLs are fetched once. */
@@ -154,12 +155,19 @@ export function repaintedLayer(
   const urlFn = (tc: number[] | null) =>
     tc ? `${spec.hostUrl.split(/[?#{]/)[0]}#${tc.join("/")}` : undefined;
 
-  /** Tiles of this zoom level that the service should have and that failed, by z/x/y, with the reason: they stay empty. */
+  /**
+   * Tiles that the service should have and that failed, with the reason: they stay empty, and the map does not ask for
+   * them again. By the map's level in view when they were asked for, then z/x/y.
+   */
   const holes = new Map<string, string>();
   /** Where each tile asked for is, by its URL. */
   const places = new WeakMap<Tile, string>();
   /** True once a tile of this window and style has come. */
   let came = false;
+  /** The level of the map's own grid in view. Reprojected tiles have levels of their own, several in one view. */
+  let level = -1;
+  /** Whether the last thing looked at was a hole in view, which is then what the status says. */
+  let toldHole = false;
   const aborts = new Set<AbortController>();
   const keyed = keyedBy(ctx, cfg, inst.uid);
   const keyless = new WeakSet<Tile>();
@@ -173,9 +181,7 @@ export function repaintedLayer(
       .slice(url.indexOf("#") + 1)
       .split("/")
       .map(Number) as [number, number, number];
-    places.set(tile, `${z}/${x}/${y}`);
-    // Another zoom level: what failed at the one before is no longer what is shown.
-    for (const place of holes.keys()) if (!place.startsWith(`${z}/`)) holes.delete(place);
+    places.set(tile, `${level}|${z}/${x}/${y}`);
     const image = tile.getImage() as HTMLImageElement;
     const abort = new AbortController();
     aborts.add(abort);
@@ -225,12 +231,37 @@ export function repaintedLayer(
   });
 
   const pending = new Set<Tile>();
-  let loaded = 0;
   let failed = 0;
   const onStart = ({ tile }: TileSourceEvent) => {
     if (pending.size === 0) ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
     pending.add(tile);
     ctx.health?.(inst.uid, "request");
+  };
+  /** Says that a tile is missing at the level in view. False when none is. */
+  const tellHole = () => {
+    const why = [...holes].find(([place]) => place.startsWith(`${level}|`))?.[1];
+    toldHole = why !== undefined;
+    if (!toldHole) return false;
+    const what = came ? "parts of it could not load" : "could not load";
+    ctx.status({ level: "error", text: `${title}: ${what} (${why})`, uid: inst.uid });
+    return true;
+  };
+  /** Follows the map's level. While it animates, that is the one it goes to, whose tiles are asked for. */
+  const onDrawn = ({ frameState }: RenderEvent) => {
+    if (!frameState) return;
+    const { viewState, viewHints } = frameState;
+    const next = viewState.nextResolution;
+    const moving = (viewHints[ANIMATING] ?? 0) > 0 && next !== undefined && Number.isFinite(next);
+    const now = source
+      .getTileGridForProjection(viewState.projection)
+      .getZForResolution(moving ? next : viewState.resolution, source.zDirection);
+    if (now === level) return;
+    level = now;
+    // The map may have every tile here already, and then nothing else says how they are.
+    queueMicrotask(() => {
+      const told = toldHole;
+      if (pending.size === 0 && !tellHole() && told) ctx.clearStatus?.(inst.uid);
+    });
   };
   const onEnd =
     (ok: boolean) =>
@@ -240,19 +271,18 @@ export function repaintedLayer(
         const why = reasons.get(tile);
         if (ok) ctx.health?.(inst.uid, "ok");
         else ctx.health?.(inst.uid, why === null ? "missing" : "fail", why ?? undefined);
-        if (ok) loaded++;
-        else failed++;
+        if (!ok) failed++;
         came ||= ok;
         const place = places.get(tile) ?? "";
         if (!ok && typeof why === "string") holes.set(place, why);
         else holes.delete(place);
       }
       if (pending.size > 0) return;
-      const [why] = holes.values();
-      if (why !== undefined) {
-        const what = came ? "parts of it could not load" : "could not load";
-        ctx.status({ level: "error", text: `${title}: ${what} (${why})`, uid: inst.uid });
-      } else if (failed > 0 && loaded === 0) {
+      // Beside tiles that came, one that the service does not have is no reason to say that there is no data.
+      const none = failed > 0 && !came;
+      failed = 0;
+      if (tellHole()) return;
+      if (none) {
         ctx.status({
           level: "error",
           text: `${title}: No data for ${whenText(shown)}`,
@@ -260,12 +290,12 @@ export function repaintedLayer(
           noData: { layerId: cfg.id, when: shown },
         });
       } else ctx.clearStatus?.(inst.uid);
-      loaded = failed = 0;
     };
   const events: EventsKey[] = [
     source.on("tileloadstart", onStart),
     source.on("tileloadend", onEnd(true)),
     source.on("tileloaderror", onEnd(false)),
+    layer.on("postrender", onDrawn),
   ];
   const unfocus = focusTiles(source, layer, ctx);
 
@@ -279,7 +309,7 @@ export function repaintedLayer(
       if (k === key) return;
       key = k;
       pending.clear();
-      loaded = failed = 0;
+      failed = 0;
       holes.clear();
       came = false;
       // A new key: the renderer asks for new tiles and keeps drawing the old ones until they arrive.
