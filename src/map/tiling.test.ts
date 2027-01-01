@@ -93,6 +93,13 @@ describe("the edges", () => {
   });
 });
 
+it("starts at the first level whose tiles go around the world", () => {
+  const first = (name: string) => tilingOptions(TILINGS[name]!).tileGrid!.getMinZoom();
+  expect(first("degrees, tiles of 288 degrees")).toBe(2); // 288 and 144 degrees do not, 72 do
+  expect(first("degrees, one tile tall")).toBe(0);
+  expect(first("a region in metres")).toBe(0);
+});
+
 it("the address of a tile has the service's own number for its level", () => {
   const url = "https://t.test/{z}/{y}/{x}.png";
   const ask = (t: Tiling, tile: [number, number, number]) => {

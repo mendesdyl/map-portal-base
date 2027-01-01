@@ -240,3 +240,33 @@ test("a service that fails says so on the map and at a click", async ({ page }) 
   await expect(popup.locator(".failed")).toHaveText("asked: the service did not answer (HTTP 500)");
   await expect(popup.getByText("No data at this point")).toHaveCount(0);
 });
+
+// Zoomed all the way out the world is about as wide as the window, and the tiles beside the date line come from its
+// other side. The levels of this grid with tiles of 288 and 144 degrees do not go around the world.
+for (const [width, height, centre] of [
+  [1280, 720, 180],
+  [844, 390, 0],
+] as const) {
+  test.describe(`at the lowest zoom, ${width} by ${height} around ${centre} degrees`, () => {
+    test.use({ viewport: { width, height } });
+    test("every tile is drawn where it belongs", async ({ page, isMobile }) => {
+      test.skip(isMobile, "viewport is set by this test");
+      await openDegrees(page, link([centre, 0, 0], "bare")); // it cannot go so far out, and stops where it can
+      const { center, zoom } = (await portalState(page)).view;
+      const view: View = [center[0], center[1], zoom];
+      const box = await mapBox(page);
+      let looked = 0;
+      // The middle of a ten degree square on the ground.
+      for (const lon of [-175, -115, -65, -5, 25, 115, 175])
+        for (const lat of [-35, 5, 45]) {
+          const near = lon + 360 * Math.round((view[0] - lon) / 360);
+          const at = await pixelOf(page, [near, lat], view);
+          if (at[0] < box.x || at[0] > box.x + box.width || at[1] < box.y || at[1] > box.y + box.height)
+            continue;
+          await expectColour(page, at, groundRgb(lon, lat), `the ground at ${lon}, ${lat}`);
+          looked++;
+        }
+      expect(looked).toBeGreaterThan(12);
+    });
+  });
+}
