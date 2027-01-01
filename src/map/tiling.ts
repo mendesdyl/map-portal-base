@@ -24,7 +24,7 @@ export function tilingOptions(t: Tiling): Pick<Options, "projection" | "tileGrid
   if (!grid) return { projection, tileSize };
   const { extent, origin, levels } = grid;
   const resolutions = resolutionsOf(t, levels);
-  const minZoom = firstAround(t, resolutions);
+  const minZoom = firstAround(t, extent, resolutions);
   return { projection, tileGrid: new TileGrid({ extent, origin, tileSize, resolutions, minZoom }) };
 }
 
@@ -33,9 +33,9 @@ export function tilingOptions(t: Tiling): Pick<Options, "projection" | "tileGrid
  * tiles from the other side of the world, and gets the wrong ones where they do not. A grid that is not as wide as
  * the world has nothing on the other side, and starts at its first level.
  */
-function firstAround(t: Tiling, resolutions: number[]): number {
+function firstAround(t: Tiling, extent: number[], resolutions: number[]): number {
   const [left, , right] = worldOf(t.projection ?? "EPSG:3857").extent;
-  const [west = 0, , east = 0] = t.grid!.extent;
+  const [west = 0, , east = 0] = extent;
   if (east - west < (right - left) * 0.999999) return 0;
   const level = resolutions.findIndex((resolution) => {
     const around = (right - left) / (resolution * tileSizeOf(t));
