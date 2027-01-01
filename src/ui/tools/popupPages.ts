@@ -39,12 +39,14 @@ interface Asked {
   layer: string;
   order: number;
   title: string;
+  /** The hours or days it was asked about; empty for a layer without time. */
+  when?: string;
   state: "loading" | "ready" | "none" | "failed" | "unknown";
 }
 
 /**
- * The lines that account for the services asked: titles still being checked, titles with nothing here, and the
- * failures. A layer that shows something else already (`rows` are the values) is not said to have nothing, and one of
+ * The lines that account for the services asked: titles still being checked, titles with nothing here and the time
+ * that this is about, and the failures. A layer that shows something else already (`rows` are the values) is not said to have nothing, and one of
  * which nobody knows is not mentioned.
  */
 export function accountFor<S extends Asked>(sections: S[], rows: { uid: string }[]) {
@@ -53,10 +55,15 @@ export function accountFor<S extends Asked>(sections: S[], rows: { uid: string }
     ...rows.map((r) => r.uid),
     ...all.filter((s) => s.state !== "none" && s.state !== "unknown").map((s) => s.layer),
   ]);
-  const titles = (list: S[]) => [...new Set(list.map((s) => s.title))];
+  const titles = (list: S[], name = (s: S) => s.title) => [...new Set(list.map(name))];
+  // There may be something on another day.
+  const dated = (s: S) => (s.when ? `${s.title} (${s.when})` : s.title);
   return {
     checking: titles(all.filter((s) => s.state === "loading")),
-    nothingHere: titles(all.filter((s) => s.state === "none" && !shows.has(s.layer))),
+    nothingHere: titles(
+      all.filter((s) => s.state === "none" && !shows.has(s.layer)),
+      dated,
+    ),
     failed: all.filter((s) => s.state === "failed"),
   };
 }

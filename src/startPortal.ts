@@ -31,6 +31,7 @@ import { createSnapshotClient } from "./services/snapshots";
 import { createStatusBus } from "./services/status";
 import { openStorages } from "./services/storage";
 import { createTourState } from "./services/tourState";
+import { createTurns } from "./services/turns";
 import { startUrlSync, stateFromUrl } from "./services/urlSync";
 import { watchWindowLengths } from "./services/windowNotices";
 import type { AppContext } from "./ui/context";
@@ -195,7 +196,10 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     const search = urlSync ? window.location.search : "";
     const fields = registry.urlFields();
     const initial = stateFromUrl(search, defaultState(config), config, undefined, fields);
-    const store = createStore(applyLatestDate(initial, latest, hasDate(search), config));
+    // Whoever changes the state cannot answer for all who follow it, and thrown there an error would reach the console
+    // as it is, with the address it quotes.
+    const listenerBroke = (e: unknown) => report("Something that follows the portal's state", e);
+    const store = createStore(applyLatestDate(initial, latest, hasDate(search), config), listenerBroke);
     if (urlSync) undo.push(startUrlSync(store, config, { fields }));
 
     const status = createStatusBus(5, clean);
@@ -207,9 +211,11 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
       void import("./ui/tools/mp-key-dialog").then((m) => m.openKeyDialog(ctx, service));
     const gate = createKeyGate({ config, store, keys, status, askForKey });
     undo.push(() => gate.dispose());
+    /** For all that asks for data on the map. */
     const say = {
       status: status.push,
       clearStatus: status.clearFor,
+      turns: createTurns(),
     };
     const map = createMap(
       mapEl,
@@ -234,7 +240,12 @@ export async function startPortal(options: PortalOptions): Promise<Portal> {
     undo.push(watchCoverageNotices(store, config, coverage, status, active));
     undo.push(watchWindowLengths(store, config, status, active));
     // My data: the user's own layers (kept in the browser) and the drop target on the map.
-    initUserData(map, { config, ...say, storage: storage.local });
+    initUserData(map, {
+      config,
+      ...say,
+      storage: storage.local,
+      onError: (e) => report("Something that follows My data", e),
+    });
 
     const slots = createSlotIndex(snapshots, {
       lagMinutes: (layerId) => {

@@ -15,7 +15,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { MpElement } from "../base";
 import type { Answer } from "../../core/answer";
 import { resolveFeaturePopup } from "../../core/ui";
-import type { LayerConfig, LayerInstance, LonLat, PopupConfig } from "../../core/types";
+import type { LayerConfig, LayerInstance, LonLat, PopupConfig, When } from "../../core/types";
 import { drawnFeatures, inZoomRange, type HitFeature } from "../../map/featureHits";
 import {
   ask,
@@ -32,7 +32,7 @@ import { formatValue } from "../../map/pointValue";
 import { whenText } from "../../time/window";
 import { serviceOf, sourceUrl } from "../../core/sourceChain";
 import { timeTemplate } from "../../core/steps";
-import { REQUEST_LIMIT_MS, whyNoAnswer } from "../../services/request";
+import { silenceLimit, whyNoAnswer } from "../../services/request";
 import { applyKey, NoKey } from "../../services/serviceKeys";
 import { fetchLive } from "../../services/featureLive";
 import { DEFAULT_TITLE, effectivePopup, resolveCard, type FeatureCard } from "../../services/featurePopup";
@@ -85,6 +85,8 @@ type Section = {
   layer: string;
   order: number;
   title: string;
+  /** What it was asked about; empty for a layer without time. */
+  when: string;
   state: "loading" | "ready" | "none" | "failed" | "unknown";
   /** Why there is no answer. */
   reason?: string;
@@ -123,6 +125,8 @@ function serviceName(config: Parameters<typeof serviceOf>[0], cfg: LayerConfig):
   }
 }
 
+const askedAbout = (cfg: LayerConfig, when: When) => (timeTemplate(cfg.source) ? whenText(when) : "");
+
 export class MpPointPopup extends MpElement {
   static override properties = {
     ...MpElement.properties,
@@ -154,7 +158,6 @@ export class MpPointPopup extends MpElement {
   }
 
   private q: PointQuery | null = null;
-  private off: (() => void) | null = null;
   private abort: AbortController | null = null;
   private onMove = () => this.place();
   private pages: PopupPage[] = [];
@@ -172,11 +175,6 @@ export class MpPointPopup extends MpElement {
   }
 
   protected override updated(_changed: PropertyValues): void {
-    if (this.ctx && !this.q) {
-      this.q = pointQuery(this.ctx.map);
-      this.off = this.q.onPoint((e) => void this.open(e));
-      this.ctx.map.map.on("postrender", this.onMove);
-    }
     // Every update: a page change resizes the box.
     this.place();
     const cur = this.point ? this.pages[this.pageIdx] : undefined;
@@ -189,19 +187,16 @@ export class MpPointPopup extends MpElement {
     }
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    // Listening starts in `updated`. A portal that was moved on the page would not get there by itself.
-    if (this.hasUpdated) this.requestUpdate();
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.off?.();
-    this.ctx?.map.map.un("postrender", this.onMove);
-    this.abort?.abort();
-    document.removeEventListener("keydown", this.onKey, true);
-    this.q = null;
+  protected override follow() {
+    const { map } = this.ctx.map;
+    const q = (this.q = pointQuery(this.ctx.map));
+    map.on("postrender", this.onMove);
+    if (this.point) document.addEventListener("keydown", this.onKey, true);
+    return [
+      q.onPoint((e) => void this.open(e)),
+      () => map.un("postrender", this.onMove),
+      () => document.removeEventListener("keydown", this.onKey, true),
+    ];
   }
 
   private onKey = (e: KeyboardEvent) => {
@@ -307,10 +302,12 @@ export class MpPointPopup extends MpElement {
    * that there is nothing, it stays closed. It closes again when in the end nobody knows whether there is something.
    */
   async open(e: PointEvent): Promise<void> {
-    const { config } = this.ctx;
+    const { config, scope } = this.ctx;
     const abort = new AbortController();
+    // Not when it leaves the page: a portal that is moved goes on, with this box and what it still asks.
+    scope.signal.addEventListener("abort", () => abort.abort(), { once: true, signal: abort.signal });
     const { values, features } = this.asked(e, abort.signal);
-    const limitMs = config.app.fallback?.timeoutMs ?? REQUEST_LIMIT_MS;
+    const limitMs = silenceLimit(config.app);
     const geoms = new Map<string, Geometry | null>();
     const late: { asked: Asked<FeatureProvider>; answer: Promise<FeatureAnswer> }[] = [];
     const sections = features.map((asked) => {
@@ -331,7 +328,7 @@ export class MpPointPopup extends MpElement {
       uid: inst.uid,
       order,
       title: cfg.shortTitle ?? cfg.title,
-      when: timeTemplate(cfg.source) ? whenText(when) : "",
+      when: askedAbout(cfg, when),
       units: cfg.style?.units ?? "",
       from: serviceName(config, cfg),
       state: "loading",
@@ -379,12 +376,22 @@ export class MpPointPopup extends MpElement {
   }
 
   private emptySection(
-    { request: { cfg, inst }, order, key }: Asked<FeatureProvider>,
+    { request: { cfg, inst, when }, order, key }: Asked<FeatureProvider>,
     state: Section["state"],
     reason?: string,
   ): Section {
     const title = cfg.shortTitle ?? cfg.title;
-    return { uid: key, layer: inst.uid, order, title, state, cards: [], ...(reason ? { reason } : {}) };
+    const about = askedAbout(cfg, when);
+    return {
+      uid: key,
+      layer: inst.uid,
+      order,
+      title,
+      when: about,
+      state,
+      cards: [],
+      ...(reason ? { reason } : {}),
+    };
   }
 
   /** What an answer shows. Remembers where the features are. An answer that makes no sense is a failure. */

@@ -10,12 +10,13 @@ import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import type { LayerConfig, SnapshotPointsSource, VectorSymbol } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
 import { readList } from "../../services/errorReport";
+import { silenceLimit } from "../../services/request";
 import type { LegendBuilder } from "../../services/legend";
 import { colorFor } from "../../services/pointClasses";
 import { createLayerData } from "../layerData";
 import type { LayerFactory } from "../registry";
-import { layerLabel, looksLikeHtml } from "./vectorShared";
-import { MISSING, snapshotMissing } from "./snapshotVector";
+import { fetchBytes, layerLabel, looksLikeHtml } from "./vectorShared";
+import { notLoaded, snapshotMissing } from "./snapshotVector";
 
 type PointsCfg = LayerConfig & { source: SnapshotPointsSource };
 
@@ -86,24 +87,25 @@ export const snapshotPointsLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     ...(c.minZoom != null ? { minZoom: c.minZoom } : {}),
     ...(c.maxZoom != null ? { maxZoom: c.maxZoom } : {}),
   });
-  let disposed = false;
+  const ctl = new AbortController();
   const data = createLayerData();
   const all = data.load();
   ctx.status({ level: "busy", text: `Loading ${title}…`, uid: inst.uid });
   void (async () => {
     try {
-      const res = await fetch(ctx.snapshots.url(src.file));
-      const text = await res.text();
-      if (!res.ok || looksLikeHtml(text)) throw new Error("missing");
+      const bytes = await fetchBytes(ctx.snapshots.url(src.file), silenceLimit(ctx.app), ctl.signal);
+      const text = new TextDecoder().decode(bytes);
+      if (looksLikeHtml(text)) throw new Error("missing");
       const features = pointFeatures(JSON.parse(text), src);
-      if (disposed) return;
+      if (ctl.signal.aborted) return;
       source.addFeatures(features);
       all.done();
       ctx.clearStatus?.(inst.uid);
-    } catch {
-      if (disposed) return;
-      all.failed(MISSING);
-      ctx.status({ level: "error", text: `${title}: unavailable. ${MISSING}`, uid: inst.uid });
+    } catch (e) {
+      if (ctl.signal.aborted) return;
+      const { text, why } = notLoaded(title, e);
+      all.failed(why);
+      ctx.status({ level: "error", text, uid: inst.uid });
     }
   })();
   return {
@@ -111,7 +113,7 @@ export const snapshotPointsLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     update() {},
     dataAt: data.dataAt,
     dispose() {
-      disposed = true;
+      ctl.abort();
       data.dispose();
       ctx.clearStatus?.(inst.uid);
       source.dispose();

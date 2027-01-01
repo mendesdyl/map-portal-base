@@ -9,7 +9,6 @@ import { GeometryCollection, LineString, Point, type Geometry } from "ol/geom";
 import ImageLayer from "ol/layer/Image";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
-import { bbox as bboxStrategy } from "ol/loadingstrategy";
 import ImageArcGISRest from "ol/source/ImageArcGISRest";
 import TileArcGISRest from "ol/source/TileArcGISRest";
 import VectorSource from "ol/source/Vector";
@@ -32,12 +31,14 @@ import { classifyArcgisUrl, featureQueryUrl } from "../services/userDataArcgis";
 import { csvToFeatures } from "../services/userDataCsv";
 import { exportFileName, toGeoJson, toKml, type ExportLayer } from "../services/userDataExport";
 import { iconDataUrl } from "../services/userDataIcon";
-import { whyNoAnswer } from "../services/request";
+import { fetchWithin, isSilence, silenceLimit } from "../services/request";
 import type { StatusMessage } from "../services/status";
+import { createTurns, type Turns } from "../services/turns";
 import { createUserData, type UserData, type UserLayer } from "../services/userDataStore";
+import { createAreaLoads, type AreaLoads } from "./areaLoads";
 import type { MapApi } from "./createMap";
 import { fitToVisible } from "./fitView";
-import { createLayerData, setDataAt, type LayerData } from "./layerData";
+import { setDataAt } from "./layerData";
 import { drawingActive } from "./pointQuery";
 import { perMap } from "./perMap";
 
@@ -94,6 +95,10 @@ export interface UserDataDeps {
   status: (m: StatusMessage) => void;
   clearStatus: (uid: string) => void;
   storage: Parameters<typeof createUserData>[0];
+  /** Gets what goes wrong in something that follows the user's layers. */
+  onError?: (e: unknown) => void;
+  /** This portal's account of the servers that failed (see areaLoads.ts). */
+  turns?: Turns;
 }
 
 /** Where `initUserData` keeps the tools on the map (see perMap.ts). */
@@ -130,7 +135,7 @@ export function initUserData(api: MapApi, deps: UserDataDeps): UserDataTools | u
 
 function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataConfig): UserDataTools {
   const { app } = deps.config;
-  const data = createUserData(deps.storage, cfg.limits.maxStoredBytes);
+  const data = createUserData(deps.storage, cfg.limits.maxStoredBytes, deps.onError);
 
   // ---------- styles ----------
   const palette = cfg.colors.filter((c) => c.id !== "white").map((c) => c.value);
@@ -196,8 +201,8 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
     layer: TileLayer | ImageLayer<ImageArcGISRest> | VectorLayer<VectorSource>;
     data: UserFeatureCollection | undefined;
     source?: VectorSource;
-    /** What a layer that reads a service has of its data. */
-    loaded?: LayerData;
+    /** Of a layer that reads its features from a service. */
+    loads?: AreaLoads;
   }
   const built = new Map<string, Built>();
   const colourIndex = new Map<string, number>();
@@ -212,21 +217,19 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
   const crossOrigin = (url: string) => (isCorsHost(app, url) ? ("anonymous" as const) : undefined);
 
   /** Read a remote file; when the browser refuses (no CORS), say why. */
-  async function fetchResponse(url: string): Promise<Response> {
-    let res: Response;
+  async function fetchFile(url: string): Promise<Uint8Array> {
+    const refused = (e: unknown) => {
+      throw e instanceof TypeError ? new UserDataError(explainFetchError(e, url)) : e;
+    };
     try {
-      res = await fetch(url, { signal: scope.signal });
+      const { res, bytes } = await fetchWithin(silenceLimit(app), url, scope.signal).catch(refused);
+      if (!res.ok) throw new UserDataError(`The server answered HTTP ${res.status} for ${url}.`);
+      return await bytes();
     } catch (e) {
-      if (scope.signal.aborted) throw e;
-      throw new UserDataError(explainFetchError(e, url));
+      if (!isSilence(e)) throw e;
+      throw new UserDataError(`The server did not answer (${(e as Error).message}).`);
     }
-    if (!res.ok) {
-      const cause = `HTTP ${res.status}`; // enough where the address is known, or too long to read
-      throw new UserDataError(`The server answered ${cause} for ${url}.`, { cause });
-    }
-    return res;
   }
-  const fetchText = async (url: string) => (await fetchResponse(url)).text();
 
   function build(l: UserLayer): Built | null {
     const base = baseColour(l.id);
@@ -247,46 +250,43 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
     if (!l.url) return null;
     const url = l.url;
     if (l.kind === "arcgis-features") {
-      const loaded = createLayerData();
-      const source = new VectorSource({
-        strategy: bboxStrategy,
-        loader: (extent, _res, projection, success, failure) => {
+      const loads = createAreaLoads({
+        title: l.title,
+        uid: uidOf(l.id),
+        address(extent, _resolution, projection) {
           const ll = transformExtent(extent, projection, "EPSG:4326").map((v, i) =>
             i % 2 === 0 ? Math.max(-180, Math.min(180, v)) : Math.max(-90, Math.min(90, v)),
           ) as [number, number, number, number];
-          const q = featureQueryUrl({ serviceUrl: url, layerId: l.layerId ?? 0 }, ll, cfg.limits.maxFeatures);
-          const here = loaded.load(extent);
-          report(l.id, "busy", `Loading ${l.title}…`);
-          fetchText(q)
-            .then((text) => {
-              const doc = JSON.parse(text) as {
-                exceededTransferLimit?: boolean;
-                properties?: { exceededTransferLimit?: boolean };
-              };
-              checkGeoJson(doc);
-              const fs = GJ.readFeatures(doc, { featureProjection: projection });
-              source.addFeatures(fs);
-              success?.(fs);
-              if (doc.exceededTransferLimit || doc.properties?.exceededTransferLimit)
-                here.failed(`only the first ${fs.length} features here are shown`);
-              else here.done();
-              deps.clearStatus(uidOf(l.id));
-            })
-            .catch((e: unknown) => {
-              failure?.();
-              here.failed(whyNoAnswer((e as Error | undefined)?.cause ?? e));
-              report(l.id, "error", `${l.title}: ${e instanceof Error ? e.message : String(e)}`);
-            });
+          return featureQueryUrl({ serviceUrl: url, layerId: l.layerId ?? 0 }, ll, cfg.limits.maxFeatures);
         },
+        read(answer, projection) {
+          const doc = JSON.parse(answer) as {
+            exceededTransferLimit?: boolean;
+            properties?: { exceededTransferLimit?: boolean };
+          };
+          checkGeoJson(doc);
+          const features = GJ.readFeatures(doc, { featureProjection: projection });
+          return {
+            features,
+            part: Boolean(doc.exceededTransferLimit || doc.properties?.exceededTransferLimit),
+          };
+        },
+        unreachable: explainFetchError,
+        limitMs: silenceLimit(app),
+        turns: deps.turns ?? createTurns(),
+        status: deps.status,
+        clearStatus: deps.clearStatus,
       });
+      loads.show(l.visible);
+      const { source } = loads;
       const layer = new VectorLayer({
         source,
         zIndex: Z,
         style: styleFor(base, false),
         properties: { role: ROLE, claimsClicks: true, userLayerId: l.id, uid: uidOf(l.id) },
       });
-      setDataAt(layer, loaded.dataAt);
-      return { layer, data: undefined, source, loaded };
+      setDataAt(layer, loads.dataAt);
+      return { layer, data: undefined, source, loads };
     }
     const params = l.layerId !== undefined ? { LAYERS: `show:${l.layerId}` } : {};
     const co = crossOrigin(url);
@@ -308,7 +308,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
       if (!ids.has(id) || (l && l.kind === "geojson" && l.data !== b.data)) {
         map.removeLayer(b.layer);
         built.delete(id);
-        b.loaded?.dispose();
+        b.loads?.dispose();
         deps.clearStatus(uidOf(id));
       }
     }
@@ -321,6 +321,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
         map.addLayer(b.layer);
       }
       b.layer.setVisible(l.visible);
+      b.loads?.show(l.visible);
     }
   }
   data.store.subscribe(sync);
@@ -332,8 +333,8 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
 
   async function fromKml(bytes: Uint8Array): Promise<UserFeatureCollection> {
     const { kmlText, parseKml } = await import("./sources/vectorParse");
-    const feats = parseKml(kmlText(bytes));
-    if (!feats) throw new Error("it only links to other files, which are not read");
+    const { features: feats, unread } = parseKml(kmlText(bytes));
+    if (unread) throw new Error(`it ${unread}`);
     const flat: Feature[] = [];
     for (const f of feats) {
       const g = f.getGeometry();
@@ -451,7 +452,7 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
           });
           return { ok: true, title: svc.title, message: note };
         }
-        const res = new Uint8Array(await (await fetchResponse(url)).arrayBuffer());
+        const res = await fetchFile(url);
         const name = new URL(url).pathname.split("/").pop() || url;
         const r = await ingestBytes(name, res);
         const title = titleFromName(url);

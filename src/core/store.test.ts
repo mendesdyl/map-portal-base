@@ -95,16 +95,38 @@ describe("createStore", () => {
     });
   });
 
+  it("gives the errors to who asked for them, and then throws none", () => {
+    const broke = vi.fn();
+    const s = createStore({ n: 1 }, broke);
+    const own = new Error("no such layer");
+    const off = s.subscribe(() => {
+      throw own;
+    });
+    s.update(() => ({ n: 2 }));
+    expect(broke.mock.calls).toEqual([[own]]);
+    off();
+    s.subscribe((next) => s.update(() => ({ n: next.n + 1 })));
+    s.update(() => ({ n: 3 }));
+    expect(broke.mock.lastCall).toEqual([
+      expect.objectContaining({ message: expect.stringContaining("keep changing") }),
+    ]);
+    expect(() =>
+      s.update(() => {
+        throw own;
+      }),
+    ).toThrow(own); // a mistake in the update itself is its caller's
+  });
+
   it("ends with an error when two listeners keep correcting each other, and works again after it", () => {
     const s = createStore({ n: 0 });
     let calls = 0;
     const wants = (n: number) => () => {
-      if (++calls > 5000) throw new Error("this never ends");
+      if (++calls > 50_000) throw new Error("this never ends");
       s.update((x) => (x.n === n ? x : { n }));
     };
     const offs = [s.subscribe(wants(1)), s.subscribe(wants(2))];
     expect(() => s.update(() => ({ n: 3 }))).toThrow(/keep changing/);
-    expect(calls).toBeLessThan(500);
+    expect(calls).toBeLessThan(5000);
     for (const off of offs) off();
     const last = s.get();
     const heard = vi.fn();
@@ -121,6 +143,15 @@ describe("createStore", () => {
     s.update(() => ({ n: 1 }));
     expect(heard).toHaveBeenCalledTimes(50);
     expect(s.get()).toEqual({ n: 50 });
+  });
+
+  it("lets one listener make many changes for one", () => {
+    const s = createStore({ n: 0, done: 0 });
+    s.subscribe((next, prev) => {
+      if (next.n !== prev.n) for (let i = 0; i < 500; i++) s.update((x) => ({ ...x, done: x.done + 1 }));
+    });
+    expect(() => s.update((x) => ({ ...x, n: 1 }))).not.toThrow();
+    expect(s.get().done).toBe(500);
   });
 
   it("unsubscribes", () => {

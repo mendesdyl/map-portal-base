@@ -78,11 +78,9 @@ export class MpDatebar extends MpElement {
   private reveal = false;
   /** Uids of the sub-daily layers last seen (null before the first look), to notice one being added. */
   private subUids: string[] | null = null;
-  private offHeight: (() => void) | null = null;
   private ready = false;
   /** The last window that was no range: clearing From goes back to it. */
   private beforeRange: When | null = null;
-  private unsubSlots: (() => void) | null = null;
 
   constructor() {
     super();
@@ -94,13 +92,17 @@ export class MpDatebar extends MpElement {
     this.collapsed = isCollapsed(this.pref, this.compact, this.peek, this.reveal);
   }
 
-  private watchHeight(): void {
-    const least = resolveUi(this.ctx.config.app).dateBarCollapseHeight;
-    this.offHeight = watchHeight(this.ctx.scope, (height) => {
-      this.compact = height < least;
-      if (!this.compact) this.peek = false;
-      this.syncCollapsed();
-    });
+  protected override follow() {
+    const { config, scope, slots } = this.ctx;
+    const least = resolveUi(config.app).dateBarCollapseHeight;
+    return [
+      watchHeight(scope, (height) => {
+        this.compact = height < least;
+        if (!this.compact) this.peek = false;
+        this.syncCollapsed();
+      }),
+      slots.subscribe(() => this.requestUpdate()),
+    ];
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
@@ -109,8 +111,7 @@ export class MpDatebar extends MpElement {
       this.ready = true;
       this.fromOpen = initialFromOpen(this.state.when, this.lengths().length > 0);
       this.pref = readCollapsed(this.ctx.storage.local);
-      this.watchHeight();
-      this.unsubSlots = this.ctx.slots.subscribe(() => this.requestUpdate());
+      this.syncCollapsed();
     }
     if (this.ctx) {
       if (!isRange(this.state.when)) this.beforeRange = this.state.when;
@@ -218,11 +219,6 @@ export class MpDatebar extends MpElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKey);
-    this.offHeight?.();
-    this.offHeight = null;
-    this.unsubSlots?.();
-    this.unsubSlots = null;
-    this.ready = false;
   }
 
   private onKey = (e: KeyboardEvent) => {

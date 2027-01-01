@@ -26,6 +26,15 @@ import "./tools/mp-userdata-popup";
 import "./mp-status";
 import "./mp-nodata-notice";
 
+/** Calls `fn` for every element in `el`, also in what its parts draw. */
+function eachPart(el: Element, fn: (part: Element) => void): void {
+  for (const side of [el, el.shadowRoot])
+    for (const part of side?.querySelectorAll("*") ?? []) {
+      fn(part);
+      if (part.shadowRoot) eachPart(part, fn);
+    }
+}
+
 export class MpApp extends MpElement implements Shell {
   static override properties = {
     ...MpElement.properties,
@@ -68,7 +77,6 @@ export class MpApp extends MpElement implements Shell {
 
   /** Last rendered panel counts, so a state change only re-renders the shell when a count moved. */
   private counts = new Map<string, number | null>();
-  private offCounts: (() => void)[] = [];
 
   // The shell re-renders on its own state, and when a panel's count changes; children subscribe themselves.
   protected override watches(next: AppState): boolean {
@@ -122,9 +130,6 @@ export class MpApp extends MpElement implements Shell {
     this.railRo = null;
     this.room?.stop();
     this.room = null;
-    this.offCounts.forEach((f) => f());
-    this.offCounts = [];
-    this.initialised = false;
     window.removeEventListener("resize", this.placeCaret);
     window.removeEventListener("keydown", this.onKey);
   }
@@ -138,20 +143,23 @@ export class MpApp extends MpElement implements Shell {
     this.drawer = shown ? (shown.placement === "bottom" ? "bottom" : "top") : null;
   }
 
+  /** Counts that live outside AppState (e.g. the cart) tell the shell when to re-render. */
+  protected override follow() {
+    return this.panels().flatMap((p) => {
+      try {
+        return p.count?.subscribe?.(() => this.requestUpdate(), this.ctx) ?? [];
+      } catch (e) {
+        this.report(p, e);
+        return [];
+      }
+    });
+  }
+
   private start(): void {
     this.initialised = true;
     this.chosen = false;
     // Tell the map layer what floats over it, so zoom-to-fit keeps targets in the clear area.
     this.ctx.map.map.set(COVERS_KEY, this.coveredRects);
-    // Counts that live outside AppState (e.g. the cart) tell the shell when to re-render.
-    for (const p of this.panels()) {
-      try {
-        const off = p.count?.subscribe?.(() => this.requestUpdate(), this.ctx);
-        if (off) this.offCounts.push(off);
-      } catch (e) {
-        this.report(p, e);
-      }
-    }
     const id = resolveUi(this.ctx.config.app).defaultPanel;
     // In a narrow portal the drawer covers the whole map, so it stays closed until asked for.
     const panel = id && !isNarrow(this.ctx.scope) ? this.panelDef(id) : undefined;
@@ -357,7 +365,7 @@ export class MpApp extends MpElement implements Shell {
     let el = this.panelEls.get(p.id);
     if (!el) {
       el = document.createElement(p.tag);
-      this.hearErrors(p, el);
+      this.hearErrors(p, el, el);
       this.panelEls.set(p.id, el);
     }
     el.ctx = this.ctx;
@@ -366,27 +374,33 @@ export class MpApp extends MpElement implements Shell {
 
   /**
    * A Lit element draws itself again whenever it likes, and an error in that ends up in the browser's console by
-   * itself, with whatever address it quotes. So this listens in where Lit starts to draw. Other elements only have
-   * `updateComplete`, see drawn().
+   * itself, with whatever address it quotes. So this listens in where Lit starts to draw, for the panel and for the
+   * parts in it: they draw themselves after what holds them. Other elements only have `updateComplete`, see drawn().
    */
-  private hearErrors(p: PanelDef, el: PanelElement & { scheduleUpdate?: () => unknown }): void {
+  private hearErrors(p: PanelDef, panel: Element, el: Element & { scheduleUpdate?: () => unknown }): void {
     const draw = el.scheduleUpdate;
-    if (typeof draw !== "function") return;
+    if (typeof draw !== "function" || this.heard.has(el)) return;
+    this.heard.add(el);
     let broken = false;
     const stop = (e: unknown) => {
       broken = true;
-      this.cannotShow(p, e);
+      // Another part of it broke already: by now the panel may be there again, a new one.
+      if (this.panelEls.get(p.id) !== panel) this.report(p, e);
+      else this.cannotShow(p, e);
     };
+    const drew = () => eachPart(el, (part) => this.hearErrors(p, panel, part));
     el.scheduleUpdate = () => {
       if (broken) return;
       try {
         const done = draw.call(el);
-        return done instanceof Promise ? done.catch(stop) : done;
+        if (done instanceof Promise) return done.then(drew, stop);
+        drew();
       } catch (e) {
         stop(e);
       }
     };
   }
+  private heard = new WeakSet<Element>();
 
   /** Start fetching a lazy panel's code when its button is hovered or focused, so the click feels instant. */
   private preload(p: PanelDef): void {

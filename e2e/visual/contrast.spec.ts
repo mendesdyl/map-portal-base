@@ -2,16 +2,18 @@
 // a white and a busy map, light and dark, at rest and pointed at, with the base's accent and with hard ones.
 import { expect, test, type Page } from "@playwright/test";
 import { hoverAll, marks, strip } from "./page";
-import { inkContrast, readPng, type Box } from "./pixels";
+import { inkContrast, readPng, ringContrast, type Box } from "./pixels";
 import {
   backdrops,
   LOOKS,
+  openPanel,
   openScene,
   openView,
   REPORT,
   setBackdrop,
   setLook,
   setMode,
+  status,
   VIEWS,
 } from "./scenes";
 
@@ -152,3 +154,56 @@ for (const theme of themes)
     expect(Math.abs(glass - DENSITY[theme].glass), `glass: ${glass}`).toBeLessThan(2);
     expect(Math.abs(veil - DENSITY[theme].veil), `veil: ${veil}`).toBeLessThan(2);
   });
+
+test.describe("more messages than fit, and no place for a count of them", () => {
+  /** Two failures under an open panel. The first is seen, and part of the second. */
+  async function crowd(page: Page) {
+    await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
+    await page.setViewportSize({ width: 568, height: 232 });
+    await openScene(page, { layers: "&l=sst-mur&l=level&l=cities" });
+    await page.keyboard.press("Escape");
+    await openPanel(page, "Layers");
+    for (const name of ["Lakes", "Ports"])
+      await status(page, { level: "error", text: `${name}: could not load`, uid: name, action: 1 });
+    await page.mouse.move(1, 1);
+    await expect(page.locator("mp-status")).toHaveAttribute("data-sign", "edge");
+  }
+  /** What a rule for the sign changes on the lower edge of the list, as a contrast. null: nothing. */
+  async function without(page: Page, rule: string, measured = inkContrast) {
+    const list = page.locator("mp-status .list");
+    const { x, y, width, height } = (await list.boundingBox())!;
+    const edge = { x, y: y + height - 12, width, height: 12 };
+    const on = await picture(page);
+    const style = await list.evaluateHandle((el, css) => {
+      const added = document.createElement("style");
+      added.textContent = `.box::before, .box::after { ${css} !important }`;
+      return el.getRootNode().appendChild(added);
+    }, rule);
+    const off = await picture(page);
+    await style.evaluate((el) => (el as Element).remove());
+    return measured(on, off, edge, SCALE);
+  }
+
+  for (const theme of themes)
+    test(`the shade on the edge is seen over every map, ${theme}`, async ({ page }) => {
+      await crowd(page);
+      for (const surface of ["glass", "solid", "contrast"] as const) {
+        await setMode(page, theme, surface);
+        for (const backdrop of backdrops) {
+          await setBackdrop(page, backdrop);
+          const where = `${surface} over ${backdrop}`;
+          expect(
+            await without(page, "background-image: none"),
+            `the shade on its strip, ${where}`,
+          ).toBeGreaterThan(3);
+          expect(await without(page, "content: none"), `it is drawn, ${where}`).not.toBeNull();
+        }
+      }
+    });
+
+  test("there is a line in the system's own colours", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await crowd(page);
+    expect(await without(page, "content: none", ringContrast)).toBeGreaterThan(3);
+  });
+});
