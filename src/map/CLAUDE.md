@@ -1,6 +1,7 @@
 # src/map: OpenLayers
 
-- The view is EPSG:3857. `createMap` wires view ⇄ store (`moveend` → `setView`; store → `view.animate`).
+- The view's projection comes from `viewProjection` (`projection.ts`); never write a code like EPSG:3857 where it
+  belongs. `createMap` wires view ⇄ store (`moveend` → `setView`; store → `view.animate`).
 - **Layer families are factories by `source.type`** (types in `registry.ts`). A built-in family is a
   `sources/<family>.ts` that exports its factory, listed in `src/features/standardSources.ts` with its
   traits, legend, availability check and identify provider. A portal's own family is a feature of that

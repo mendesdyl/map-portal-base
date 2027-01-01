@@ -71,6 +71,7 @@ part out or bring its own under the same name.
 | `liveReader(name, read)`         | how to read a service's latest reading, for layers that name it in `popup.live.parser`     |
 | `tool(tool)`                     | a button over the map, or with `scope: "layer"` a button on every layer that it applies to |
 | `panel(panel)`                   | a drawer panel with its rail button                                                        |
+| `timeControl(control)`           | what stands in the place of the date bar, for example a timeline; one in a portal          |
 | `urlField(field)`                | one more value per layer in the link                                                       |
 
 A name or shortcut that is taken is an error that names both features. A layer whose source type nobody brought gets a message,
@@ -164,6 +165,20 @@ flowchart LR
 
 Adding a layer is JSON. Adding a new family means a feature that brings the source type. Never branch on a layer id.
 
+## The projection
+
+The map is drawn in `app.json` `map.projection`: `EPSG:3857` (Web Mercator) unless given, or `EPSG:4326`. `viewProjection`
+(`src/map/projection.ts`) is the one place that hands it out, and `src/core/projection.ts` says the same for code without
+OpenLayers; a test holds the two together. Places in the state, in links, in config and in files are always longitude and
+latitude.
+
+A zoom level is as wide in both: at zoom 0 the world is 256 px wide, so a pixel at zoom `z` is `360 / 256 / 2^z` degrees in
+`EPSG:4326`, and the same link shows about the same area at the equator. Away from it a pixel in degrees keeps its height on
+the ground and shrinks only in width, which is why tolerances are worked out from `groundPixel`.
+
+Tiles keep their own grid: a source names its `projection`, `tileSize` and `grid`, and OpenLayers reprojects what is not in
+the map's projection. The config check refuses a grid that cannot fit its projection and mentions tiles that are reprojected.
+
 ## Time
 
 The state has one window of time, `state.when`, and nothing else says a date:
@@ -216,6 +231,11 @@ day, and vector and point layers. The app reads them through `src/services/snaps
 by hand; a site that needs fresh ones adds a job that writes them ([formats](public/snapshots/README.md)).
 
 ## UI and extension points
+
+**Time control.** A feature may bring one control that stands in the place of the date bar (`PortalApi.timeControl`). It reads
+and sets the time only through `state.when`. The portal draws the rest as for the date bar (`src/ui/timeBar.ts`): the surface,
+the pill, the keys `[` and `]`, and its room in a small window. If it cannot be shown, a message says so and the date bar
+stands there instead.
 
 Components extend `MpElement` (`src/ui/base.ts`), receive their portal's context (`src/ui/context.ts`: config, store,
 map, status, registry, shell and the rest) and re-render when `watches(next, prev)` says their state slice changed. What a feature can add is in
