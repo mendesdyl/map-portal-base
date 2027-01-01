@@ -323,6 +323,24 @@ describe("a service that sends only a part", () => {
     expect(said()).toEqual([PART]);
   });
 
+  it("keeps saying so while a part is in view, and not for a layer that is hidden", async () => {
+    answer = () => ok([10, 900], { exceededTransferLimit: true });
+    const { move, show } = draw();
+    await after(1000);
+    // Not a message that passes by: the map would then look complete.
+    expect(status.list()).toMatchObject([{ text: PART, standing: true }]);
+    show(false);
+    await after(1000);
+    expect(said()).toEqual([]);
+    show(true);
+    await after(1000);
+    expect(said()).toEqual([PART]);
+    answer = () => ok([10, 20]);
+    move(NEAR);
+    await after(1000);
+    expect(said()).toEqual([]);
+  });
+
   it("is asked again closer in as often as it takes, but not for moving about", async () => {
     answer = () => ok([10, 900], { exceededTransferLimit: true });
     const { move } = draw();

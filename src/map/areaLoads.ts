@@ -101,10 +101,11 @@ export function createAreaLoads(o: AreaLoadsOptions): AreaLoads {
       return { level: "error", text: `${text.replace(/\.$/, "")}. ${next}` };
     }
     if (view.some(({ state }) => state === "asked")) return { level: "busy", text: `Loading ${o.title}…` };
-    const part = view.find(({ state }) => state === "part");
+    const part = shown ? view.find(({ state }) => state === "part") : undefined;
     return part
       ? {
           level: "info",
+          standing: true, // it stays true: gone, what is drawn would look complete
           text: `${o.title}: showing the first ${part.count} features here; zoom in for the rest`,
         }
       : null;
@@ -249,8 +250,10 @@ export function createAreaLoads(o: AreaLoadsOptions): AreaLoads {
     source,
     dataAt: data.dataAt,
     show(visible) {
-      if (visible && !shown && problem) startAgain();
+      const back = visible && !shown;
       shown = visible;
+      if (back && problem) startAgain();
+      else if (!visible) tell();
     },
     dispose() {
       gone.abort();
