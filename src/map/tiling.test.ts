@@ -86,6 +86,11 @@ describe("the edges", () => {
     expect([0, 1, 2, 3].map((z) => rowsAt(whole, z))).toEqual([1, 2, 3, 5]);
     expect([0, 1, 2].map((z) => rowsAt(TILINGS["degrees, one tile tall"]!, z))).toEqual([1, 2, 4]);
     expect(rowsAt({}, 3)).toBe(8);
+    // Without a grid the world is one tile wide, and in degrees half as high: as many rows as the map counts.
+    const degrees: Tiling = { projection: "EPSG:4326" };
+    const onMap = new XYZ(tilingOptions(degrees)).getTileGrid()!;
+    expect([0, 1, 3].map((z) => rowsAt(degrees, z))).toEqual([1, 1, 4]);
+    expect(onMap.getFullTileRange(3)!.getHeight()).toBe(4);
   });
   it("goes by the grid for the deepest level", () => {
     expect(lastLevel({ ...whole, maxZoom: 3 })).toBe(8);

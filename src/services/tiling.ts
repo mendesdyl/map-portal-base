@@ -27,7 +27,10 @@ export function resolutionsOf(t: Tiling, levels: number): number[] {
 /** Rows of tiles at level `z`, for an address that counts them from the south. */
 export function rowsAt(t: Tiling, z: number): number {
   const { grid } = t;
-  if (!grid) return 2 ** z;
+  if (!grid) {
+    const [left, bottom, right, top] = worldOf(t.projection ?? "EPSG:3857").extent;
+    return Math.max(1, Math.ceil(((top - bottom) / (right - left)) * 2 ** z));
+  }
   const rows = (grid.extent[3] - grid.extent[1]) / ((resolutionsOf(t, z + 1)[z] as number) * tileSizeOf(t));
   return Math.max(1, Math.ceil(Number(rows.toFixed(6))));
 }
