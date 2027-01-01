@@ -288,6 +288,28 @@ describe("a failed tile, which stays an empty square", () => {
     expect(said()).toBe(PARTS);
   });
 
+  it("of a reprojected layer is said one level away too, where the map takes it from its cache", async () => {
+    const { down, said, frame, draw } = onMap({ projection: "EPSG:4326" });
+    down.set("3/2/8", 500);
+    await frame(3);
+    await draw("3/2/8", "3/2/7");
+    await frame(4);
+    expect(said()).toBe(PARTS);
+    await frame(2);
+    expect(said()).toBe(PARTS);
+    await frame(5);
+    expect(said()).toBe("");
+  });
+
+  it("of a layer in the map's projection is said at its own level only", async () => {
+    const { down, said, frame, draw } = onMap();
+    down.set("3/2/2", 500);
+    await frame(3);
+    await draw("3/2/2", "3/2/3");
+    await frame(4);
+    expect(said()).toBe("");
+  });
+
   it("is forgotten with its date and its style", async () => {
     const { handle, down, said, frame, draw } = onMap();
     down.set("2/0/0", 500);

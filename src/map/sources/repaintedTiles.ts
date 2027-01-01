@@ -6,6 +6,7 @@ import type { EventsKey } from "ol/events";
 import type ImageTile from "ol/ImageTile";
 import TileLayer from "ol/layer/Tile";
 import { unByKey } from "ol/Observable";
+import { equivalent } from "ol/proj";
 import type RenderEvent from "ol/render/Event";
 import XYZ from "ol/source/XYZ";
 import type { TileSourceEvent } from "ol/source/Tile";
@@ -20,6 +21,7 @@ import { NoKey } from "../../services/serviceKeys";
 import { tileSizeOf, type TileCoord } from "../../services/tiling";
 import { whenText } from "../../time/window";
 import type { LayerContext, LayerHandle } from "../registry";
+import { viewProjection } from "../projection";
 import { colourer, repaint, type PaintStyle, type PixelDecoder } from "../repaint";
 import { ANIMATING, focusTiles, wasCancelled } from "../tileFocus";
 import { tilingOptions } from "../tiling";
@@ -230,6 +232,13 @@ export function repaintedLayer(
     ...(cfg.maxZoom != null ? { maxZoom: cfg.maxZoom } : {}),
   });
 
+  /**
+   * How many levels from its own a failed tile still counts. OpenLayers takes one from its cache without asking, and
+   * where tiles are reprojected that can be at the next level of the map too. The cost: one level away it may be said
+   * when nothing is missing.
+   */
+  const ownProjection = source.getProjection();
+  const reach = !ownProjection || equivalent(ownProjection, viewProjection(ctx.app)) ? 0 : 1;
   const pending = new Set<Tile>();
   let failed = 0;
   const onStart = ({ tile }: TileSourceEvent) => {
@@ -239,7 +248,7 @@ export function repaintedLayer(
   };
   /** Says that a tile is missing at the level in view. False when none is. */
   const tellHole = () => {
-    const why = [...holes].find(([place]) => place.startsWith(`${level}|`))?.[1];
+    const why = [...holes].find(([place]) => Math.abs(parseInt(place, 10) - level) <= reach)?.[1];
     toldHole = why !== undefined;
     if (!toldHole) return false;
     const what = came ? "parts of it could not load" : "could not load";
