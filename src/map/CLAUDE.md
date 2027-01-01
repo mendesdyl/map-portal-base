@@ -103,6 +103,8 @@ A layer with `fallbacks` in config moves on by itself to the next service that c
 - A handle sees a wrapped context: reports from a replaced handle are dropped, and its `noData` message
   reaches the user only when the whole chain has failed. Then the layer is drawn from its own source
   again, so it can recover.
+- When the whole chain fails, only the layer's own source can have said "no data", and only if none of its requests
+  failed and it was not silent. Otherwise the layer says that it could not load.
 - Each service gets the window that it can show itself. A new one starts at the layer's own source; a palette, range, crop or opacity change does
   not. The layer's own source comes first: it is skipped only for a window it already failed on (the same days and
   length), for windows that start after two it refused (files appear in date order), or altogether once it left two unanswered.

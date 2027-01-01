@@ -144,6 +144,50 @@ describe("ChainRun", () => {
     expect(none.hooks.exhausted).toHaveBeenCalledExactlyOnceWith(null, null, null);
   });
 
+  it("says no data only when the layer's own source did, and none of its requests failed", () => {
+    const end = (own: (t: ReturnType<typeof run>) => void, backup: (t: ReturnType<typeof run>) => void) => {
+      const t = run(cfg(fb()));
+      own(t);
+      backup(t);
+      expect(t.hooks.exhausted).toHaveBeenCalledOnce();
+      const [noData, , failure] = t.hooks.exhausted.mock.lastCall!;
+      return [noData, failure];
+    };
+    const tiles =
+      (...results: ("fail" | "missing")[]) =>
+      (t: ReturnType<typeof run>) => {
+        const r = t.now();
+        for (const result of results) r.health(result, result === "fail" ? "HTTP 500" : undefined);
+      };
+    const broken = tiles("fail", "fail", "fail");
+    const none = tiles("missing", "missing", "missing");
+    const saysNone = (t: ReturnType<typeof run>) => void t.now().status(NO_DATA);
+
+    expect(end(broken, none)).toEqual([null, "HTTP 500"]);
+    expect(end(broken, saysNone)).toEqual([null, "HTTP 500"]);
+    expect(end(tiles("missing", "fail", "fail"), broken)).toEqual([null, "HTTP 500"]);
+    const afterTiles = (t: ReturnType<typeof run>) => {
+      t.now().health("fail", "HTTP 500");
+      saysNone(t);
+    };
+    expect(end(afterTiles, none)).toEqual([null, "HTTP 500"]);
+    const silent = (t: ReturnType<typeof run>) => {
+      t.now().status(BUSY);
+      vi.advanceTimersByTime(1000);
+    };
+    expect(end(silent, none)).toEqual([null, "no answer"]);
+    // What the layer's own source says stands, whatever happens to the others.
+    expect(end(none, broken)).toEqual([null, null]);
+    expect(end(saysNone, broken)).toEqual([NO_DATA, null]);
+  });
+
+  it("says no data only for the layer's own source, also when that one cannot be built", () => {
+    const t = run(cfg(fb()), { throws: [0] });
+    for (let i = 0; i < 3; i++) t.now().health("missing");
+    expect(t.hooks.exhausted).toHaveBeenCalledOnce();
+    expect(t.hooks.exhausted.mock.lastCall![2]).not.toBeNull();
+  });
+
   it("lets a message with a button through, but not a failure that the next service answers", () => {
     const button = { label: "Add key", run: () => {} };
     const t = run();

@@ -104,6 +104,16 @@ test.describe("fallback services", () => {
     await expect((await openOnTheMap(page)).locator(".via")).toContainText("via NASA GIBS");
   });
 
+  test("a failing own service is not called no data because the backup has none", async ({ page }) => {
+    await prepare(page);
+    await failTiles(page, "/GHRSST_L4_MUR_Sea_Surface_Temperature/", 500);
+    await failTiles(page, "/GHRSST_L4_GAMSSA_GDS2_Sea_Surface_Temperature/", 404);
+    await openApp(page, "?d=2026-12-09&l=sst-mur");
+    await expect(page.locator("mp-status")).toContainText("could not load (HTTP 500)");
+    expect(await active(page)).toEqual({ index: 0, status: "failed" });
+    await expect(notice(page)).toHaveCount(0);
+  });
+
   test("a day the backup misses is not asked for; the notice jumps to one it has", async ({ page }) => {
     const urls = await prepare(page);
     const backup = () => urls.filter((u) => u.includes("GAMSSA_GDS2_Sea_Surface_Temperature/default"));
