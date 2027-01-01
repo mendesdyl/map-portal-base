@@ -67,14 +67,13 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
           : parseKml(kmlText(bytes), projection);
       if (ctl.signal.aborted) return;
       ctx.clearStatus?.(inst.uid);
+      applySymbol(features, src.symbol);
+      source.addFeatures(features);
+      // A file that is read in part draws what it has, and nobody knows what else there is.
       if (unread) {
         all.unknown();
         ctx.status(saysUnread(title, unread, inst.uid));
-        return;
-      }
-      applySymbol(features, src.symbol);
-      source.addFeatures(features);
-      all.done();
+      } else all.done();
     } catch (e) {
       if (ctl.signal.aborted) return;
       const { text, why } = notLoaded(title, e);

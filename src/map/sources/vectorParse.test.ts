@@ -46,9 +46,17 @@ describe("parseKml", () => {
     const picture = "<GroundOverlay><Icon><href>x.png</href></Icon></GroundOverlay>";
     for (const inside of [picture, nameOnly + picture, "<PhotoOverlay></PhotoOverlay>"])
       expect(parseKml(kml(inside)).unread, inside).toBe("only has pictures, which are not shown");
-    for (const inside of [link, picture])
-      expect(parseKml(kml(inside + place("A")))).toMatchObject({ features: [{}], unread: null });
     expect(() => parseKml(kml(link).slice(0, -20))).toThrow("not complete");
+  });
+  it("what is not read is said also when something else has a place", () => {
+    const parts = {
+      "<NetworkLink><Link><href>more.kml</href></Link></NetworkLink>":
+        "links to other files, which are not read",
+      "<GroundOverlay></GroundOverlay>": "has pictures, which are not shown",
+      [place("B").replace("10,20", "here")]: "has places that cannot be read",
+    };
+    for (const [inside, unread] of Object.entries(parts))
+      expect(parseKml(kml(inside + place("A"))), inside).toMatchObject({ unread });
   });
   it("other text is not a KML file; an error report speaks for itself", () => {
     for (const text of [

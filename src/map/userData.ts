@@ -339,7 +339,10 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
   async function fromKml(bytes: Uint8Array): Promise<UserFeatureCollection> {
     const { kmlText, parseKml } = await import("./sources/vectorParse");
     const { features: feats, unread } = parseKml(kmlText(bytes), projection);
-    if (unread) throw new Error(`it ${unread}`);
+    if (unread) {
+      if (!feats.some((f) => f.getGeometry())) throw new Error(`it ${unread}`);
+      deps.status({ level: "info", standing: true, text: `My data: the file ${unread}`, uid: "user-unread" });
+    }
     const flat: Feature[] = [];
     for (const f of feats) {
       const g = f.getGeometry();

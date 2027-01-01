@@ -77,7 +77,7 @@ function parseXml(text: string): Document {
 
 export interface KmlFile {
   features: Feature[];
-  /** Nothing in it has a place, but it has something that is not read, so nobody knows what there is. Follows "it". */
+  /** Something in it is not read, so nobody knows all that there is. Follows "it" or "the file". */
   unread: string | null;
 }
 
@@ -100,16 +100,23 @@ export function parseKml(text: string, projection: ProjectionLike = "EPSG:3857")
     doc,
     inMap(projection),
   );
-  if (features.some(hasPlace)) return { features, unread: null };
+  const placed = features.filter(hasPlace).length;
   // A placemark may have only a name. One with a place that cannot be read is something else.
-  if (tags.includes("Placemark") && (!features.length || tags.some((tag) => GEOMETRY.test(tag))))
+  if (!placed && tags.includes("Placemark") && (!features.length || tags.some((tag) => GEOMETRY.test(tag))))
     throw new Error("none of the placemarks can be read");
+  const withPlace = [...doc.getElementsByTagName("*")].filter(
+    (el) => el.localName === "Placemark" && [...el.children].some((c) => GEOMETRY.test(c.localName)),
+  ).length;
   // A ScreenOverlay is a logo or a legend on the screen: it is at no place.
-  const unread = tags.includes("NetworkLink")
-    ? "only links to other files, which are not read"
-    : tags.includes("GroundOverlay") || tags.includes("PhotoOverlay")
-      ? "only has pictures, which are not shown"
-      : null;
+  const links = tags.includes("NetworkLink");
+  const pictures = tags.includes("GroundOverlay") || tags.includes("PhotoOverlay");
+  const unread = links
+    ? `${placed ? "" : "only "}links to other files, which are not read`
+    : pictures
+      ? `${placed ? "has" : "only has"} pictures, which are not shown`
+      : withPlace > placed
+        ? "has places that cannot be read"
+        : null;
   return { features, unread };
 }
 

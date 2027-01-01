@@ -99,6 +99,16 @@ test.describe("a KML layer", () => {
       await expect(message).toHaveCount(0);
     });
 
+  test("a file that is read in part says so, and does not answer that nothing is here", async ({ page }) => {
+    const elsewhere = city("Hamilton").replace("-64.78,32.29", "10,10");
+    await ask(
+      page,
+      kml(elsewhere + "<NetworkLink><Link><href>https://example.test/more.kml</href></Link></NetworkLink>"),
+    );
+    await expect(popupOf(page)).not.toContainText("Cities");
+    await expect(statusOf(page)).toContainText("Cities: the file links to other files, which are not read");
+  });
+
   const OLD = `<!-- ${city("Old")} -->`;
   const good: Record<string, string> = {
     "a prefix that it never declares": kml(city("Hamilton", ORDER) + city("Hamilton")),
