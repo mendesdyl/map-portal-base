@@ -146,3 +146,74 @@ describe("a layer without a single tile", () => {
     expect([text, noData]).toEqual(["A: could not load (not a map tile of 512 by 512)", undefined]);
   });
 });
+
+it("says that parts could not load for as long as a failed tile of what is shown is missing", async () => {
+  /** What each tile, by z/x/y, is answered with: a status that is an error, or else its picture. */
+  const down = new Map<string, number>();
+  let said = "";
+  const ctx = {
+    app: { hosts: { "open.test": { cors: true } } },
+    pools: new Map(),
+    palettes: [],
+    status: ({ text }: { text: string }) => (said = text),
+    clearStatus: () => (said = ""),
+  } as unknown as LayerContext;
+  const handle = repaintedLayer(cfg, inst, dayWindow("2026-12-10"), ctx, {
+    maxZoom: 3,
+    hostUrl: "https://open.test/",
+    request: async ({ z, x, y }) => ({
+      url: `https://open.test/${Math.random()}`,
+      decode: () => 0,
+      load: async () => {
+        const status = down.get(`${z}/${x}/${y}`);
+        if (status) throw new HttpError(status, "");
+        return new Uint8ClampedArray(SIZE);
+      },
+    }),
+  });
+  const source = (handle.layer as TileLayer<XYZ>).getSource()!;
+  /** The map asks for these tiles together, and they all end. */
+  const draw = async (...places: string[]) => {
+    const tiles = places.map((place) => {
+      let failed = false;
+      const image = document.createElement("img");
+      const tile = {
+        getImage: () => image,
+        getTileCoord: () => place.split("/").map(Number),
+        addEventListener() {},
+        removeEventListener() {},
+        setState: () => void (failed = true),
+      } as unknown as ImageTile;
+      return { place, tile, failed: () => failed };
+    });
+    for (const { tile } of tiles) source.dispatchEvent(new TileSourceEvent("tileloadstart", tile));
+    for (const { tile, place } of tiles) source.getTileLoadFunction()(tile, `https://open.test/#${place}`);
+    await new Promise((done) => setTimeout(done, 20));
+    for (const { tile, failed } of tiles)
+      source.dispatchEvent(new TileSourceEvent(failed() ? "tileloaderror" : "tileloadend", tile));
+  };
+  const PARTS = "A: parts of it could not load (HTTP 500)";
+
+  down.set("2/0/0", 500).set("2/1/0", 503);
+  await draw("2/0/0", "2/1/0", "2/2/0");
+  expect(said).toBe(PARTS);
+  await draw("2/3/0"); // the map is dragged: the failed squares are still empty
+  expect(said).toBe(PARTS);
+  down.delete("2/0/0");
+  await draw("2/0/0");
+  expect(said).toBe("A: parts of it could not load (HTTP 503)");
+  down.set("2/1/0", 404); // asked again, the service says that it has no such tile
+  await draw("2/1/0", "2/2/0");
+  expect(said).toBe("");
+
+  down.set("2/0/0", 500);
+  await draw("2/0/0");
+  expect(said).toBe(PARTS);
+  await draw("3/0/0"); // another zoom level
+  expect(said).toBe("");
+
+  await draw("2/0/0");
+  handle.update(inst, dayWindow("2026-12-09"));
+  await draw("2/2/0");
+  expect(said).toBe("");
+});

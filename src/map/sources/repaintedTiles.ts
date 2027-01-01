@@ -154,8 +154,12 @@ export function repaintedLayer(
   const urlFn = (tc: number[] | null) =>
     tc ? `${spec.hostUrl.split(/[?#{]/)[0]}#${tc.join("/")}` : undefined;
 
-  /** Why a tile failed that the service should have. One that it does not have is no failure. */
-  let broken: unknown;
+  /** Tiles of this zoom level that the service should have and that failed, by z/x/y, with the reason: they stay empty. */
+  const holes = new Map<string, string>();
+  /** Where each tile asked for is, by its URL. */
+  const places = new WeakMap<Tile, string>();
+  /** True once a tile of this window and style has come. */
+  let came = false;
   const aborts = new Set<AbortController>();
   const keyed = keyedBy(ctx, cfg, inst.uid);
   const keyless = new WeakSet<Tile>();
@@ -169,6 +173,9 @@ export function repaintedLayer(
       .slice(url.indexOf("#") + 1)
       .split("/")
       .map(Number) as [number, number, number];
+    places.set(tile, `${z}/${x}/${y}`);
+    // Another zoom level: what failed at the one before is no longer what is shown.
+    for (const place of holes.keys()) if (!place.startsWith(`${z}/`)) holes.delete(place);
     const image = tile.getImage() as HTMLImageElement;
     const abort = new AbortController();
     aborts.add(abort);
@@ -192,7 +199,6 @@ export function repaintedLayer(
       if (e instanceof NoKey) keyless.add(tile);
       else if (!abort.signal.aborted) {
         const absent = (e as { status?: unknown } | null)?.status === 404;
-        if (!absent) broken ??= e;
         reasons.set(tile, absent ? null : e instanceof Error ? e.message : String(e));
       }
       if (!abort.signal.aborted) tile.setState(TileState.ERROR);
@@ -236,11 +242,15 @@ export function repaintedLayer(
         else ctx.health?.(inst.uid, why === null ? "missing" : "fail", why ?? undefined);
         if (ok) loaded++;
         else failed++;
+        came ||= ok;
+        const place = places.get(tile) ?? "";
+        if (!ok && typeof why === "string") holes.set(place, why);
+        else holes.delete(place);
       }
       if (pending.size > 0) return;
-      if (broken !== undefined) {
-        const why = broken instanceof Error ? broken.message : String(broken);
-        const what = loaded > 0 ? "parts of it could not load" : "could not load";
+      const [why] = holes.values();
+      if (why !== undefined) {
+        const what = came ? "parts of it could not load" : "could not load";
         ctx.status({ level: "error", text: `${title}: ${what} (${why})`, uid: inst.uid });
       } else if (failed > 0 && loaded === 0) {
         ctx.status({
@@ -251,7 +261,6 @@ export function repaintedLayer(
         });
       } else ctx.clearStatus?.(inst.uid);
       loaded = failed = 0;
-      broken = undefined;
     };
   const events: EventsKey[] = [
     source.on("tileloadstart", onStart),
@@ -271,7 +280,8 @@ export function repaintedLayer(
       key = k;
       pending.clear();
       loaded = failed = 0;
-      broken = undefined;
+      holes.clear();
+      came = false;
       // A new key: the renderer asks for new tiles and keeps drawing the old ones until they arrive.
       source.setTileUrlFunction(urlFn, key);
     },
