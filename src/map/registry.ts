@@ -9,7 +9,8 @@ import type { Turns } from "../services/turns";
 import type { DataAt } from "./layerData";
 import type { TilePools } from "./tileFocus";
 
-export type TileHealth = "request" | "ok" | "fail";
+/** "missing" is a failed tile that the service says it does not have; "fail" is every other failure. */
+export type TileHealth = "request" | "ok" | "fail" | "missing";
 
 export interface LayerContext {
   app: AppConfig;
@@ -30,7 +31,7 @@ export interface LayerContext {
    * cancelled on purpose are not reported as failed. Decides when to move to the layer's next service;
    * `clearStatus` also tells it that nothing is pending.
    */
-  health?: (uid: string, result: TileHealth) => void;
+  health?: (uid: string, result: TileHealth, why?: string) => void;
   /**
    * The URL to request for a layer: with the user's key when its service needs one (only to that service's
    * https hosts, see services/serviceKeys.ts). Undefined: the key is missing, so request nothing. Factories

@@ -108,7 +108,7 @@ export function syncLayers(
   /** The context one handle of a chain sees: its reports go to the run, which decides what gets through. */
   const watched = (report: Report): LayerContext => ({
     ...own,
-    health: (_uid, result) => report.health(result),
+    health: (_uid, result, why) => report.health(result, why),
     status: (msg) => {
       if (!report.status(msg)) return;
       // Kept apart from the layer's own messages, which the next service's loading would replace.
@@ -151,9 +151,14 @@ export function syncLayers(
           uid: `${uid}-via`,
         });
       },
-      exhausted(noData, error) {
+      exhausted(noData, error, failure) {
         if (!entry.handle && error) {
           ctx.status({ level: "error", text: `${cfg.title}: ${error.message}`, uid });
+          return;
+        }
+        if (!noData && failure !== null) {
+          const why = failure ? ` (${failure})` : "";
+          ctx.status({ level: "error", text: `${title}: could not load${why}`, uid });
           return;
         }
         const when = fit(cfg.source, entry);

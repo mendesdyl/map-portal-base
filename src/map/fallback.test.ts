@@ -123,13 +123,25 @@ describe("ChainRun", () => {
     expect(t.hooks.exhausted).not.toHaveBeenCalled();
     t.now().status(NO_DATA);
     expect(t.chain).toMatchObject({ index: 0, status: "failed" });
-    expect(t.hooks.exhausted).toHaveBeenCalledExactlyOnceWith(NO_DATA, null);
+    expect(t.hooks.exhausted).toHaveBeenCalledExactlyOnceWith(NO_DATA, null, null);
     expect(t.hooks.draw).toHaveBeenLastCalledWith(0, expect.anything());
     // The layer's own source can still recover.
     expect(t.now().status(BUSY)).toBe(false);
     t.now().health("ok");
     expect(t.chain.status).toBe("ok");
     expect(t.hooks.cleared).toHaveBeenCalled();
+  });
+
+  it("ends in a failure when no service said that there is no data", () => {
+    const broken = run(cfg(fb()));
+    for (let i = 0; i < 3; i++) broken.now().health("fail", "HTTP 500");
+    broken.failThrice(); // a picture does not say why
+    expect(broken.hooks.exhausted).toHaveBeenCalledExactlyOnceWith(null, null, "HTTP 500");
+
+    const none = run(cfg(fb()));
+    for (let i = 0; i < 3; i++) none.now().health("missing");
+    none.failThrice();
+    expect(none.hooks.exhausted).toHaveBeenCalledExactlyOnceWith(null, null, null);
   });
 
   it("lets a message with a button through, but not a failure that the next service answers", () => {

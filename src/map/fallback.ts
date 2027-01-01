@@ -106,7 +106,7 @@ export interface Report {
   alive(): boolean;
   /** True while every service has failed: the handle's messages and clears are withheld. */
   muted(): boolean;
-  health(result: TileHealth): void;
+  health(result: TileHealth, why?: string): void;
   /** Returns true when the message should reach the status bar. */
   status(msg: StatusMessage): boolean;
   /** The handle has nothing pending (it cleared its status). */
@@ -119,8 +119,11 @@ export interface ChainHooks {
   state(index: number, status: SourceStatus): void;
   /** A fallback answered for the first time for this layer. */
   switched(index: number): void;
-  /** Nothing has data. `noData` is the last such message a service sent, if any. */
-  exhausted(noData: StatusMessage | null, error: Error | null): void;
+  /**
+   * No service could draw the layer. `noData` is the last such message a service sent, if any. `failure` is not null
+   * when none of them said that it has no data: then this is a failure, and it says why where one of them did.
+   */
+  exhausted(noData: StatusMessage | null, error: Error | null, failure: string | null): void;
   /** Remove the "no data" notice: the window changed, or the layer's own source answered after all. */
   cleared(): void;
 }
@@ -155,6 +158,10 @@ export class ChainRun {
   private tried = new Set<number>();
   private noData: StatusMessage | null = null;
   private error: Error | null = null;
+  /** A service said, or is known, not to have this window. */
+  private missing = false;
+  /** Why a service failed last, "" when it did not say. Null while none failed. */
+  private failure: string | null = null;
   private generation = 0;
   private building = false;
   private giveUp = false;
@@ -180,7 +187,8 @@ export class ChainRun {
     if (this.status === "failed") this.o.hooks.cleared();
     this.follow(when, at);
     this.tried.clear();
-    this.noData = this.error = null;
+    this.noData = this.error = this.failure = null;
+    this.missing = false;
     const next = this.startIndex(false);
     if (next !== this.index) {
       this.go(next);
@@ -277,8 +285,8 @@ export class ChainRun {
     return {
       alive,
       muted: () => this.status === "failed",
-      health: (result) => {
-        if (alive()) this.onHealth(result);
+      health: (result, why) => {
+        if (alive()) this.onHealth(result, why);
       },
       status: (msg) => alive() && this.onStatus(msg),
       idle: () => {
@@ -287,7 +295,7 @@ export class ChainRun {
     };
   }
 
-  private onHealth(result: TileHealth): void {
+  private onHealth(result: TileHealth, why?: string): void {
     if (result === "request") {
       this.asked++;
       // A new tile: give the service the full time again.
@@ -311,6 +319,8 @@ export class ChainRun {
     }
     if (this.status === "failed") return;
     this.fail++;
+    if (result === "missing") this.missing = true;
+    else this.failure = why ?? this.failure ?? "";
     if (this.ok === 0 && this.fail >= (this.o.policy?.failures ?? DEFAULT_FAILURES)) this.refused();
     else {
       // An answer is progress: the silence is counted from here.
@@ -334,7 +344,10 @@ export class ChainRun {
       return true;
     }
     if ((msg.noData || msg.level === "error") && this.ok === 0) {
-      if (msg.noData) this.noData = msg;
+      if (msg.noData) {
+        this.noData = msg;
+        this.missing = true;
+      } else this.failure ??= "";
       this.moveOn();
       // A message that offers an action (such as entering a key) must still reach the user. Not a failure: the next
       // service is asked, and what its button would try again is gone.
@@ -348,7 +361,10 @@ export class ChainRun {
     for (const from of [this.index, 0]) {
       const after = (i: number) => nextIndex(cfg, i, this.when, this.at);
       let i = after(from);
-      while (i !== null && (this.tried.has(i) || this.lacks(i))) i = after(i);
+      while (i !== null && (this.tried.has(i) || this.lacks(i))) {
+        if (!this.tried.has(i)) this.missing = true;
+        i = after(i);
+      }
       if (i !== null) return i;
     }
     // Started further down the chain (memory): the layer's own source has not been asked yet.
@@ -362,6 +378,7 @@ export class ChainRun {
     }
     this.disarm();
     this.stopHearingOut();
+    if (how === "silent") this.failure = "no answer";
     if (this.index === 0) this.o.memory.primaryFailed(this.o.cfg, this.when, this.at, how);
     this.tried.add(this.index);
     const next = this.pick();
@@ -403,6 +420,6 @@ export class ChainRun {
         this.error = e as Error;
       }
     }
-    this.o.hooks.exhausted(this.noData, this.error);
+    this.o.hooks.exhausted(this.noData, this.error, this.missing ? null : this.failure);
   }
 }

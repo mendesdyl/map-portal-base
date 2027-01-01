@@ -160,6 +160,8 @@ export function repaintedLayer(
   const keyed = keyedBy(ctx, cfg, inst.uid);
   const keyless = new WeakSet<Tile>();
   const own: RawTiles = new Map();
+  /** Why each failed tile did; null where the service says that it does not have it. */
+  const reasons = new WeakMap<Tile, string | null>();
   const load = async (tile: ImageTile, url: string) => {
     // From the URL, not tile.getTileCoord(): OpenLayers wraps the column there, so a view across the date
     // line asks for a column that exists.
@@ -188,7 +190,11 @@ export function repaintedLayer(
       await toImage(image, data, size, abort.signal);
     } catch (e) {
       if (e instanceof NoKey) keyless.add(tile);
-      else if (!abort.signal.aborted && (e as { status?: unknown } | null)?.status !== 404) broken ??= e;
+      else if (!abort.signal.aborted) {
+        const absent = (e as { status?: unknown } | null)?.status === 404;
+        if (!absent) broken ??= e;
+        reasons.set(tile, absent ? null : e instanceof Error ? e.message : String(e));
+      }
       if (!abort.signal.aborted) tile.setState(TileState.ERROR);
     } finally {
       tile.removeEventListener("change", onChange);
@@ -225,7 +231,9 @@ export function repaintedLayer(
     ({ tile }: TileSourceEvent) => {
       if (!pending.delete(tile)) return;
       if (!wasCancelled(tile) && !keyless.has(tile)) {
-        ctx.health?.(inst.uid, ok ? "ok" : "fail");
+        const why = reasons.get(tile);
+        if (ok) ctx.health?.(inst.uid, "ok");
+        else ctx.health?.(inst.uid, why === null ? "missing" : "fail", why ?? undefined);
         if (ok) loaded++;
         else failed++;
       }

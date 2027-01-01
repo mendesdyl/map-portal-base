@@ -75,7 +75,7 @@ function setup(
     store.update((s) => (onLayer ? { ...s, layers: [{ ...s.layers[0]!, ...p }] } : { ...s, ...p }));
   const fail = () => {
     const b = built.at(-1)!;
-    for (let i = 0; i < 3; i++) b.ctx.health!("u", "fail");
+    for (let i = 0; i < 3; i++) b.ctx.health!("u", "missing");
   };
   const messages = () => status.mock.calls.map((c) => c[0]);
   return { store, group, active, status, clearStatus, patch, fail, messages, stop };
@@ -120,6 +120,13 @@ describe("syncLayers with fallbacks", () => {
       expect.objectContaining({ noData: { layerId: "a", when: dayWindow("2026-01-01") }, uid: "u" }),
     ]);
     expect(t.group.getLayers().getLength()).toBe(1);
+  });
+
+  it("says that the layer could not load when no service said that there is no data", () => {
+    const t = setup();
+    for (let i = 0; i < 2; i++)
+      for (let n = 0; n < 3; n++) built.at(-1)!.ctx.health!("u", "fail", "HTTP 500");
+    expect(t.messages()).toEqual([{ level: "error", text: "Alpha: could not load (HTTP 500)", uid: "u" }]);
   });
 
   it("starts again on a date change and keeps position on a style change", () => {
