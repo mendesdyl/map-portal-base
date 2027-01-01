@@ -339,3 +339,50 @@ describe("a failed tile, which stays an empty square", () => {
     expect(said()).toBe("");
   });
 });
+
+it("asks anew after every change, also back to one it had, but for no picture that it kept", async () => {
+  const fetched: string[] = [];
+  const ctx = {
+    app: { hosts: { "open.test": { cors: true } } },
+    pools: new Map(),
+    palettes: [],
+    status: () => 0,
+  } as unknown as LayerContext;
+  const handle = repaintedLayer(cfg, inst, dayWindow("2026-12-10"), ctx, {
+    maxZoom: 3,
+    hostUrl: "https://open.test/",
+    request: async (_tile, when) => {
+      const url = `https://open.test/kept/${JSON.stringify(when)}`;
+      return {
+        url,
+        decode: () => 0,
+        load: async () => {
+          fetched.push(url);
+          return new Uint8ClampedArray(SIZE);
+        },
+      };
+    },
+  });
+  const source = (handle.layer as TileLayer<XYZ>).getSource()!;
+  const seen: { key: string; address: string | undefined }[] = [];
+  for (const day of ["2026-12-10", "2026-12-09", "2026-12-10"]) {
+    handle.update(inst, dayWindow(day));
+    seen.push({
+      key: source.getKey(),
+      address: source.getTileUrlFunction()([1, 0, 0], 1, getProjection("EPSG:3857")!),
+    });
+    const tile = {
+      getImage: () => document.createElement("img"),
+      getTileCoord: () => [1, 0, 0],
+      addEventListener() {},
+      removeEventListener() {},
+      setState: vi.fn(),
+    };
+    source.getTileLoadFunction()(tile as unknown as ImageTile, "https://open.test/#1/0/0");
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  // OpenLayers keeps tiles, failed ones too, by the key.
+  expect(new Set(seen.map(({ key }) => key)).size).toBe(3);
+  expect(new Set(seen.map(({ address }) => address))).toEqual(new Set(["https://open.test/#1/0/0"]));
+  expect(fetched).toHaveLength(2);
+});

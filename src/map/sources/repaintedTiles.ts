@@ -154,6 +154,8 @@ export function repaintedLayer(
   let paint = paintStyle(cfg, inst, ctx);
   const keyOf = () => JSON.stringify([shown, paint]);
   let key = keyOf();
+  /** Changes so far. It tells the source's keys apart, also those of a window and style that it had before. */
+  let turn = 0;
   const urlFn = (tc: number[] | null) =>
     tc ? `${spec.hostUrl.split(/[?#{]/)[0]}#${tc.join("/")}` : undefined;
 
@@ -321,8 +323,9 @@ export function repaintedLayer(
       failed = 0;
       holes.clear();
       came = false;
-      // A new key: the renderer asks for new tiles and keeps drawing the old ones until they arrive.
-      source.setTileUrlFunction(urlFn, key);
+      // A key that it never had: the renderer asks for new tiles and keeps drawing the old ones until they arrive.
+      // With an earlier key it would take those from its cache, failed ones too, and ask for nothing.
+      source.setTileUrlFunction(urlFn, `${key}#${++turn}`);
     },
     dispose() {
       unByKey(events);
