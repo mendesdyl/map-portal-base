@@ -7,6 +7,7 @@ import { fromLonLat } from "ol/proj";
 import VectorSource from "ol/source/Vector";
 import {
   answerOf,
+  viewProjection,
   type Feature,
   type LayerConfig,
   type LayerInstance,
@@ -41,11 +42,12 @@ export function pinsFeature(): Feature {
   return {
     id: "pins",
     setup(api) {
-      api.source("pins", (cfg, inst) => {
+      api.source("pins", (cfg, inst, _when, { app }) => {
         const source = new VectorSource();
+        const place = (at: LonLat) => new Point(fromLonLat(at, viewProjection(app)));
         const draw = (i: LayerInstance) => {
           source.clear();
-          source.addFeatures(shown(cfg, i).map((p) => new OlFeature(new Point(fromLonLat(p.at)))));
+          source.addFeatures(shown(cfg, i).map((p) => new OlFeature(place(p.at))));
         };
         draw(inst);
         return {

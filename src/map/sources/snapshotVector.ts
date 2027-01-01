@@ -9,6 +9,7 @@ import type { AvailabilityProvider } from "../../services/availability";
 import { isSilence, silenceLimit, whyNoAnswer } from "../../services/request";
 import type { SnapshotClient } from "../../services/snapshots";
 import { createLayerData } from "../layerData";
+import { viewProjection } from "../projection";
 import type { LayerFactory } from "../registry";
 import { applySymbol, fetchBytes, layerLabel, saysUnread, symbolStyle } from "./vectorShared";
 
@@ -59,10 +60,11 @@ export const snapshotVectorLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     try {
       const bytes = await fetchBytes(ctx.snapshots.url(src.file), silenceLimit(ctx.app), ctl.signal);
       const { kmlText, parseGeoJson, parseKml } = await import("./vectorParse");
+      const projection = viewProjection(ctx.app);
       const { features, unread } =
         src.format === "geojson"
-          ? { features: parseGeoJson(new TextDecoder().decode(bytes)), unread: null }
-          : parseKml(kmlText(bytes));
+          ? { features: parseGeoJson(new TextDecoder().decode(bytes), projection), unread: null }
+          : parseKml(kmlText(bytes), projection);
       if (ctl.signal.aborted) return;
       ctx.clearStatus?.(inst.uid);
       if (unread) {

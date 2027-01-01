@@ -9,6 +9,7 @@ export { standardSources, type StandardSource } from "./features/standardSources
 // To write a feature.
 export type { Feature, LayerTool, MapTool, PortalApi, ToolDef } from "./ui/registry";
 export type { PanelCount, PanelDef, PanelElement } from "./ui/panels";
+export type { TimeControlDef, TimeControlElement } from "./ui/timeControl";
 export type { IconName, IconShape } from "./ui/icons";
 /** Write your own code against `PortalContext`. `AppContext` is what it gets: the same, and parts that are not public. */
 export type { AppContext, PortalContext, Shell, StatusMessage } from "./ui/context";
@@ -34,7 +35,9 @@ export type { LiveRequest } from "./services/featurePopup";
 export type { UrlField } from "./url/layerFields";
 export { answerOf, failed, type Answer, type Failed } from "./core/answer";
 
-// To draw tiles from a service of your own.
+// To draw something of your own.
+/** What the map is drawn in: `fromLonLat(lonLat, viewProjection(ctx.app))` is where a place lies on it. */
+export { viewProjection } from "./map/projection";
 /** A layer of tiles whose colours stand for values: you say how to get a tile, it paints it in the palette. */
 export {
   repaintedLayer,
@@ -107,7 +110,11 @@ export type {
   LayerInstance,
   LayerSource,
   LonLat,
+  OwnAppFields,
+  OwnLayerFields,
+  ProjectionCode,
   SourceTraits,
+  Tiling,
   ViewState,
   When,
 } from "./core/types";

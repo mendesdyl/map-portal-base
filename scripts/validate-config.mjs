@@ -63,6 +63,7 @@ export function withFields(schema, name, addition, target = (s) => s) {
  *   schemas?: string[] }} options what a portal adds. All but `readers`, the names of live readers, are schema files:
  *   `sources` see withSource, `layerFields` (of every layer) and `appFields` (of app.json) see withFields, and
  *   `schemas` for config files of its own
+ * @returns `errors`, and `advice` about what works but could look better
  */
 export async function validate({
   configDir,
@@ -124,7 +125,11 @@ export async function validate({
     }
   }
   errors.push(...crossChecks(docs, repainted, readers));
-  return { errors, files: docs.size };
+  return {
+    errors,
+    advice: docs.has("app.json") ? projectionAdvice(docs.get("app.json"), docs) : [],
+    files: docs.size,
+  };
 }
 
 /** What is wrong, and for a text of the wrong form what the schema says about it: a pattern alone tells nobody why. */
@@ -190,6 +195,7 @@ export function crossChecks(docs, repainted = REPAINTED_TYPES, readers = []) {
   errors.push(...serviceChecks(app, docs, repainted));
   errors.push(...readerChecks(app, docs, readers));
   errors.push(...timeChecks(app, docs));
+  errors.push(...gridChecks(app, docs));
   errors.push(...uniqueIdChecks(app.tourFile, docs.get(app.tourFile ?? ""), "steps", "step"));
   errors.push(...uniqueIdChecks(app.noticesFile, docs.get(app.noticesFile ?? ""), "notices", "notice"));
   return errors;
@@ -340,6 +346,90 @@ export function timeChecks(app, docs) {
           tokens(`${f} ${l.id} downloads.${d.id}: ${field}`, d[field], [...TIME_TOKENS, ...EXTENT_TOKENS]);
     }
   return errors;
+}
+
+/** The world of each projection, [left, bottom, right, top], as in src/core/projection.ts, which a test compares. */
+export const WORLDS = {
+  "EPSG:3857": [-20037508.342789244, -20037508.342789244, 20037508.342789244, 20037508.342789244],
+  "EPSG:4326": [-180, -90, 180, 90],
+};
+const UNITS = { "EPSG:3857": "metres", "EPSG:4326": "degrees" };
+/** What tiles are cut in when their source does not say. */
+const USUAL = "EPSG:3857";
+
+/** Everything in the config that is made of tiles: where it stands, what cuts them, and what to call the maxZoom. */
+function* tiled(app, docs) {
+  for (const b of app.basemaps ?? [])
+    yield { where: `app.json basemap ${b.id}`, tiles: b, levels: b.maxZoom };
+  for (const f of app.layerFiles ?? [])
+    for (const l of docs.get(f)?.layers ?? []) {
+      const sources = [
+        ["", l.source],
+        ...(l.fallbacks ?? []).map((fb, i) => [` fallbacks[${i}]`, fb.source]),
+      ];
+      for (const [at, source] of sources) {
+        const { type, tiled: cached, maxZoom } = source ?? {};
+        if (type === "gibs-wmts") yield { where: `${f} ${l.id}${at}`, tiles: source, levels: maxZoom };
+        else if (type === "xyz-time" || (type === "arcgis-mapserver" && cached) || source?.projection)
+          yield { where: `${f} ${l.id}${at}`, tiles: source };
+      }
+    }
+}
+
+/** Tile grids that cannot be: in the units of another projection, counted from the wrong corner, or without tiles. */
+export function gridChecks(app, docs) {
+  const errors = [];
+  for (const { where, tiles, levels } of tiled(app, docs)) {
+    const { projection = USUAL, tileSize = 256, grid } = tiles;
+    const world = WORLDS[projection];
+    if (!grid?.extent || !grid.origin || !world) continue;
+    const wrong = (text) => errors.push(`${where}: grid.${text}`);
+    const [left, bottom, right, top] = grid.extent;
+    const [width, height] = [world[2] - world[0], world[3] - world[1]];
+    if (!(left < right && bottom < top)) {
+      wrong("extent: goes from left to right and from bottom to top: [left, bottom, right, top]");
+      continue;
+    }
+    // A grid may reach over the edge, to be a whole number of tiles. By more than a world it is something else.
+    const outside =
+      left < world[0] - width ||
+      right > world[2] + width ||
+      bottom < world[1] - height ||
+      top > world[3] + height;
+    const tiny = grid.extent.every((v) => Math.abs(v) <= width / 1e5);
+    if (outside || tiny) {
+      wrong(`extent: [${grid.extent}] is not in ${UNITS[projection]}, the units of ${projection}`);
+      continue;
+    }
+    const slack = width / 1e6;
+    if (grid.origin[0] > left + slack || grid.origin[1] < top - slack)
+      wrong(`origin: [${grid.origin}] is not the top left corner of the extent, or beyond it`);
+    if (grid.resolution) {
+      const columns = (right - left) / (grid.resolution * tileSize);
+      if (columns > 1e4 || columns < 1e-4)
+        wrong(
+          `resolution: ${grid.resolution} is not in ${UNITS[projection]} per pixel, the units of ${projection}`,
+        );
+    }
+    if (levels !== undefined && grid.levels - 1 !== levels)
+      wrong(`levels: ${grid.levels} levels go from 0 to ${grid.levels - 1}, but maxZoom is ${levels}`);
+  }
+  return errors;
+}
+
+/** What draws, but would look better otherwise: tiles in another projection than the map's. */
+export function projectionAdvice(app, docs) {
+  const map = app.map?.projection ?? USUAL;
+  const advice = [];
+  for (const { where, tiles } of tiled(app, docs)) {
+    const own = tiles.projection ?? USUAL;
+    if (own !== map)
+      advice.push(
+        `${where}: its tiles are in ${own} and the map is drawn in ${map}, so the browser redraws them: ` +
+          "text and small dots go soft",
+      );
+  }
+  return advice;
 }
 
 /** Every reader that a layer names in `popup.live.parser` is one of `readers`, which the portal's features bring. */

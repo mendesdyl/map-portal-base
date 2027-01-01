@@ -5,6 +5,7 @@ import { LineString, Point, Polygon, type Geometry } from "ol/geom";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import { Fill, Stroke, Style } from "ol/style";
+import { viewProjection } from "./projection";
 import { featureHitsAt, featuresNear, HIT_TOLERANCE_PX, MAX_HITS_PER_LAYER } from "./featureHits";
 
 type Props = Record<string, unknown>;
@@ -139,5 +140,16 @@ describe("featuresNear", () => {
     expect(near(l, [HALF_WORLD - 5e5, 0])).toEqual(["track"]);
     expect(near(l, [-HALF_WORLD + 5e5, 0])).toEqual(["track"]);
     expect(near(l, [-HALF_WORLD + 15e5, 0])).toEqual([]);
+  });
+
+  it("reaches as many pixels on a map in degrees, on both sides of the date line", () => {
+    const degrees = viewProjection({ map: { projection: "EPSG:4326" } });
+    const l = layerWith([named("near", new Point([179.9, 60])), named("track", new Point([181, 60]))]);
+    const find = (lon: number, resolution = 0.01) =>
+      featuresNear(l, [lon, 60], resolution, degrees).map((h) => h.id);
+    expect(find(179.9 - 0.01 * (HIT_TOLERANCE_PX - 0.5))).toEqual(["near"]);
+    expect(find(179.9 - 0.01 * (HIT_TOLERANCE_PX + 0.5))).toEqual([]);
+    expect(find(-179)).toEqual(["track"]);
+    expect(find(-180.1)).toEqual(["near"]);
   });
 });

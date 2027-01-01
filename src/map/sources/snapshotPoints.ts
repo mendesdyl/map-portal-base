@@ -5,7 +5,7 @@ import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
-import { fromLonLat } from "ol/proj";
+import { fromLonLat, type ProjectionLike } from "ol/proj";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import type { LayerConfig, SnapshotPointsSource, VectorSymbol } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
@@ -14,6 +14,7 @@ import { silenceLimit } from "../../services/request";
 import type { LegendBuilder } from "../../services/legend";
 import { colorFor } from "../../services/pointClasses";
 import { createLayerData } from "../layerData";
+import { viewProjection } from "../projection";
 import type { LayerFactory } from "../registry";
 import { fetchBytes, layerLabel, looksLikeHtml } from "./vectorShared";
 import { notLoaded, snapshotMissing } from "./snapshotVector";
@@ -21,10 +22,14 @@ import { notLoaded, snapshotMissing } from "./snapshotVector";
 type PointsCfg = LayerConfig & { source: SnapshotPointsSource };
 
 /**
- * Features for the records of a snapshot (EPSG:3857); none for an empty list. Records without a numeric position
+ * Features for the records of a snapshot, in the map's projection; none for an empty list. Records without a numeric position
  * are skipped. Throws when there is no list, or when no record in it has a position.
  */
-export function pointFeatures(json: unknown, src: SnapshotPointsSource): Feature<Point>[] {
+export function pointFeatures(
+  json: unknown,
+  src: SnapshotPointsSource,
+  projection: ProjectionLike = "EPSG:3857",
+): Feature<Point>[] {
   const [idKey, lonKey, latKey] = [src.idField ?? "id", src.lonField ?? "lon", src.latField ?? "lat"];
   let count = 0;
   const read = (entry: unknown): Feature<Point> | null => {
@@ -32,7 +37,7 @@ export function pointFeatures(json: unknown, src: SnapshotPointsSource): Feature
     const lon = rec[lonKey];
     const lat = rec[latKey];
     if (typeof lon !== "number" || typeof lat !== "number") return null;
-    const f = new Feature({ ...rec, geometry: new Point(fromLonLat([lon, lat])) });
+    const f = new Feature({ ...rec, geometry: new Point(fromLonLat([lon, lat], projection)) });
     f.setId(String(rec[idKey] ?? count));
     count++;
     return f as Feature<Point>;
@@ -96,7 +101,7 @@ export const snapshotPointsLayer: LayerFactory = (cfg, inst, _state, ctx) => {
       const bytes = await fetchBytes(ctx.snapshots.url(src.file), silenceLimit(ctx.app), ctl.signal);
       const text = new TextDecoder().decode(bytes);
       if (looksLikeHtml(text)) throw new Error("missing");
-      const features = pointFeatures(JSON.parse(text), src);
+      const features = pointFeatures(JSON.parse(text), src, viewProjection(ctx.app));
       if (ctl.signal.aborted) return;
       source.addFeatures(features);
       all.done();

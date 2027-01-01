@@ -7,13 +7,15 @@ import type { EventsKey } from "ol/events";
 import type BaseLayer from "ol/layer/Base";
 import type Layer from "ol/layer/Layer";
 import { unByKey } from "ol/Observable";
-import { get as getProjection } from "ol/proj";
+import { getWidth } from "ol/extent";
+import { equivalent } from "ol/proj";
 import type RenderEvent from "ol/render/Event";
 import type TileImage from "ol/source/TileImage";
 import type Tile from "ol/Tile";
 import TileState from "ol/TileState";
 import { getUid } from "ol/util";
 import type { AppConfig } from "../core/types";
+import { viewProjection } from "./projection";
 import { distanceToCentre, isUseful, type Box, type FocusView } from "./tilePriority";
 
 /** ol/ViewHint values (the module is not typed for import). */
@@ -87,7 +89,8 @@ function pump(pool: Pool): void {
   pool.pumping = true;
   queueMicrotask(() => {
     pool.pumping = false;
-    const distance = (e: Entry) => (e.focus.view ? distanceToCentre(e.extent, e.focus.view.center) : 0);
+    const distance = ({ extent, focus: { view } }: Entry) =>
+      view ? distanceToCentre(extent, view.center, view.world) : 0;
     while (pool.running.size < pool.cap && pool.waiting.size > 0) {
       let next: Entry | undefined;
       let best = Infinity;
@@ -144,7 +147,7 @@ export interface FocusOptions {
  * Give a tile source viewport-first loading. Call once after creating the layer; call the returned
  * function when the layer is removed (after detaching load-event listeners).
  *
- * Sources that OpenLayers reprojects (not EPSG:3857) only get the hidden-layer rule: a ReprojTile
+ * Sources that OpenLayers reprojects (not in the map's projection) only get the hidden-layer rule: a ReprojTile
  * completes with whatever its source tiles gave, so cancelling those would leave holes.
  */
 export function focusTiles(
@@ -155,8 +158,10 @@ export function focusTiles(
 ): () => void {
   const follow = options.follow ?? layer;
   const focus: Focus = { view: null, entries: new Set() };
-  const code = source.getProjection()?.getCode();
-  const direct = !code || code === "EPSG:3857";
+  const projection = viewProjection(ctx.app);
+  const own = source.getProjection();
+  const direct = !own || equivalent(own, projection);
+  const world = getWidth(projection.getExtent());
   const load = source.getTileLoadFunction();
   const cancelWhere = (test: (e: Entry) => boolean) => {
     for (const e of [...focus.entries]) if (test(e)) cancel(e);
@@ -174,12 +179,11 @@ export function focusTiles(
   const keys: EventsKey[] = [follow.on("change:opacity", onSeen), follow.on("change:visible", onSeen)].flat();
   onSeen();
 
-  const viewProjection = getProjection("EPSG:3857");
-  if (direct && viewProjection) {
+  if (direct) {
     source.setTileLoadFunction((tile, src) => {
       (tile as Marked)[CANCELLED] = false;
       const coord = tile.getTileCoord();
-      const grid = source.getTileGridForProjection(viewProjection);
+      const grid = source.getTileGridForProjection(projection);
       const pool = poolFor(ctx.pools, ctx.app, src);
       const entry: Entry = {
         tile,
@@ -237,6 +241,7 @@ export function focusTiles(
             center,
             interacting: (viewHints[INTERACTING] ?? 0) > 0,
             target,
+            world,
           };
           // After the frame is complete, before OL's queue loads more.
           queueMicrotask(() => cancelWhere((e) => !useful(e)));

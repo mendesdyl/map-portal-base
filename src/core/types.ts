@@ -21,9 +21,34 @@ export type When =
 export type LonLat = [lon: number, lat: number];
 export type Extent4326 = [west: number, south: number, east: number, north: number];
 
+/** What the map can be drawn in, and tiles can come in. In EPSG:4326 the units are degrees, in EPSG:3857 metres. */
+export type ProjectionCode = "EPSG:3857" | "EPSG:4326";
+
+/** How a service cuts its map into tiles. Left out: Web Mercator, 256 px, the world in one tile at level 0. */
+export interface Tiling {
+  /** The projection of the tiles. In another one than the map's they are redrawn, and small dots and text go soft. */
+  projection?: ProjectionCode;
+  /** Width and height of a tile in pixels. */
+  tileSize?: number;
+  /** The service's own grid, in the units of its projection. Then `levels` counts, not `maxZoom`. */
+  grid?: TileGridConfig;
+}
+
+export interface TileGridConfig {
+  /** The top left corner that the tiles are counted from. */
+  origin: [x: number, y: number];
+  /** The part of the world that has tiles: left, bottom, right, top. */
+  extent: [left: number, bottom: number, right: number, top: number];
+  levels: number;
+  /** What `{z}` is at the first level. */
+  zoomOffset: number;
+  /** Units per pixel at the first level, half of it at the next. Left out: `extent` is one tile tall there. */
+  resolution?: number;
+}
+
 // ---------- app.json ----------
 
-export interface BasemapConfig {
+export interface BasemapConfig extends Tiling {
   id: string;
   title: string;
   /** Tile URL with {z}/{x}/{y}; may contain {date} (YYYY-MM-DD), the last day of the portal's window. */
@@ -127,7 +152,21 @@ export interface ContactConfig {
   url: string;
 }
 
-export interface AppConfig {
+/**
+ * The fields that a portal adds to app.json. It says what they are, once, and then reads them from `config.app` like
+ * any other. The config check wants the same from their schema (`--app-fields`):
+ *
+ *     declare module "map-portal-base" {
+ *       interface OwnAppFields { flights?: { file: string } }
+ *     }
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- a portal fills it
+export interface OwnAppFields {}
+/** The same for the fields that a portal adds to its layers (`--layer-fields`), which it reads from the LayerConfig. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- a portal fills it
+export interface OwnLayerFields {}
+
+export interface AppConfig extends OwnAppFields {
   title: string;
   shortTitle: string;
   /** The page's description for search engines and link previews. Read at build time. */
@@ -135,6 +174,8 @@ export interface AppConfig {
   /** One paragraph under Help, About. */
   about?: string;
   view: { center: LonLat; zoom: number; minZoom: number; maxZoom: number };
+  /** `projection`: what the map is drawn in, "EPSG:3857" (Web Mercator) unless given. A zoom level is as wide in both. */
+  map?: { projection?: ProjectionCode };
   defaultBasemap: string;
   /** Start date = today − N days when the URL names none (data arrives late). */
   defaultDaysBack: number;
@@ -272,7 +313,7 @@ export interface PopupConfig {
 /** How the provider processed the data: near real-time, or standard (science quality, reanalysis, reprocessed). */
 export type DataType = "NRT" | "STD";
 
-interface LayerBase {
+interface LayerBase extends OwnLayerFields {
   /** Feature popup settings; `false` turns the popup off. See PopupConfig. */
   popup?: PopupConfig | false;
   id: string;
@@ -308,12 +349,12 @@ export interface XyzTimeSource {
   type: "xyz-time";
   /** Tokens: {z} {x} {y} {-y} plus time tokens (see src/time). */
   url: string;
-  projection: "EPSG:3857" | "EPSG:4326";
+  projection: ProjectionCode;
   tileSize: number;
   minZoom: number;
   maxZoom: number;
-  /** Tile grid origin and resolutions for non-standard grids (e.g. EPSG:4326, 512 px). */
-  grid?: { origin: LonLat; extent: Extent4326; levels: number; zoomOffset: number };
+  /** For another grid than one tile as wide as the world at level 0 (e.g. EPSG:4326, 512 px). */
+  grid?: TileGridConfig;
   time?: TimeTemplate;
 }
 
@@ -341,7 +382,8 @@ export interface VectorSymbol {
   radius?: number;
 }
 
-export interface ArcGisServiceSource {
+/** The fields of Tiling are about the tiles of a `tiled` service. */
+export interface ArcGisServiceSource extends Tiling {
   type: "arcgis-mapserver" | "arcgis-featureserver";
   url: string;
   tiled?: boolean;
@@ -413,9 +455,9 @@ export interface ValueUnits {
 }
 
 /** NASA GIBS: tiles already coloured with a published colour map, which is inverted to get values back. */
-export interface GibsWmtsSource {
+export interface GibsWmtsSource extends Tiling {
   type: "gibs-wmts";
-  /** Tile URL with {z} {x} {y} and time tokens (see src/time/template.ts). EPSG:3857, 256 px. */
+  /** Tile URL with {z} {x} {y} and time tokens (see src/time/template.ts). */
   url: string;
   /** GIBS layer identifier. */
   layer: string;
