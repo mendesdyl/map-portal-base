@@ -132,6 +132,14 @@ describe("ChainRun", () => {
     expect(t.hooks.cleared).toHaveBeenCalled();
   });
 
+  it("lets a message with a button through, but not a failure that the next service answers", () => {
+    const button = { label: "Add key", run: () => {} };
+    const t = run();
+    expect(t.now().status({ level: "info", text: "Needs a key", uid: "u", action: button })).toBe(true);
+    expect(t.now().status({ level: "error", text: "could not load", uid: "u", action: button })).toBe(false);
+    expect(t.chain.index).toBe(1);
+  });
+
   it("skips services that do not cover the date", () => {
     const t = run(cfg(fb("2030-01-01"), fb()));
     t.failThrice();

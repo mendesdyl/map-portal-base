@@ -336,8 +336,9 @@ export class ChainRun {
     if ((msg.noData || msg.level === "error") && this.ok === 0) {
       if (msg.noData) this.noData = msg;
       this.moveOn();
-      // A message that offers an action (such as entering a key) must still reach the user.
-      return Boolean(msg.action);
+      // A message that offers an action (such as entering a key) must still reach the user. Not a failure: the next
+      // service is asked, and what its button would try again is gone.
+      return Boolean(msg.action) && msg.level !== "error";
     }
     return true;
   }
