@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dayWindow, type LayerConfig, type LayerContext, type LonLat } from "map-portal-base";
+import { dayWindow, type AppConfig, type LayerConfig, type LayerContext, type LonLat } from "map-portal-base";
 import { clickAt, createRegistry } from "map-portal-base/testing";
 import type VectorLayer from "ol/layer/Vector";
 import { stations } from "./stations";
@@ -12,9 +12,10 @@ const layer = {
 const HERE: LonLat = [10, 20];
 
 /** Puts the layer on a map that is not there, and gives what it drew and what the user reads. */
-function draw() {
+function draw(app: object = {}) {
   let message: string | undefined;
   const ctx = {
+    app,
     status: ({ level, text }) => (message = `${level}: ${text}`),
     clearStatus: () => (message = undefined),
   } as Partial<LayerContext> as LayerContext;
@@ -27,6 +28,7 @@ function draw() {
   );
   const source = (handle?.layer as VectorLayer).getSource();
   return {
+    places: () => source?.getFeatures().map((f) => f.getGeometry()?.getExtent().slice(0, 2)),
     drawn: () => source?.getFeatures().length,
     message: () => message,
     remove: () => handle?.dispose?.(),
@@ -57,6 +59,19 @@ describe("when the file came", () => {
     await vi.waitFor(() => expect(map.drawn()).toBe(2));
     expect(map.message()).toBeUndefined();
     expect(await clickAt([stations()], layer, HERE)).toEqual([{ kind: "ok", items: [{ value: 2 }] }]);
+  });
+
+  it("draws and finds them in a portal in degrees too", async () => {
+    vi.stubGlobal("fetch", answer({ stations: [{ at: [10.01, 20], value: 2 }] }));
+    const app = { map: { projection: "EPSG:4326" } } as AppConfig;
+    const map = draw(app);
+    await vi.waitFor(() => expect(map.drawn()).toBe(1));
+    expect(map.places()).toEqual([[10.01, 20]]);
+    // About a kilometre away is near at 1000 m a pixel, and not at 50.
+    expect(await clickAt([stations()], layer, HERE, { app })).toEqual([
+      { kind: "ok", items: [{ value: 2 }] },
+    ]);
+    expect(await clickAt([stations()], layer, HERE, { app, resolution: 50 })).toEqual([{ kind: "none" }]);
   });
 
   it.each([

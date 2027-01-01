@@ -2,6 +2,7 @@
 // draws them, and a click near one shows its value. Its config is described in schemas/stations.source.schema.json.
 import {
   answerOf,
+  viewProjection,
   whyNoAnswer,
   type Feature,
   type LayerConfig,
@@ -70,7 +71,8 @@ export function stations(): Feature {
         ctx.status({ level: "busy", text: `Loading ${cfg.title}…`, uid: inst.uid });
         read(url)
           .then((all) => {
-            source.addFeatures(all.map(({ at }) => new OlFeature(new Point(fromLonLat(at)))));
+            const onMap = viewProjection(ctx.app);
+            source.addFeatures(all.map(({ at }) => new OlFeature(new Point(fromLonLat(at, onMap)))));
             if (!removed) ctx.clearStatus?.(inst.uid);
           })
           // Last, so that it also hears of an error in the lines above.
@@ -102,12 +104,15 @@ export function stations(): Feature {
         applies: (cfg) => cfg.source.type === "stations",
         // Three outcomes, never mixed up: a value, none near here, or an error. When this throws, the popup says that
         // the service did not answer, and why.
-        async identify({ cfg, lonLat, resolution }) {
-          const [x = 0, y = 0] = fromLonLat(lonLat);
+        async identify({ app, cfg, lonLat, resolution }) {
+          // `resolution` is in metres, and the map may count in degrees.
+          const onMap = viewProjection(app);
+          const metres = onMap.getMetersPerUnit() ?? 1;
+          const [x = 0, y = 0] = fromLonLat(lonLat, onMap);
           const near = (await read(sourceOf(cfg).url))
             .map(({ at, value }) => {
-              const [sx = 0, sy = 0] = fromLonLat(at);
-              return { value, pixels: Math.hypot(sx - x, sy - y) / resolution };
+              const [sx = 0, sy = 0] = fromLonLat(at, onMap);
+              return { value, pixels: (Math.hypot(sx - x, sy - y) * metres) / resolution };
             })
             .filter(({ pixels }) => pixels <= NEAR)
             .sort((a, b) => a.pixels - b.pixels);
