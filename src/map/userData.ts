@@ -233,6 +233,9 @@ function createTools({ map, scope }: MapApi, deps: UserDataDeps, cfg: UserDataCo
     }
   }
 
+  // The portal goes: nothing is asked any more, and no next try waits.
+  scope.signal.addEventListener("abort", () => built.forEach((b) => b.loads?.dispose()));
+
   function build(l: UserLayer): Built | null {
     const base = baseColour(l.id);
     if (l.kind === "geojson") {
