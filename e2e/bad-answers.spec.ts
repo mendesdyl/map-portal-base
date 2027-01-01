@@ -248,3 +248,40 @@ test.describe("a legend picture", () => {
     await expect(failure).toHaveCount(0);
   });
 });
+
+// Some services send only a part of what is there, which is not "all there is". It is said while that part is drawn.
+test("a part is said to be one only while its layer is drawn", async ({ page }) => {
+  await prepare(page);
+  await editLayer(page, "reference", "earthquakes", (layer) => {
+    layer.minZoom = 4;
+  });
+  let asked = 0;
+  await page.route(/USGS_Seismic_Data_v1/, (r) => {
+    asked++;
+    return r.fulfill({
+      headers: CORS,
+      json: {
+        objectIdFieldName: "OBJECTID",
+        geometryType: "esriGeometryPoint",
+        spatialReference: { wkid: 3857 },
+        exceededTransferLimit: true,
+        features: [{ attributes: { OBJECTID: 1 }, geometry: { x: 0, y: 0 } }],
+      },
+    });
+  });
+  await openApp(page, "?v=0,0,5&l=earthquakes");
+  const part = statusOf(page).getByText("showing the first 1 features here");
+  await expect(part).toBeVisible();
+  const zoomTo = (zoom: number) =>
+    page.evaluate((zoom) => {
+      type State = { view: object };
+      const mp = (window as unknown as { __mp: { store: { update(f: (s: State) => State): void } } }).__mp;
+      mp.store.update((s) => ({ ...s, view: { ...s.view, zoom } }));
+    }, zoom);
+  await zoomTo(2);
+  await expect(part).toHaveCount(0);
+  const before = asked;
+  await zoomTo(5);
+  await expect(part).toBeVisible();
+  expect(asked, "back where it was, nothing is asked again").toBe(before);
+});

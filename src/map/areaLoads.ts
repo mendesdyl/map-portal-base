@@ -60,6 +60,11 @@ export interface AreaLoads {
   dataAt: DataAt;
   /** The layer is shown or hidden. One that comes back has all its tries again. */
   show(visible: boolean): void;
+  /**
+   * OpenLayers draws the layer, or leaves it out, as outside its zoom range. One that is left out shows no part of
+   * anything.
+   */
+  draws(on: boolean): void;
   /** Stops everything. The source goes too. */
   dispose(): void;
 }
@@ -88,6 +93,7 @@ export function createAreaLoads(o: AreaLoadsOptions): AreaLoads {
   let problem: { text: string; reason: string } | null = null;
   let gaveUp = false;
   let shown = true;
+  let drawn = true;
   let told = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -101,7 +107,7 @@ export function createAreaLoads(o: AreaLoadsOptions): AreaLoads {
       return { level: "error", text: `${text.replace(/\.$/, "")}. ${next}` };
     }
     if (view.some(({ state }) => state === "asked")) return { level: "busy", text: `Loading ${o.title}…` };
-    const part = shown ? view.find(({ state }) => state === "part") : undefined;
+    const part = shown && drawn ? view.find(({ state }) => state === "part") : undefined;
     return part
       ? {
           level: "info",
@@ -254,6 +260,12 @@ export function createAreaLoads(o: AreaLoadsOptions): AreaLoads {
       shown = visible;
       if (back && problem) startAgain();
       else if (!visible) tell();
+    },
+    draws(on) {
+      if (on === drawn) return;
+      drawn = on;
+      // Not at once: this is called while the map draws.
+      queueMicrotask(tell);
     },
     dispose() {
       gone.abort();

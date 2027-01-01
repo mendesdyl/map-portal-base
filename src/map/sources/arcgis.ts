@@ -191,8 +191,21 @@ export const featureServerLayer: LayerFactory = (cfg, inst, _state, ctx) => {
     status: ctx.status,
     clearStatus: (uid) => ctx.clearStatus?.(uid),
   });
+  const layer = new VectorLayer({ source: loads.source, style: symbolStyle(src.symbol), ...zoomLimits(c) });
+  // Nothing is asked of a source whose layer is left out, and no event says so: the layer's own methods do. One that
+  // comes back to where it was asks nothing either.
+  const render = layer.render.bind(layer);
+  const unrender = layer.unrender.bind(layer);
+  layer.render = (frame, target) => {
+    loads.draws(true);
+    return render(frame, target);
+  };
+  layer.unrender = () => {
+    loads.draws(false);
+    unrender();
+  };
   return {
-    layer: new VectorLayer({ source: loads.source, style: symbolStyle(src.symbol), ...zoomLimits(c) }),
+    layer,
     update: ({ visible }) => loads.show(visible),
     dataAt: loads.dataAt,
     dispose: loads.dispose,

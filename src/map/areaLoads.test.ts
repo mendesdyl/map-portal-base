@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // A layer that asks a service for one area at a time, on a map that draws whenever something changes: what it asks,
 // when, and what it says meanwhile. By a clock that the test moves.
+import Layer from "ol/layer/Layer";
 import type VectorLayer from "ol/layer/Vector";
 import { get as projection } from "ol/proj";
 import type VectorSource from "ol/source/Vector";
@@ -59,6 +60,7 @@ afterEach(() => {
   handles.forEach((h) => h.dispose?.());
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** A layer on a map that shows `view`: it is drawn again when it changes, as OpenLayers does it. */
@@ -339,6 +341,22 @@ describe("a service that sends only a part", () => {
     move(NEAR);
     await after(1000);
     expect(said()).toEqual([]);
+  });
+
+  it("does not say so while the map leaves the layer out, and again when it is drawn, unasked", async () => {
+    // What OpenLayers does to a layer in and outside its zoom range: it renders or unrenders it.
+    vi.spyOn(Layer.prototype, "render").mockReturnValue(null);
+    answer = () => ok([10, 900], { exceededTransferLimit: true });
+    const layer = draw().handle.layer as VectorLayer<VectorSource>;
+    await after(1000);
+    layer.unrender();
+    await after(1000);
+    expect(said()).toEqual([]);
+    // Back where it was, OpenLayers has nothing to load.
+    layer.render({} as never, document.createElement("div"));
+    await after(1000);
+    expect(said()).toEqual([PART]);
+    expect(asked).toHaveLength(1);
   });
 
   it("is asked again closer in as often as it takes, but not for moving about", async () => {
