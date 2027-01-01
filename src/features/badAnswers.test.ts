@@ -42,7 +42,7 @@ type Body = unknown;
 interface Reader {
   name: string;
   /** Asks the service, which answers as the test says, and gives what the user is told. */
-  read(silent?: boolean): Promise<Outcome>;
+  read(): Promise<Outcome>;
   /** Answers with data, and what is said about them when that is not "something". */
   good: Body[];
   saysGood?: Outcome;
@@ -102,8 +102,21 @@ const GOOD_KMLS = [
   `<Folder>${place(POINT)}</Folder>`,
   place(POINT),
 ];
-const EMPTY_KMLS = [KML(""), KML("<name>Closed areas</name><Folder></Folder>"), KML(NAME_ONLY + NAME_ONLY)];
-const ONLY_LINKS = [KML(LINK), KML(`<Folder>${LINK}${LINK}</Folder>`)];
+const LOGO = "<ScreenOverlay><Icon><href>logo.png</href></Icon></ScreenOverlay>"; // on the screen, at no place
+const EMPTY_KMLS = [
+  KML(""),
+  KML(LOGO),
+  KML("<name>Closed areas</name><Folder></Folder>"),
+  KML(NAME_ONLY + NAME_ONLY),
+];
+const PICTURE = "<GroundOverlay><Icon><href>x.png</href></Icon><LatLonBox/></GroundOverlay>";
+/** Whole files with something in them that is not read. */
+const NOT_ALL_READ = [
+  KML(LINK),
+  KML(`<Folder>${LINK}${LINK}</Folder>`),
+  KML(NAME_ONLY + PICTURE),
+  KML("<PhotoOverlay><name>Alpha</name></PhotoOverlay>"),
+];
 const GPX = `<?xml version="1.0"?><gpx version="1.1" creator="x"><wpt lat="20" lon="10"><name>Alpha</name></wpt></gpx>`;
 const GOOD_KMZS = [
   ...GOOD_KMLS.map(kmz),
@@ -112,7 +125,12 @@ const GOOD_KMZS = [
 ];
 const WRONG_KML = [
   GPX,
-  KML(place("<Point><coordinates>here</coordinates></Point>")), // a place that cannot be read
+  // Places that cannot be read, or that are not there.
+  KML(place("<Point><coordinates>here</coordinates></Point>")),
+  KML(place("<Point><coordinates></coordinates></Point>")),
+  KML(place("<LineString><coordinates/></LineString>")),
+  KML(place("<MultiGeometry></MultiGeometry>")),
+  KML(place("<MultiGeometry><Point><coordinates>here</coordinates></Point></MultiGeometry>")),
   GOOD_KML.replace("kml/2.2", "kml/9.9"), // not a version that can be read
 ];
 const collection = (features: Body) => ({ type: "FeatureCollection", features });
@@ -163,10 +181,10 @@ const drawn = (name: string, type: string, over: object, answers: Partial<Reader
   bad: "failed",
   good: GOOD_KMLS,
   empty: EMPTY_KMLS,
-  unsure: ONLY_LINKS,
+  unsure: NOT_ALL_READ,
   wrong: WRONG_KML,
   ...answers,
-  async read(silent) {
+  async read() {
     const app = { fallback: { failures: 3, timeoutMs: LIMIT_MS } };
     const { ctx, click, text: shown } = await startKind({ ...kindOf(type), ...over }, {}, WORLD, app);
     await settle();
@@ -180,10 +198,12 @@ const drawn = (name: string, type: string, over: object, answers: Partial<Reader
         : (await pages()).endsWith("of 2")
           ? "something"
           : "unknown";
-    // A failure is on the page before anybody clicks, too. "Loading…" stays there for as long as that is so.
+    // A failure is on the page before anybody clicks, too.
     const messages = ctx.status.list().map(({ level }) => level);
-    if (outcome === "failed" && !messages.includes(silent ? "busy" : "error"))
+    if (outcome === "failed" && (!messages.includes("error") || messages.includes("busy")))
       throw new Error("no message about it");
+    // Nothing is drawn, and somebody has to say why.
+    if (outcome === "unknown" && !messages.includes("info")) throw new Error("no message about it");
     if (outcome !== "failed" && messages.includes("error")) throw new Error("a message about an error");
     return outcome;
   },
@@ -280,7 +300,7 @@ const file = (
       tools.addUrl(`${CORS}/x.${format}`).then((r): Outcome => {
         if (r.ok) return "something";
         expect(tools.data.store.get().layers).toEqual([]);
-        if (/only links to other files/.test(r.error)) return "unknown";
+        if (/only (links to other files|has pictures)/.test(r.error)) return "unknown";
         return /has no (features|data rows)/.test(r.error) ? "none" : "failed";
       }),
     );
@@ -288,11 +308,11 @@ const file = (
 });
 const CSV = "lat,lon,name\n20,10,Alpha\n21,11,Beta\n22,12,Gamma\n";
 const FILES: Reader[] = [
-  file("kml", { good: GOOD_KMLS, empty: EMPTY_KMLS, unsure: ONLY_LINKS, wrong: WRONG_KML }),
+  file("kml", { good: GOOD_KMLS, empty: EMPTY_KMLS, unsure: NOT_ALL_READ, wrong: WRONG_KML }),
   file("kmz", {
     good: GOOD_KMZS,
     empty: EMPTY_KMLS.map(kmz),
-    unsure: ONLY_LINKS.map(kmz),
+    unsure: NOT_ALL_READ.map(kmz),
     wrong: WRONG_KML.map(kmz),
   }),
   // With entries that have no usable place, the panel says just that.
@@ -695,11 +715,11 @@ const BAD: Record<string, (reader: Reader) => (() => Response | Promise<Response
 afterEach(() => vi.restoreAllMocks());
 
 describe.each([...LAYERS, ...FILES, ...POINTS, ...LIVE, ...SITE_FILES, ...WORDS])("$name", (reader) => {
-  const reads = (answer: () => Response | Promise<Response>, silent = false) => {
+  const reads = (answer: () => Response | Promise<Response>) => {
     portals.splice(0).forEach((p) => p.dispose());
     localStorage.clear();
     service.data = answer;
-    return reader.read(silent);
+    return reader.read();
   };
 
   it.each<[string, Body[] | undefined, Outcome]>([
@@ -719,8 +739,7 @@ describe.each([...LAYERS, ...FILES, ...POINTS, ...LIVE, ...SITE_FILES, ...WORDS]
     const expected = whole ? "something" : waits ? "unknown" : reader.bad;
     const outcomes: string[] = [];
     const answers = answersOf(reader);
-    for (const [i, answer] of answers.entries())
-      outcomes.push(`${i}: ${await reads(answer, what === "no answer at all")}`);
+    for (const [i, answer] of answers.entries()) outcomes.push(`${i}: ${await reads(answer)}`);
     expect(outcomes).toEqual(answers.map((_, i) => `${i}: ${expected}`));
   });
 });

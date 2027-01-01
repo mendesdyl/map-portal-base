@@ -4,6 +4,8 @@
 import type { Feature } from "ol";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import type { VectorSymbol } from "../../core/types";
+import { fetchWithin } from "../../services/request";
+import type { StatusMessage } from "../../services/status";
 
 export class HttpError extends Error {
   constructor(
@@ -16,10 +18,11 @@ export class HttpError extends Error {
 
 export type Fetcher = typeof fetch;
 
-export async function fetchBytes(url: string, signal?: AbortSignal): Promise<Uint8Array> {
-  const res = await fetch(url, { signal });
+/** The file at `url`. Rejects when the server stays silent for `limitMs`. */
+export async function fetchBytes(url: string, limitMs: number, signal?: AbortSignal): Promise<Uint8Array> {
+  const { res, bytes } = await fetchWithin(limitMs, url, signal);
   if (!res.ok) throw new HttpError(res.status, url);
-  return new Uint8Array(await res.arrayBuffer());
+  return bytes();
 }
 
 /** A page served in place of a missing file (dev servers fall back to index.html) is not data. */
@@ -52,3 +55,11 @@ export function applySymbol(features: Feature[], symbol: VectorSymbol | undefine
 }
 
 export const layerLabel = (cfg: { title: string; shortTitle?: string }) => cfg.shortTitle ?? cfg.title;
+
+/** The file came, and there is nothing to draw because of what is in it (KmlFile). It stays: the map is still empty. */
+export const saysUnread = (title: string, unread: string, uid: string): StatusMessage => ({
+  level: "info",
+  standing: true,
+  text: `${title}: the file ${unread}`,
+  uid,
+});

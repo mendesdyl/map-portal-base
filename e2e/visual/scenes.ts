@@ -214,7 +214,8 @@ export const WINDOW = {
     await openFrom(page);
     for (const label of ["Hour (UTC)", "Minute (UTC)", "Length", "From"])
       await expect(bar.getByLabel(label, { exact: true })).toBeVisible();
-    await expect(page.locator("mp-status .msg", { hasText: " shows 24 hours, not 3 days." })).toBeVisible();
+    const says = / shows 24 hours to 12:00 UTC, not 3 days\./;
+    await expect(page.locator("mp-status .msg", { hasText: says })).toBeVisible();
   },
 } satisfies Scene & { show(page: Page): Promise<void> };
 const FIRST_VISIT = () => localStorage.removeItem("mp.tour.v1");

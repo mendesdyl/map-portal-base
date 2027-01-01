@@ -13,6 +13,7 @@ import { LAYER_FIELDS, type UrlField } from "../url/layerFields";
 import type { AppContext } from "./context";
 import type { IconShape } from "./icons";
 import type { PanelDef } from "./panels";
+import type { TimeControlDef } from "./timeControl";
 
 interface ToolBase {
   id: string;
@@ -60,6 +61,8 @@ export interface PortalApi {
   tool(tool: ToolDef): void;
   /** A drawer panel with its button. */
   panel(panel: PanelDef): void;
+  /** What stands in the place of the date bar, for example a timeline. One in a portal. */
+  timeControl(control: TimeControlDef): void;
   /** One more value per layer in the address, kept in `LayerInstance.extra`. */
   urlField(field: UrlField): void;
 }
@@ -81,6 +84,8 @@ export interface Registry {
   mapTools(): MapTool[];
   layerTools(): LayerTool[];
   panels(): PanelDef[];
+  /** Without one there is the date bar. */
+  timeControl(): TimeControlDef | undefined;
   urlFields(): UrlField[];
 }
 
@@ -88,6 +93,7 @@ export interface Registry {
 export const isRepainted = (registry: Pick<Registry, "traits">, cfg: LayerConfig): boolean =>
   registry.traits(cfg.source.type).repainted === true;
 
+const DATE_BAR = "the date bar";
 const NO_TRAITS: SourceTraits = Object.freeze({});
 const byOrder = <T extends ToolBase>(tools: T[]): T[] =>
   tools.sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
@@ -166,6 +172,7 @@ export function createRegistry(features: readonly Feature[], report = createRepo
   const readers = createNamed<LiveReader>("live reader");
   const tools = createNamed<ToolDef>("tool");
   const panels = createNamed<PanelDef>("panel");
+  const timeControls = createNamed<TimeControlDef>("control in the place of");
   const shortcuts = createNamed<string>("shortcut");
   const fields = createNamed<UrlField>("URL field");
   for (const f of LAYER_FIELDS) fields.add(f.key, f, "the base");
@@ -208,6 +215,7 @@ export function createRegistry(features: readonly Feature[], report = createRepo
         panels.add(panel.id, panel, by);
         shortcut(panel.key, `panel "${panel.id}"`);
       }),
+      timeControl: adding((control) => timeControls.add(DATE_BAR, control, by)),
       urlField: adding((field) => {
         // The codec drops any other key when it writes the address.
         if (!/^[a-z][a-z0-9]*$/i.test(field.key))
@@ -228,6 +236,7 @@ export function createRegistry(features: readonly Feature[], report = createRepo
     mapTools: () => byOrder(tools.values().filter((t): t is MapTool => t.scope !== "layer")),
     layerTools: () => byOrder(tools.values().filter((t): t is LayerTool => t.scope === "layer")),
     panels: () => panels.values().sort((a, b) => a.order - b.order),
+    timeControl: () => timeControls.get(DATE_BAR),
     urlFields: () => fields.values(),
   };
 }

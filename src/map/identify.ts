@@ -16,7 +16,10 @@ export interface IdentifyRequest {
   lonLat: LonLat;
   /** The point on the map element, for what is already drawn there. */
   pixel: [number, number];
-  /** Metres (EPSG:3857) per pixel, to turn a pixel tolerance into ground distance. */
+  /**
+   * Metres per pixel at the equator, whatever the map is drawn in, to turn a pixel tolerance into ground distance:
+   * at a latitude, a pixel is as wide as this times its cosine.
+   */
   resolution: number;
   map: OlMap;
   /** Aborted when nobody waits for the answer any more: pass it to `fetch`. */

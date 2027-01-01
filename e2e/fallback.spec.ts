@@ -10,7 +10,7 @@ const TITLE = "Sea level anomaly";
 const CREDIT = "Generated using Example Service Information; https://doi.org/10.0000/example";
 
 /** Give the layer an xyz-time fallback, fail its own tiles, and answer the fallback with `status`. */
-async function open(page: Page, fallbackStatus: 200 | 500) {
+async function open(page: Page, fallbackStatus: 200 | 500, ownStatus = 500) {
   await prepare(page);
   await editLayer(page, "gridded", "level", (layer) => {
     layer.fallbacks = [
@@ -29,7 +29,7 @@ async function open(page: Page, fallbackStatus: 200 | 500) {
       },
     ];
   });
-  await failTiles(page, "/Test_Sea_Level/", 500);
+  await failTiles(page, "/Test_Sea_Level/", ownStatus);
   await page.route("**/fallback.test/**", (route) =>
     fallbackStatus === 200
       ? route.fulfill({ contentType: "image/png", body: tile })
@@ -81,8 +81,15 @@ test.describe("fallback services", () => {
     expect(axe.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
   });
 
-  test("shows the no-data notice only when every service fails", async ({ page }) => {
+  test("says that the layer could not load when every service fails", async ({ page }) => {
     await open(page, 500);
+    await expect(page.locator("mp-status")).toContainText("could not load (HTTP 500)");
+    expect(await active(page)).toEqual({ index: 0, status: "failed" });
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("shows the no-data notice when a service has none and the next cannot help", async ({ page }) => {
+    await open(page, 500, 404);
     await expect(notice(page)).toContainText(`${TITLE} has no data for 9 Dec 2026.`);
     expect(await active(page)).toEqual({ index: 0, status: "failed" });
     await expect(notice(page)).toHaveCount(1);
@@ -95,6 +102,16 @@ test.describe("fallback services", () => {
     await expect.poll(() => active(page)).toEqual({ index: 1, status: "ok" });
     expect(urls.some((u) => u.includes("/GHRSST_L4_GAMSSA_GDS2_Sea_Surface_Temperature/"))).toBe(true);
     await expect((await openOnTheMap(page)).locator(".via")).toContainText("via NASA GIBS");
+  });
+
+  test("a failing own service is not called no data because the backup has none", async ({ page }) => {
+    await prepare(page);
+    await failTiles(page, "/GHRSST_L4_MUR_Sea_Surface_Temperature/", 500);
+    await failTiles(page, "/GHRSST_L4_GAMSSA_GDS2_Sea_Surface_Temperature/", 404);
+    await openApp(page, "?d=2026-12-09&l=sst-mur");
+    await expect(page.locator("mp-status")).toContainText("could not load (HTTP 500)");
+    expect(await active(page)).toEqual({ index: 0, status: "failed" });
+    await expect(notice(page)).toHaveCount(0);
   });
 
   test("a day the backup misses is not asked for; the notice jumps to one it has", async ({ page }) => {

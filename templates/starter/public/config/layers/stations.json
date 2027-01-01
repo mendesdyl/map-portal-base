@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../node_modules/map-portal-base/schemas/layers.schema.json",
+  "layers": [
+    {
+      "id": "air-temperature",
+      "title": "Air temperature (°C)",
+      "group": "stations",
+      "kind": "data",
+      "status": "active",
+      "description": "Click a station to read its value. The values are made up.",
+      "attribution": "Example data",
+      "source": { "type": "stations", "url": "./data/air-temperature.json", "color": "#c2410c" }
+    }
+  ]
+}

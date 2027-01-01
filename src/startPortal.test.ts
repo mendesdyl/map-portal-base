@@ -7,9 +7,12 @@ import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import XYZ from "ol/source/XYZ";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import demoUserData from "../public/config/userdata.json";
 import { pinsFeature } from "./fixtures/pinsFeature";
+import { userDataTools } from "./map/userData";
 import { dayWindow, whenText } from "./time/window";
 import { MpDateTag } from "./ui/mp-date-tag";
+import type { MpDatebar } from "./ui/mp-datebar";
 import { addDefaultToCart, linksFor } from "./ui/tools/dataAccessState";
 import { openInfo } from "./ui/tools/infoDialog";
 import type { MpPointPopup } from "./ui/tools/mp-point-popup";
@@ -422,6 +425,23 @@ describe("map tools", () => {
   });
 });
 
+describe("messages about a layer", () => {
+  it("putting it in the cart does not take away that it failed", async () => {
+    const downloads = [{ id: "d", label: "D", url: "https://files.test/a" }];
+    sites["one"] = site("One", [pins("a", { downloads })]);
+    window.history.replaceState(null, "", "/?l=a");
+    const { ctx } = await start("one");
+    const [inst] = ctx.store.get().layers;
+    ctx.status.push({ level: "error", text: "Pins a: could not load", uid: inst!.uid });
+    const cart = ctx.registry.layerTools().find((t) => t.id === "cart")!;
+    cart.run(ctx, inst!, ctx.config.layers.get("a")!, document.body);
+    expect(ctx.status.list().map((e) => e.text)).toEqual([
+      "Pins a: could not load",
+      expect.stringContaining("Added to cart"),
+    ]);
+  });
+});
+
 describe("a feature whose parts break takes nothing else with it", () => {
   const boom = (): never => {
     throw new Error("boom");
@@ -559,6 +579,51 @@ describe("a feature whose parts break takes nothing else with it", () => {
     await settled({ ctx } as Portal);
     expect(panel()?.shadowRoot?.textContent).toContain("Here I am");
     expect(drawer().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  /** The innermost part breaks when it is told to, at once or later. */
+  class Whole extends LitElement {
+    override render() {
+      return html`<p><x-part-middle></x-part-middle></p>`;
+    }
+  }
+  class Middle extends LitElement {
+    override render() {
+      return html`<x-part-inner></x-part-inner>`;
+    }
+  }
+  class Inner extends LitElement {
+    static broken = false;
+    override render() {
+      return Inner.broken ? boom() : "Here I am";
+    }
+  }
+  it.each(["at once", "later"])("a part deep in a panel that cannot draw itself, %s", async (when) => {
+    const parts = { "x-part-whole": Whole, "x-part-middle": Middle, "x-part-inner": Inner };
+    for (const [tag, part] of Object.entries(parts))
+      if (!customElements.get(tag)) customElements.define(tag, part);
+    const { mount, ctx, heard } = await startFrail((api) =>
+      api.panel({ id: "bad", label: "Broken", icon: "help", tag: "x-part-whole", order: 1 }),
+    );
+    const drawer = () => shellRoot(mount).querySelector(".drawer-body")!;
+    Inner.broken = when === "at once";
+    await ctx.shell.openPanel("bad");
+    await settled({ ctx } as Portal);
+    if (when === "later") {
+      const middle = drawer().querySelector("x-part-whole")!.shadowRoot!.querySelector("x-part-middle")!;
+      const inner = middle.shadowRoot!.querySelector<Inner>("x-part-inner")!;
+      expect(inner.shadowRoot!.textContent).toContain("Here I am");
+      Inner.broken = true;
+      inner.requestUpdate();
+      await inner.updateComplete;
+      await settled({ ctx } as Portal);
+    }
+    expect(heard()).toEqual([expect.stringContaining('Panel "bad" broke')]);
+    expect(drawer().querySelector('[role="alert"]')?.textContent).toContain("could not be shown");
+    Inner.broken = false;
+    await ctx.shell.openPanel(null);
+    await ctx.shell.openPanel("bad");
+    expect(drawer().querySelector("x-part-whole")).not.toBeNull();
   });
 
   class Shy extends HTMLElement {
@@ -908,6 +973,28 @@ describe("the user's key in an error of a feature", () => {
     ],
     ["an address field", (api) => api.urlField({ key: "bad", encode: () => "", decode: boom }), () => {}],
     [
+      "something that follows the state",
+      () => {},
+      ({ ctx }) => {
+        ctx.store.subscribe(boom);
+        const heard = vi.fn();
+        ctx.store.subscribe(heard);
+        // Nobody catches what comes out of an update: thrown, it would reach the console as it is.
+        expect(() => add(ctx, "bad2")).not.toThrow();
+        expect(heard, "the others still hear of the change").toHaveBeenCalled();
+      },
+    ],
+    [
+      "something that follows the user's own layers",
+      () => {},
+      ({ ctx }) => {
+        const { store, clear, add: put } = userDataTools(ctx.map)!.data;
+        store.subscribe(boom);
+        expect(() => put({ title: "Mine", kind: "geojson" })).not.toThrow();
+        clear();
+      },
+    ],
+    [
       "cleaning up",
       (api) => api.source("frail2", () => ({ layer: new VectorLayer(), update() {}, dispose: boom })),
       ({ ctx }) => {
@@ -918,10 +1005,14 @@ describe("the user's key in an error of a feature", () => {
   ])("does not reach the console: %s", async (_what, setup, use) => {
     abort = new AbortController();
     localStorage.setItem("mp.serviceKeys.v1", JSON.stringify({ keyed: KEY }));
-    sites["one"] = site("One", [
-      pins("bad", { service: "keyed" }, { type: "frail" }),
-      pins("bad2", {}, { type: "frail2" }),
-    ]);
+    sites["one"] = {
+      ...site(
+        "One",
+        [pins("bad", { service: "keyed" }, { type: "frail" }), pins("bad2", {}, { type: "frail2" })],
+        { userDataFile: "userdata.json" },
+      ),
+      "config/userdata.json": demoUserData,
+    };
     window.history.replaceState(null, "", "/?l=bad:bad=1");
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const frail: Feature = {
@@ -959,7 +1050,9 @@ describe("the panel that app.json opens at the start", () => {
 
   /** Starts with `defaultPanel` set to a panel of a feature, or to another id. */
   async function startWith(over: Partial<PanelDef>, id = "own") {
-    sites["one"] = site("One", [pins("a")], { ui: { defaultPanel: id } });
+    sites["one"] = site("One", [pins("a", { attribution: "Test, https://a.test" })], {
+      ui: { defaultPanel: id },
+    });
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const own: Feature = {
       id: "own",
@@ -1051,6 +1144,28 @@ describe("the panel that app.json opens at the start", () => {
       expect(started.errors).not.toHaveBeenCalled();
       started.portal.dispose();
     }
+  });
+
+  it("does not open again when the portal is moved on the page, where the rest goes on as it was", async () => {
+    const { mount, ctx } = await startWith({});
+    const shell = shellRoot(mount);
+    const later = () => new Promise((done) => setTimeout(done));
+    await ctx.shell.openPanel(null);
+    await later();
+    const need = () => ctx.scope.root.style.getPropertyValue("--mp-attr-need");
+    add(ctx, "a");
+    await later();
+    expect(need()).not.toBe("");
+    const bar = shell.querySelector<MpDatebar>("mp-datebar")!;
+    bar.fromOpen = true;
+    document.body.appendChild(document.createElement("main")).append(mount);
+    await later();
+    expect(ctx.shell.open).toBeNull();
+    expect(need(), "room for the credits").not.toBe("");
+    expect(bar.fromOpen).toBe(true);
+    ctx.cart.add({ label: "X", url: "https://data.test/x", filename: "x", method: "file" });
+    await later();
+    expect(shell.querySelector('[data-panel="cart"]')!.textContent).toMatch(/1/);
   });
 
   it("can be a button that opens part of another panel, and in a narrow portal it stays closed", async () => {

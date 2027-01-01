@@ -1,4 +1,5 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,6 +7,8 @@ import {
   crossChecks,
   readerChecks,
   DATE_TOKENS,
+  gridChecks,
+  projectionAdvice,
   serviceChecks,
   timeChecks,
   toolkitChecks,
@@ -15,7 +18,9 @@ import {
   validate,
   WINDOW_TOKENS,
   withSource,
+  WORLDS,
 } from "./validate-config.mjs";
+import { worldOf } from "../src/core/projection";
 import * as template from "../src/time/template";
 
 const base = () =>
@@ -298,6 +303,83 @@ describe("timeChecks", () => {
   });
 });
 
+describe("projections and tile grids", () => {
+  const HALF = 20037508.342789244;
+  const degrees = {
+    origin: [-180, 90],
+    extent: [-180, -90, 180, 90],
+    levels: 7,
+    zoomOffset: 0,
+    resolution: 0.5625,
+  };
+  const metres = { origin: [-HALF, HALF], extent: [-HALF, -HALF, HALF, HALF], levels: 7, zoomOffset: 0 };
+  const files = (source, more = {}) => {
+    const app = { layerFiles: ["a.json"], ...more };
+    return [
+      app,
+      new Map([
+        ["app.json", app],
+        ["a.json", { layers: [{ id: "x", source }] }],
+      ]),
+    ];
+  };
+  const inDegrees = { type: "gibs-wmts", projection: "EPSG:4326", tileSize: 512, maxZoom: 6, grid: degrees };
+  const grid = (change, source = inDegrees) =>
+    gridChecks(...files({ ...source, grid: { ...source.grid, ...change } })).join("\n");
+
+  it("knows the worlds that the map draws", () => {
+    for (const [code, world] of Object.entries(WORLDS))
+      world.forEach((v, i) => expect(v).toBeCloseTo(worldOf(code).extent[i], 6));
+  });
+
+  it("accepts the usual tiles, a grid in either projection, and one that reaches over the edge", () => {
+    expect(gridChecks(...files({ type: "xyz-time", projection: "EPSG:4326", tileSize: 512 }))).toEqual([]);
+    expect(grid({})).toBe("");
+    expect(grid({ extent: [-180, -198, 396, 90], resolution: undefined })).toBe("");
+    expect(grid({}, { type: "gibs-wmts", maxZoom: 6, grid: metres })).toBe("");
+    expect(grid({ extent: [1e6, 5e6, 1.2e6, 5.3e6] }, { type: "xyz-time", grid: metres })).toBe("");
+  });
+
+  it.each([
+    [
+      { extent: metres.extent, origin: metres.origin },
+      "extent: [",
+      "is not in degrees, the units of EPSG:4326",
+    ],
+    [{ extent: [-180, 90, 180, -90] }, "extent: goes from left to right", "[left, bottom, right, top]"],
+    [{ origin: [-180, -90] }, "origin: [-180,-90]", "not the top left corner"],
+    [{ resolution: 156543 }, "resolution: 156543", "is not in degrees per pixel"],
+    [{ levels: 9 }, "levels: 9 levels go from 0 to 8", "but maxZoom is 6"],
+  ])("refuses a grid in degrees that cannot be: %o", (change, ...parts) => {
+    for (const part of ["a.json x: grid.", ...parts]) expect(grid(change)).toContain(part);
+  });
+
+  it("refuses degrees in a grid of metres, also of a basemap and a replacement", () => {
+    const source = { type: "xyz-time", projection: "EPSG:3857", grid: { ...degrees } };
+    expect(grid({}, source)).toContain("is not in metres, the units of EPSG:3857");
+    const [app, docs] = files({ type: "kml" }, { basemaps: [{ id: "b", maxZoom: 6, grid: degrees }] });
+    docs.get("a.json").layers[0].fallbacks = [{ source }];
+    expect(gridChecks(app, docs).map((e) => e.split(":")[0])).toEqual([
+      "app.json basemap b",
+      "a.json x fallbacks[0]",
+    ]);
+  });
+
+  it("advises against tiles in another projection than the map's, and says so of nothing else", () => {
+    const basemaps = [{ id: "b" }, { id: "c", projection: "EPSG:4326" }];
+    const named = (source, map) =>
+      projectionAdvice(...files(source, { basemaps, ...(map ? { map: { projection: map } } : {}) })).map(
+        (a) => a.split(":")[0],
+      );
+    expect(named(inDegrees)).toEqual(["app.json basemap c", "a.json x"]);
+    expect(named(inDegrees, "EPSG:4326")).toEqual(["app.json basemap b"]);
+    // These are asked for in the projection of the map, whatever it is.
+    for (const type of ["arcgis-image", "arcgis-mapserver", "arcgis-featureserver", "kml", "pins"])
+      expect(named({ type }, "EPSG:4326"), type).toEqual(["app.json basemap b"]);
+    expect(named({ type: "arcgis-mapserver", tiled: true }, "EPSG:4326")).toContain("a.json x");
+  });
+});
+
 describe("readerChecks", () => {
   const app = { layerFiles: ["a.json"] };
   const docs = (parser) =>
@@ -395,6 +477,110 @@ describe("a source type that a feature brings", () => {
       "own",
     ]);
     expect(before).toEqual(layers());
+  });
+});
+
+describe("what a portal adds to the config", () => {
+  let dir;
+  let configDir;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "config-"));
+    configDir = path.join(dir, "config");
+    await cp("public/config", configDir, { recursive: true });
+  });
+  afterEach(() => rm(dir, { recursive: true }));
+
+  /** Writes a schema and gives its path. */
+  async function schema(name, body) {
+    const file = path.join(dir, name);
+    await writeFile(file, JSON.stringify({ type: "object", ...body }));
+    return file;
+  }
+  async function edit(name, change) {
+    const file = path.join(configDir, name);
+    const doc = JSON.parse(await readFile(file, "utf8"));
+    change(doc);
+    await writeFile(file, JSON.stringify(doc));
+  }
+  const own = { properties: { credit: { type: "string", minLength: 3 } }, required: ["credit"] };
+
+  it("own fields on every layer, which it can require", async () => {
+    const layerFields = [await schema("credit.schema.json", own)];
+    const missing = (await validate({ configDir, layerFields })).errors;
+    expect(missing[0]).toMatch(/^layers\/\w+\.json\/layers\/0: must have required property 'credit'/);
+    for (const file of ["gridded", "imagery", "reference"])
+      await edit(`layers/${file}.json`, ({ layers }) => layers.forEach((l) => (l.credit = "Who")));
+    expect((await validate({ configDir, layerFields })).errors).toEqual([]);
+    expect((await validate({ configDir })).errors[0]).toContain("must NOT have additional properties");
+    await edit("layers/imagery.json", ({ layers }) => (layers[0].credit = "W"));
+    expect((await validate({ configDir, layerFields })).errors).toEqual([
+      expect.stringContaining("layers/imagery.json/layers/0/credit: must NOT have fewer than 3 characters"),
+    ]);
+  });
+
+  it("own fields in app.json, but not one that the base has", async () => {
+    const appFields = [await schema("app-more.schema.json", own)];
+    expect((await validate({ configDir, appFields })).errors.join()).toContain("required property 'credit'");
+    await edit("app.json", (app) => (app.credit = "Who"));
+    expect((await validate({ configDir, appFields })).errors).toEqual([]);
+    const taken = await schema("taken.schema.json", { properties: { title: {} } });
+    await expect(validate({ configDir, appFields: [taken] })).rejects.toThrow(
+      '"title" is a field of the base',
+    );
+    const empty = await schema("empty.schema.json", {});
+    await expect(validate({ configDir, appFields: [empty] })).rejects.toThrow(
+      "properties must name the fields",
+    );
+  });
+
+  it("own files, each with a schema that somebody gave", async () => {
+    const views = path.join(configDir, "views.json");
+    await writeFile(views, JSON.stringify({ $schema: "../schemas/views.schema.json", views: 1 }));
+    expect((await validate({ configDir })).errors).toEqual([
+      "views.json: there is no schema called views.schema.json",
+    ]);
+    const schemas = [
+      await schema("views.schema.json", { properties: { $schema: {}, views: { type: "array" } } }),
+    ];
+    expect((await validate({ configDir, schemas })).errors.join()).toContain(
+      "views.json/views: must be array",
+    );
+    await writeFile(views, JSON.stringify({ $schema: "../schemas/views.schema.json", views: [] }));
+    expect((await validate({ configDir, schemas })).errors).toEqual([]);
+  });
+
+  it("the projection of the map, and advice about each layer in the other one", async () => {
+    expect(await validate({ configDir })).toMatchObject({ errors: [], advice: [] });
+    await edit("app.json", (app) => (app.map = { projection: "EPSG:4326" }));
+    const { errors, advice } = await validate({ configDir });
+    expect(errors).toEqual([]);
+    expect(advice.join("\n")).toContain("layers/gridded.json sst-mur: its tiles are in EPSG:3857");
+    await edit("layers/gridded.json", ({ layers }) => {
+      const { source } = layers.find((l) => l.id === "sst-mur");
+      const grid = { origin: [-180, 90], extent: [-180, -90, 180, 90], levels: 8, zoomOffset: 0 };
+      Object.assign(source, { projection: "EPSG:4326", tileSize: 512, grid, maxZoom: 7 });
+    });
+    const better = await validate({ configDir });
+    expect(better.errors).toEqual([]);
+    expect(better.advice.join("\n")).not.toContain("sst-mur:");
+    await edit("app.json", (app) => (app.map = { projection: "EPSG:32633" }));
+    expect((await validate({ configDir })).errors.join()).toContain(
+      "app.json/map/projection: must be equal to one",
+    );
+  });
+
+  it("the command says what is wrong and fails, also when it is started through a link", async () => {
+    const link = path.join(dir, "map-portal-check-config");
+    await symlink(path.resolve("scripts/check-config.mjs"), link);
+    const run = (...args) =>
+      spawnSync(process.execPath, [link, "--config", configDir, ...args], { encoding: "utf8" });
+    expect(run()).toMatchObject({ status: 0, stdout: "Config OK: 12 files\n" });
+    await edit("app.json", (app) => (app.defaultBasemap = "nowhere"));
+    const wrong = run();
+    expect(wrong.status).toBe(1);
+    expect(wrong.stderr).toContain('defaultBasemap "nowhere" not in basemaps');
+    expect(run("--layer", "nowhere.json")).toMatchObject({ status: 1, stdout: "" });
+    expect(run("--layers", "x").stderr).toContain("Config not checked: Unknown option '--layers'");
   });
 });
 

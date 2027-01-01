@@ -5,6 +5,7 @@ import type { Store } from "../core/store";
 import type { AppConfig, AppState, BasemapConfig } from "../core/types";
 import { isCorsHost } from "../core/config";
 import { endDay } from "../time/window";
+import { tiledAt } from "./tiling";
 
 export function basemapUrl(b: BasemapConfig, date: string, url = b.url): string {
   return url.replaceAll("{date}", date);
@@ -13,7 +14,7 @@ export function basemapUrl(b: BasemapConfig, date: string, url = b.url): string 
 function source(app: AppConfig, b: BasemapConfig, date: string, url = b.url): XYZ {
   const u = basemapUrl(b, date, url);
   return new XYZ({
-    url: u,
+    ...tiledAt(u, b),
     attributions: b.attribution,
     maxZoom: b.maxZoom,
     crossOrigin: isCorsHost(app, u) ? "anonymous" : null,

@@ -9,13 +9,14 @@ import { isCorsHost } from "../../core/config";
 import { todayUtc } from "../../core/dates";
 import type { KmlSource, LayerConfig, When } from "../../core/types";
 import type { AvailabilityProvider } from "../../services/availability";
-import { whyNoAnswer } from "../../services/request";
+import { isSilence, silenceLimit, whyNoAnswer } from "../../services/request";
 import { overlayUrls } from "../../time/datedUrl";
 import { hasTimeTokens } from "../../time/template";
 import { whenText } from "../../time/window";
 import { createLayerData } from "../layerData";
+import { viewProjection } from "../projection";
 import type { LayerFactory } from "../registry";
-import { applySymbol, fetchBytes, HttpError, layerLabel, symbolStyle } from "./vectorShared";
+import { applySymbol, fetchBytes, HttpError, layerLabel, saysUnread, symbolStyle } from "./vectorShared";
 
 type KmlCfg = LayerConfig & { source: KmlSource };
 
@@ -73,20 +74,23 @@ export const kmlLayer: LayerFactory = (cfg, inst, when, ctx) => {
       let lastError: unknown;
       for (const url of urls) {
         try {
-          const bytes = await fetchBytes(url, ctl.signal);
+          const bytes = await fetchBytes(url, silenceLimit(ctx.app), ctl.signal);
           const { kmlText, parseKml } = await import("./vectorParse");
-          const features = parseKml(kmlText(bytes));
+          const { features, unread } = parseKml(kmlText(bytes), viewProjection(ctx.app));
           if (ctl.signal.aborted) return;
-          if (features) {
-            applySymbol(features, src.symbol);
-            source.addFeatures(features);
-            all.done();
-          } else all.unknown();
           ctx.clearStatus?.(inst.uid);
+          applySymbol(features, src.symbol);
+          source.addFeatures(features);
+          // A file that is read in part draws what it has, and nobody knows what else there is.
+          if (unread) {
+            all.unknown();
+            ctx.status(saysUnread(title, unread, inst.uid));
+          } else all.done();
           return;
         } catch (e) {
           if (ctl.signal.aborted) return;
           lastError = e;
+          if (isSilence(e)) break; // the next one would be asked of the same server
         }
       }
       const missing = lastError instanceof HttpError && lastError.status === 404;

@@ -79,6 +79,7 @@ describe("createRegistry", () => {
     ["tool", (api) => api.tool(tool("home")), 'tool "home"'],
     ["panel", (api) => api.panel(panel("about")), 'panel "about"'],
     ["address field", (api) => api.urlField({ key: "min", encode: () => "", decode: () => null }), '"min"'],
+    ["time control", (api) => api.timeControl({ tag: "x-time" }), 'in the place of "the date bar"'],
   ])("refuses the same %s twice, naming it and both features", (_what, add, named) => {
     const twice = () => createRegistry([feature("one", add), feature("two", add)]);
     expect(twice).toThrow(named);

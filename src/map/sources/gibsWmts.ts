@@ -3,8 +3,9 @@
 import type { GibsWmtsSource } from "../../core/types";
 import type { Colormaps } from "../../services/gibsColormap";
 import { gibsTileUrl, toLayerUnits } from "../../services/serviceRequests";
+import { lastLevel } from "../../services/tiling";
 import type { LayerFactory } from "../registry";
-import { fetchPixels } from "./readPixels";
+import { asTile, fetchPixels } from "./readPixels";
 import { repaintedLayer } from "./repaintedTiles";
 
 export const gibsLayer =
@@ -12,7 +13,8 @@ export const gibsLayer =
   (cfg, inst, when, ctx) => {
     const src = cfg.source as GibsWmtsSource;
     return repaintedLayer(cfg, inst, when, ctx, {
-      maxZoom: src.maxZoom,
+      maxZoom: lastLevel(src),
+      tiling: src,
       hostUrl: src.url,
       async request(tile, shown, _style, keyed) {
         const map = await colormaps(keyed(src.colormap));
@@ -20,7 +22,7 @@ export const gibsLayer =
         return {
           url,
           decode: (r, g, b) => toLayerUnits(map.classOf(r, g, b)?.value ?? NaN, src.units),
-          load: async (signal) => (await fetchPixels(keyed(url), signal)).data,
+          load: async (signal) => asTile(await fetchPixels(keyed(url), signal), src).data,
         };
       },
     });

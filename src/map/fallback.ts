@@ -106,7 +106,7 @@ export interface Report {
   alive(): boolean;
   /** True while every service has failed: the handle's messages and clears are withheld. */
   muted(): boolean;
-  health(result: TileHealth): void;
+  health(result: TileHealth, why?: string): void;
   /** Returns true when the message should reach the status bar. */
   status(msg: StatusMessage): boolean;
   /** The handle has nothing pending (it cleared its status). */
@@ -119,8 +119,12 @@ export interface ChainHooks {
   state(index: number, status: SourceStatus): void;
   /** A fallback answered for the first time for this layer. */
   switched(index: number): void;
-  /** Nothing has data. `noData` is the last such message a service sent, if any. */
-  exhausted(noData: StatusMessage | null, error: Error | null): void;
+  /**
+   * No service could draw the layer. Only the layer's own source says that there is no data, and only when none of its
+   * requests failed: `failure` is then null, and `noData` is its last such message, if it sent one. Else this is a
+   * failure: `noData` is null, and `failure` says why where a service did.
+   */
+  exhausted(noData: StatusMessage | null, error: Error | null, failure: string | null): void;
   /** Remove the "no data" notice: the window changed, or the layer's own source answered after all. */
   cleared(): void;
 }
@@ -155,6 +159,12 @@ export class ChainRun {
   private tried = new Set<number>();
   private noData: StatusMessage | null = null;
   private error: Error | null = null;
+  /** The layer's own source said that it does not have this window. */
+  private missing = false;
+  /** A request to the layer's own source failed, or it stayed silent: what it misses is not known. */
+  private broke = false;
+  /** Why a service failed last, "" when it did not say. Null while none failed. */
+  private failure: string | null = null;
   private generation = 0;
   private building = false;
   private giveUp = false;
@@ -180,7 +190,8 @@ export class ChainRun {
     if (this.status === "failed") this.o.hooks.cleared();
     this.follow(when, at);
     this.tried.clear();
-    this.noData = this.error = null;
+    this.noData = this.error = this.failure = null;
+    this.missing = this.broke = false;
     const next = this.startIndex(false);
     if (next !== this.index) {
       this.go(next);
@@ -277,8 +288,8 @@ export class ChainRun {
     return {
       alive,
       muted: () => this.status === "failed",
-      health: (result) => {
-        if (alive()) this.onHealth(result);
+      health: (result, why) => {
+        if (alive()) this.onHealth(result, why);
       },
       status: (msg) => alive() && this.onStatus(msg),
       idle: () => {
@@ -287,7 +298,7 @@ export class ChainRun {
     };
   }
 
-  private onHealth(result: TileHealth): void {
+  private onHealth(result: TileHealth, why?: string): void {
     if (result === "request") {
       this.asked++;
       // A new tile: give the service the full time again.
@@ -311,6 +322,11 @@ export class ChainRun {
     }
     if (this.status === "failed") return;
     this.fail++;
+    if (result === "missing") this.missing ||= this.index === 0;
+    else {
+      this.failure = why ?? this.failure ?? "";
+      this.broke ||= this.index === 0;
+    }
     if (this.ok === 0 && this.fail >= (this.o.policy?.failures ?? DEFAULT_FAILURES)) this.refused();
     else {
       // An answer is progress: the silence is counted from here.
@@ -334,10 +350,17 @@ export class ChainRun {
       return true;
     }
     if ((msg.noData || msg.level === "error") && this.ok === 0) {
-      if (msg.noData) this.noData = msg;
+      if (!msg.noData) {
+        this.failure ??= "";
+        this.broke ||= this.index === 0;
+      } else if (this.index === 0) {
+        this.noData = msg;
+        this.missing = true;
+      }
       this.moveOn();
-      // A message that offers an action (such as entering a key) must still reach the user.
-      return Boolean(msg.action);
+      // A message that offers an action (such as entering a key) must still reach the user. Not a failure: the next
+      // service is asked, and what its button would try again is gone.
+      return Boolean(msg.action) && msg.level !== "error";
     }
     return true;
   }
@@ -361,6 +384,10 @@ export class ChainRun {
     }
     this.disarm();
     this.stopHearingOut();
+    if (how === "silent") {
+      this.failure = "no answer";
+      this.broke ||= this.index === 0;
+    }
     if (this.index === 0) this.o.memory.primaryFailed(this.o.cfg, this.when, this.at, how);
     this.tried.add(this.index);
     const next = this.pick();
@@ -402,6 +429,7 @@ export class ChainRun {
         this.error = e as Error;
       }
     }
-    this.o.hooks.exhausted(this.noData, this.error);
+    const none = this.missing && !this.broke;
+    this.o.hooks.exhausted(none ? this.noData : null, this.error, none ? null : (this.failure ?? ""));
   }
 }

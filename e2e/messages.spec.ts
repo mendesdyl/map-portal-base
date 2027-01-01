@@ -30,12 +30,14 @@ const texts = (page: Page) => page.locator("mp-status .msg").filter({ visible: t
 /** The first words of each, in the order of the page. */
 const order = async (page: Page) => (await texts(page)).map((t) => /\w+/.exec(t)?.[0]);
 
-/** "Recent: shows 24 hours, not 3 days", with "Use 24 hours" and Dismiss. */
+/** "Recent: shows 24 hours to 12:00 UTC, not 3 days", with "Use 24 hours" and Dismiss. */
 async function openWithMessage(page: Page) {
   await page.addInitScript(() => localStorage.setItem("mp.tour.v1", "1"));
   await openScene(page, WINDOW);
   await page.keyboard.press("Escape"); // a wide portal starts with its panel open
-  const message = page.locator("mp-status .msg", { hasText: " shows 24 hours, not 3 days." });
+  const message = page.locator("mp-status .msg", {
+    hasText: / shows 24 hours to 12:00 UTC, not 3 days\./,
+  });
   await expect(message).toBeVisible();
   return message;
 }
@@ -258,6 +260,26 @@ for (const by of ["mouse", "keyboard"] as const)
     expect(await ran(page)).toEqual(["Lakes"]);
   });
 
+for (const height of [192, 200, 208, 216, 225])
+  test(`Enter on the count goes on to a message that has no place for it, at 320 x ${height}`, async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(Boolean(hasTouch), "with a keyboard");
+    const dismiss = (name: string) =>
+      page.locator("mp-status .msg", { hasText: name }).getByRole("button", { name: "Dismiss" });
+    await lowWithPanel(page, 320, height);
+    await fails(page, "Lakes");
+    await dismiss("Lakes").focus(); // so it stays in view when the other one comes
+    await status(page, { level: "error", text: "Ports: could not load (nothing within 15 s)" });
+    await expect(count(page)).toBeVisible();
+    await count(page).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sign(page)).toBe("edge");
+    expect(await seen(page, "Ports")).toBeGreaterThan(0.5);
+    await expect(dismiss("Ports")).toBeFocused();
+  });
+
 test("the count has a line of its own where there is room for one, and goes with the messages", async ({
   page,
   hasTouch,
@@ -282,6 +304,29 @@ test("the count has a line of its own where there is room for one, and goes with
   }
   expect(await seen(page, "Lakes")).toBe(1);
   await expect(count(page)).toHaveCount(0);
+});
+
+test("of seven layers that fail none is left out: what is seen and the count make seven", async ({
+  page,
+}) => {
+  await openScene(page);
+  await page.keyboard.press("Escape");
+  const names = ["Lakes", "Ports", "Roads", "Rivers", "Woods", "Dunes", "Hills"];
+  for (const name of names) await fails(page, name, name.toLowerCase());
+  await expect(page.locator("mp-status .msg")).toHaveCount(names.length);
+  const inView = async () => {
+    const parts = await Promise.all(names.map((name) => seen(page, name)));
+    return parts.filter((part) => part >= 0.5).length; // the count has those of which less is seen
+  };
+  const more = async () =>
+    (await count(page).isVisible()) ? parseInt((await count(page).innerText()).trim(), 10) : 0;
+  await expect.poll(async () => (await inView()) + (await more())).toBe(names.length);
+  // Each one can be reached and closed.
+  for (const name of names) {
+    const message = page.locator("mp-status .msg", { hasText: name });
+    await message.getByRole("button", { name: "Dismiss" }).click();
+    await expect(message).toHaveCount(0);
+  }
 });
 
 test("a screen reader hears the count once", async ({ page }) => {

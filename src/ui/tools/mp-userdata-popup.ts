@@ -22,27 +22,25 @@ export class MpUserDataPopup extends MpElement {
   protected override watches(): boolean {
     return false;
   }
-  private off: (() => void) | null = null;
   private q: PointQuery | null = null;
   private onMove = () => this.place();
 
-  protected override updated(): void {
-    if (this.ctx && !this.off) {
-      const tools = userDataTools(this.ctx.map);
-      if (!tools) return;
-      this.q = pointQuery(this.ctx.map);
-      this.off = tools.onClick((h) => void this.show(h));
-      this.ctx.map.map.on("postrender", this.onMove);
-    }
-    this.place();
+  protected override follow() {
+    const tools = userDataTools(this.ctx.map);
+    if (!tools) return [];
+    const { map } = this.ctx.map;
+    this.q = pointQuery(this.ctx.map);
+    map.on("postrender", this.onMove);
+    if (this.hits.length) document.addEventListener("keydown", this.onKey, true);
+    return [
+      tools.onClick((h) => void this.show(h)),
+      () => map.un("postrender", this.onMove),
+      () => document.removeEventListener("keydown", this.onKey, true),
+    ];
   }
 
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.off?.();
-    this.off = null;
-    this.ctx?.map.map.un("postrender", this.onMove);
-    document.removeEventListener("keydown", this.onKey, true);
+  protected override updated(): void {
+    this.place();
   }
 
   private onKey = (e: KeyboardEvent) => {

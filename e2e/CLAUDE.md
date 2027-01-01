@@ -1,7 +1,7 @@
 # e2e: Playwright
 
-- Runs against the production build (`pnpm build && vite preview` on :4173) in two projects:
-  `desktop` and `phone` (Pixel 7). A server is never reused, so a stale build can't hide changes.
+- Runs against the production build (`pnpm build && vite preview` on :4173) in four projects:
+  `desktop`, `phone` (Pixel 7), and for `visual/` `look` and `pictures` (`shots.spec.ts`). CI runs them in jobs side by side. A server is never reused, so a stale build can't hide changes.
 - `window.__mp` exposes the app context for assertions; read state with `state(page)`. Drive the UI
   through roles and labels, as a user would.
 - "The map works" means pixels: `waitForRender()` waits for OL `rendercomplete`, and `paintedFraction()`
@@ -29,6 +29,6 @@
 - `shots.spec.ts` compares a picture of each surface in each version with the one in `shots/`. They are made and compared on Linux, in CI, with one font;
   on a Mac the test is skipped. When CI fails because a look changed on purpose, it leaves new pictures behind: `pnpm shots` puts those of the
   branch's last run in `shots/`. Look at every one before you commit it (the pull request shows old and new side by side): a fault in it would be protected from then on.
-- These run in the `desktop` project only: they set the size themselves. They are not retried in CI, and what a failure leaves
+- These run in the projects `look` and `pictures` only: they set the size themselves. They are not retried in CI, and what a failure leaves
   behind is small (`REPORT` in `scenes.ts`): the steps, the page at each step and a last picture, or for `shots.spec.ts` the expected and the actual
   picture and their difference.

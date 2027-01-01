@@ -40,6 +40,7 @@ export const cartTool: Readonly<LayerTool> = {
   applies: hasDownloads,
   run(ctx, inst, cfg) {
     bindExtentOverlay(ctx);
-    ctx.status.push({ level: "info", text: addDefaultToCart(ctx, inst, cfg), uid: inst.uid });
+    // Not under the layer's own uid: that would take away what the layer says, such as that it failed.
+    ctx.status.push({ level: "info", text: addDefaultToCart(ctx, inst, cfg), uid: `cart:${inst.uid}` });
   },
 };

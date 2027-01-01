@@ -6,9 +6,9 @@
 import { html, css, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { MpElement } from "./base";
-import type { StatusEntry } from "../services/status";
+import { isBrief as brief, type StatusEntry } from "../services/status";
 import { icon } from "./icons";
-import { arrange, brief, outOfView, seenOf, type Hold, type Line } from "./messages";
+import { arrange, outOfView, seenOf, type Hold, type Line } from "./messages";
 
 /** About as wide as the count in its fewest words, in px, for before it has been drawn. */
 const SHORT_COUNT = 60;
@@ -54,9 +54,9 @@ export class MpStatus extends MpElement {
     this.said = l.filter((e) => !e.noData);
     this.toggleAttribute("quiet", !this.said.length);
     this.toggleAttribute("asks", !this.said.every(brief));
-    // Info messages fade on their own; errors stay until dismissed.
+    // What only says something in passing fades on its own; the rest stays until dismissed.
     for (const e of l) {
-      if (e.level === "info" && !e.action && !this.timers.has(e.id)) {
+      if (e.level === "info" && brief(e) && !this.timers.has(e.id)) {
         this.timers.set(
           e.id,
           window.setTimeout(() => this.ctx.status.clear(e.id), 3000),
@@ -212,8 +212,8 @@ export class MpStatus extends MpElement {
     if (!next || !list) return;
     list.scrollTop += next.getBoundingClientRect().top - list.getBoundingClientRect().top;
     this.count();
-    // Nothing is out of view any more, and the count goes: the focus goes on to what it led to.
-    if (!this.more) next.querySelector("button")?.focus({ preventScroll: true });
+    // The count goes: nothing is out of view any more, or it has no place here. The focus goes on to what it led to.
+    if (this.dataset["sign"] !== "count") next.querySelector("button")?.focus({ preventScroll: true });
   };
   private readonly onFocus = (e: FocusEvent) => {
     // On its way to another message it is nowhere for a moment.
@@ -242,7 +242,7 @@ export class MpStatus extends MpElement {
               ${e.level === "busy" ? html`<span class="spinner" aria-hidden="true"></span>` : ""}
               <span>${e.text}</span>
               ${
-                e.level === "error" || e.action
+                !brief(e)
                   ? html`<span class="acts">
                       ${
                         e.action
@@ -338,7 +338,8 @@ export class MpStatus extends MpElement {
       :host(:not([data-sign="count"])) .more {
         visibility: hidden;
       }
-      /* No place for a count: a shade on the side where there are more. */
+      /* No place for a count: a shade on the side where there are more. What is under it, a message or the map between
+         two, may be as dark as the shade, so it brings its own strip to lie on. */
       .box::before,
       .box::after {
         --shade: color-mix(in srgb, var(--mp-fg) 70%, transparent), transparent;
@@ -346,19 +347,30 @@ export class MpStatus extends MpElement {
         z-index: 1;
         inset-inline: 15%;
         block-size: 11px;
+        border-radius: var(--mp-r-round);
         pointer-events: none;
       }
       .box::before {
         inset-block-start: 0;
-        background: radial-gradient(farthest-side at 50% 0, var(--shade));
+        background: radial-gradient(farthest-side at 50% 0, var(--shade)) var(--mp-veil);
       }
       .box::after {
         inset-block-end: 0;
-        background: radial-gradient(farthest-side at 50% 100%, var(--shade));
+        background: radial-gradient(farthest-side at 50% 100%, var(--shade)) var(--mp-veil);
       }
       :host([data-sign="edge"][above]) .box::before,
       :host([data-sign="edge"][below]) .box::after {
         content: "";
+      }
+      /* The system leaves out what is shaded: a line then. */
+      @media (forced-colors: active) {
+        .box::before,
+        .box::after {
+          block-size: 6px;
+          border: 1px solid Canvas;
+          background: CanvasText;
+          forced-color-adjust: none;
+        }
       }
       .msg {
         display: flex;

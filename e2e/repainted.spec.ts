@@ -108,3 +108,67 @@ test("a view across the date line asks for real tile columns and fills both side
   expect(Math.max(...columns)).toBeLessThan(16); // zoom 4 has 16 columns
   expect([...columns]).toEqual(expect.arrayContaining([0, 15])); // the two sides of the line
 });
+
+test("a failed square is said to be missing at its zoom level, also when the map comes back to it", async ({
+  page,
+}) => {
+  await prepare(page);
+  let asked = 0;
+  // One tile of level 4, north east of the middle.
+  await page.route(/\/Test_Sea_Level\/.*\/4\/6\/8\.png$/, (route) => {
+    asked++;
+    return route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "" });
+  });
+  await openApp(page, "?d=2026-12-10&l=level&v=0,20,4");
+  const missing = page.locator("mp-status").getByText("parts of it could not load (HTTP 500)");
+  await expect(missing).toBeVisible();
+  const zoomTo = (zoom: number) =>
+    page.evaluate((zoom) => {
+      type State = { view: object };
+      const mp = (window as unknown as { __mp: { store: { update(f: (s: State) => State): void } } }).__mp;
+      mp.store.update((s) => ({ ...s, view: { ...s.view, zoom } }));
+    }, zoom);
+  await zoomTo(6);
+  await expect(missing).toHaveCount(0);
+  const before = asked;
+  await zoomTo(4);
+  await expect(missing).toBeVisible();
+  expect(asked, "the map does not ask for it again").toBe(before);
+});
+
+for (const [what, status, part, said] of [
+  ["one tile failed", 500, /\/4\/6\/8\.png$/, "parts of it could not load (HTTP 500)"],
+  ["every tile failed", 500, /\.png$/, "could not load (HTTP 500)"],
+  ["there is no tile", 404, /\.png$/, "has no data for 10 Dec 2026"],
+] as const) {
+  test(`back at a day of which ${what}, that is said again`, async ({ page }) => {
+    await prepare(page);
+    const asked: string[] = [];
+    const refused = new Set<string>();
+    await page.route(/\/Test_Sea_Level\/.*2026-12-10.*\.png$/, (route) => {
+      const address = route.request().url();
+      asked.push(address);
+      if (!part.test(address)) return route.fallback();
+      refused.add(address);
+      return route.fulfill({ status, headers: { "access-control-allow-origin": "*" }, body: "" });
+    });
+    await openApp(page, "?d=2026-12-10&l=level&v=0,20,4");
+    const message = page.locator(status === 404 ? "mp-nodata-notice .notice" : "mp-status").getByText(said);
+    await expect(message).toBeVisible();
+    const show = (end: string) =>
+      page.evaluate((end) => {
+        type State = { when: object };
+        const mp = (window as unknown as { __mp: { store: { update(f: (s: State) => State): void } } }).__mp;
+        mp.store.update((s) => ({ ...s, when: { ...s.when, end } }));
+      }, end);
+    await show("2026-12-09");
+    await expect(message).toHaveCount(0);
+    const first = [...asked];
+    await show("2026-12-10");
+    await expect(message).toBeVisible();
+    // The server is asked at the same addresses as before, and only for what did not come.
+    const again = asked.slice(first.length);
+    expect(again.length).toBeGreaterThan(0);
+    expect(again.filter((a) => !first.includes(a) || !refused.has(a))).toEqual([]);
+  });
+}

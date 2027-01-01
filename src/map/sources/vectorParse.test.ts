@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { parseGeoJson, parseKml } from "./vectorParse";
+import { strToU8, zipSync } from "fflate";
+import { kmlText, parseGeoJson, parseKml } from "./vectorParse";
 
 const kml = (inside: string, ns = "http://www.opengis.net/kml/2.2") =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="${ns}"><Document>${inside}</Document></kml>\n`;
@@ -9,7 +10,7 @@ const place = (name: string) =>
 
 describe("parseKml", () => {
   it("reads the placemarks of a KML file, whatever its version or prefix", () => {
-    const names = (text: string) => parseKml(text)?.map((f) => f.get("name") as string);
+    const names = (text: string) => parseKml(text).features.map((f) => f.get("name") as string);
     expect(names(kml(place("A") + place("B")))).toEqual(["A", "B"]);
     expect(names(kml(place("A"), "http://earth.google.com/kml/2.1"))).toEqual(["A"]);
     expect(names(`<kml>${place("A")}</kml>`)).toEqual(["A"]);
@@ -19,7 +20,7 @@ describe("parseKml", () => {
     expect(names(prefixed)).toEqual(["A"]);
   });
   it("reads a file that starts with a document, a folder or a placemark", () => {
-    const names = (text: string) => parseKml(text)?.map((f) => f.get("name") as string);
+    const names = (text: string) => parseKml(text).features.map((f) => f.get("name") as string);
     const ns = `xmlns="http://www.opengis.net/kml/2.2"`;
     expect(names(`<Document ${ns}>${place("A")}<Folder>${place("B")}</Folder></Document>`)).toEqual([
       "A",
@@ -34,16 +35,28 @@ describe("parseKml", () => {
       expect(() => parseKml(text), text).toThrow("not a KML file");
   });
   it("a file without placemarks has nothing", () => {
-    expect(parseKml(kml(""))).toEqual([]);
-    expect(parseKml(kml("<name>Closed areas</name><Folder></Folder>"))).toEqual([]);
+    expect(parseKml(kml(""))).toEqual({ features: [], unread: null });
+    expect(parseKml(kml("<name>Closed areas</name><Folder></Folder>")).features).toEqual([]);
   });
-  it("a file that only links to other files says nothing about places", () => {
+  it("a file that only links to other files, or only has pictures, says nothing about places", () => {
     const link = "<NetworkLink><name>A</name><Link><href>more.kml</href></Link></NetworkLink>";
     const nameOnly = "<Placemark><name>A</name></Placemark>";
     for (const inside of [link, `<Folder>${link}${link}</Folder>`, nameOnly + link])
-      expect(parseKml(kml(inside)), inside).toBeNull();
-    expect(parseKml(kml(link + place("A")))).toHaveLength(1);
+      expect(parseKml(kml(inside)).unread, inside).toBe("only links to other files, which are not read");
+    const picture = "<GroundOverlay><Icon><href>x.png</href></Icon></GroundOverlay>";
+    for (const inside of [picture, nameOnly + picture, "<PhotoOverlay></PhotoOverlay>"])
+      expect(parseKml(kml(inside)).unread, inside).toBe("only has pictures, which are not shown");
     expect(() => parseKml(kml(link).slice(0, -20))).toThrow("not complete");
+  });
+  it("what is not read is said also when something else has a place", () => {
+    const parts = {
+      "<NetworkLink><Link><href>more.kml</href></Link></NetworkLink>":
+        "links to other files, which are not read",
+      "<GroundOverlay></GroundOverlay>": "has pictures, which are not shown",
+      [place("B").replace("10,20", "here")]: "has places that cannot be read",
+    };
+    for (const [inside, unread] of Object.entries(parts))
+      expect(parseKml(kml(inside + place("A"))), inside).toMatchObject({ unread });
   });
   it("other text is not a KML file; an error report speaks for itself", () => {
     for (const text of [
@@ -73,11 +86,13 @@ describe("parseKml", () => {
       kml(place("A").replace("10,20", "here")),
       kml(nameOnly + place("B").replace("10,20", "here")),
       kml(place("A").replaceAll("Point", "Model")),
+      kml(place("A").replace("10,20", "")),
+      kml("<Placemark><MultiGeometry></MultiGeometry></Placemark>"),
     ])
       expect(() => parseKml(text), text).toThrow("none of the placemarks can be read");
   });
   it("placemarks may have no place, and then there is nothing to draw", () => {
-    const placed = (text: string) => parseKml(text)?.filter((f) => f.getGeometry());
+    const placed = (text: string) => parseKml(text).features.filter((f) => f.getGeometry());
     for (const text of [
       kml("<Placemark><name>No active storms</name></Placemark>"),
       kml("<Placemark></Placemark>"),
@@ -86,6 +101,19 @@ describe("parseKml", () => {
       expect(placed(text), text).toEqual([]);
     expect(placed(kml("<Placemark><name>A</name></Placemark>" + place("B")))).toHaveLength(1);
   });
+});
+
+it("small faults around a file do not keep it from being read", () => {
+  const names = (text: string) => parseKml(text).features.map((f) => f.get("name") as string);
+  expect(names(`\n  ${kml(place("A"))}`)).toEqual(["A"]);
+  expect(names(kml(place("A"), "http://www.opengis.net/kml/2.3"))).toEqual(["A"]);
+  // What a Mac adds to an archive has the same name and is no KML.
+  const packed = zipSync({
+    "__MACOSX/._places.kml": strToU8("\0\0Mac OS X"),
+    "._places.kml": strToU8("\0\0Mac OS X"),
+    "places.kml": strToU8(kml(place("A"))),
+  });
+  expect(names(kmlText(packed))).toEqual(["A"]);
 });
 
 describe("parseGeoJson", () => {

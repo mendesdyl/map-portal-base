@@ -1,0 +1,78 @@
+name: Release
+
+# A tag v* makes a GitHub release with the packed base, after everything was checked. Started by hand it is a dry run:
+# the same jobs without the last one. The same steps run on any machine with `pnpm release:dry`.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: tag, version and commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/release.mjs verify --tag "$GITHUB_REF_NAME"
+        if: github.event_name == 'push'
+      - run: node scripts/release.mjs verify --dry-run
+        if: github.event_name != 'push'
+
+  # Every check of a pull request. Its job "package" packs the base, tries it with the starter, and leaves the file behind.
+  checks:
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+
+  assets:
+    name: starter, hashes and notes
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: release
+      - run: node scripts/release.mjs assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+
+  # The only job that may write. It runs nothing from the repository or from npm.
+  publish:
+    name: publish
+    needs: assets
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+      - run: sha256sum --check --strict SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md *.tgz SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

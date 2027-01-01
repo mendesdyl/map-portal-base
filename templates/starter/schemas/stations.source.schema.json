@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stations",
+  "description": "A file with places and what was measured there: { \"stations\": [{ \"at\": [lon, lat], \"value\": 12.5 }] }.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "url", "color"],
+  "properties": {
+    "type": { "const": "stations" },
+    "url": { "type": "string", "minLength": 1 },
+    "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
+  }
+}

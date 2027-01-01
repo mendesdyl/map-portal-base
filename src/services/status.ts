@@ -8,7 +8,10 @@ export interface StatusMessage {
   uid?: string;
   /** Optional button. A message with an action stays until it is dismissed or the action is run. */
   action?: { label: string; run: () => void };
-  /** Something that stays true, not something that happened: it has its own place and takes none of the others'. */
+  /**
+   * Something that stays true, not something that happened: it stays until it is dismissed or taken back, has its own
+   * place and takes none of the others'.
+   */
   standing?: boolean;
   /**
    * Set when the message means "this layer has no data for this date". These are not shown in the status
@@ -33,8 +36,13 @@ export interface StatusBus {
   subscribe(fn: (list: StatusEntry[]) => void): () => void;
 }
 
+/** Says something and goes away by itself. */
+export const isBrief = (msg: StatusMessage) => msg.level !== "error" && !msg.action && !msg.standing;
+
 /**
- * The newest `maxEntries` messages, and beside them the standing ones, so neither ever pushes the other out.
+ * About `maxEntries` messages, and beside them the standing ones. When there are more, the oldest goes that only says
+ * something in passing ("Loading…"), and then the oldest that belongs to no layer. What a layer still says (it failed,
+ * it needs a key) stays until the layer takes it back, however many there are, and so does the newest message.
  * `clean` runs over every message's text, e.g. to keep the user's service keys off the screen.
  */
 export function createStatusBus(maxEntries = 5, clean: (text: string) => string = (t) => t): StatusBus {
@@ -42,13 +50,27 @@ export function createStatusBus(maxEntries = 5, clean: (text: string) => string 
   let next = 1;
   const fns = new Set<(l: StatusEntry[]) => void>();
   const emit = () => fns.forEach((f) => f(entries));
+  const makeRoom = () => {
+    while (entries.filter((e) => !e.standing).length > maxEntries) {
+      const older = entries.slice(0, -1).filter((e) => !e.standing);
+      const goes = older.find(isBrief) ?? older.find((e) => !e.uid);
+      if (!goes) return;
+      entries = entries.filter((e) => e !== goes);
+    }
+  };
   return {
     push(msg) {
+      const said = { ...msg, text: clean(msg.text), at: Date.now() };
+      // A layer that fails in the same way again: nothing on the page moves, and nobody hears it twice.
+      const same = entries.find((e) => msg.uid && e.uid === msg.uid && e.text === said.text);
+      if (same?.level === msg.level && !(msg.level === "info" && isBrief(msg))) {
+        entries = entries.map((e) => (e === same ? { ...said, id: e.id } : e));
+        emit();
+        return same.id;
+      }
       const id = next++;
-      const keep = msg.uid ? entries.filter((e) => e.uid !== msg.uid) : entries;
-      const all: StatusEntry[] = [...keep, { ...msg, text: clean(msg.text), id, at: Date.now() }];
-      const newest = all.filter((e) => !e.standing).slice(-maxEntries);
-      entries = all.filter((e) => e.standing || newest.includes(e));
+      entries = [...entries.filter((e) => !msg.uid || e.uid !== msg.uid), { ...said, id }];
+      makeRoom();
       emit();
       return id;
     },

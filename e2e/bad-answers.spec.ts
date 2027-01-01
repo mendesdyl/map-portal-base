@@ -53,6 +53,7 @@ test.describe("a KML layer", () => {
   const upTo = (file: string, end: string) => file.slice(0, file.lastIndexOf(end));
   const bad: Record<string, string | Buffer> = {
     ...NOT_DATA,
+    "a place without coordinates": kml(city("Hamilton").replace("-64.78,32.29", "")),
     "a file cut off half way": half(whole),
     "a file cut off after its first place": whole.subarray(0, whole.indexOf("<name>St.")),
     "a packed file cut off half way": half(Buffer.from(zipSync({ "doc.kml": strToU8(whole.toString()) }))),
@@ -80,6 +81,34 @@ test.describe("a KML layer", () => {
     await expect(statusOf(page)).not.toContainText("Cities");
   });
 
+  const UNREAD: Record<string, string> = {
+    "only links to other files, which are not read":
+      "<NetworkLink><Link><href>https://example.test/more.kml</href></Link></NetworkLink>",
+    "only has pictures, which are not shown":
+      "<GroundOverlay><Icon><href>https://example.test/x.png</href></Icon></GroundOverlay>",
+  };
+  for (const [what, inside] of Object.entries(UNREAD))
+    test(`a file that ${what}: says so until it is dismissed`, async ({ page }) => {
+      await page.clock.install();
+      await ask(page, kml(inside));
+      await expect(popupOf(page)).not.toContainText("Cities");
+      const message = statusOf(page).locator(".msg", { hasText: `Cities: the file ${what}` });
+      await page.clock.runFor(3500); // longer than a message that only passes by
+      await expect(message).toBeVisible();
+      await message.getByRole("button", { name: "Dismiss" }).click();
+      await expect(message).toHaveCount(0);
+    });
+
+  test("a file that is read in part says so, and does not answer that nothing is here", async ({ page }) => {
+    const elsewhere = city("Hamilton").replace("-64.78,32.29", "10,10");
+    await ask(
+      page,
+      kml(elsewhere + "<NetworkLink><Link><href>https://example.test/more.kml</href></Link></NetworkLink>"),
+    );
+    await expect(popupOf(page)).not.toContainText("Cities");
+    await expect(statusOf(page)).toContainText("Cities: the file links to other files, which are not read");
+  });
+
   const OLD = `<!-- ${city("Old")} -->`;
   const good: Record<string, string> = {
     "a prefix that it never declares": kml(city("Hamilton", ORDER) + city("Hamilton")),
@@ -104,6 +133,18 @@ test.describe("a KML layer", () => {
         `<when>2026-12-10T00:00:00Z</when><when>2026-12-10T01:00:00Z</when>` +
         `<gx:coord>-66 32.29 0</gx:coord><gx:coord>-63 32.29 0</gx:coord></gx:Track></Placemark>`,
     ),
+    "such a prefix on a name that is not the placemark's": kml(
+      city("Hamilton", "<o:name>Something else</o:name><o:Point>1</o:Point>"),
+    ),
+    "such a prefix on a track": kml(
+      `<Placemark><name>Hamilton</name><gx:Track>` +
+        `<when>2026-12-10T00:00:00Z</when><when>2026-12-10T01:00:00Z</when>` +
+        `<gx:coord>-66 32.29 0</gx:coord><gx:coord>-63 32.29 0</gx:coord></gx:Track></Placemark>`,
+    ),
+    "such a prefix on every tag": kml(city("Hamilton"))
+      .replace(/(<\/?)(\w)/g, "$1k:$2")
+      .replace(/ xmlns="[^"]*"/, ""),
+    "an empty line before its start": `\n${kml(city("Hamilton"))}`,
     "such a prefix and others that are only text": kml(
       city(
         "Hamilton",
@@ -206,4 +247,41 @@ test.describe("a legend picture", () => {
     await expect(legend.getByRole("img", { name: /Colour scale for/ })).toBeVisible();
     await expect(failure).toHaveCount(0);
   });
+});
+
+// Some services send only a part of what is there, which is not "all there is". It is said while that part is drawn.
+test("a part is said to be one only while its layer is drawn", async ({ page }) => {
+  await prepare(page);
+  await editLayer(page, "reference", "earthquakes", (layer) => {
+    layer.minZoom = 4;
+  });
+  let asked = 0;
+  await page.route(/USGS_Seismic_Data_v1/, (r) => {
+    asked++;
+    return r.fulfill({
+      headers: CORS,
+      json: {
+        objectIdFieldName: "OBJECTID",
+        geometryType: "esriGeometryPoint",
+        spatialReference: { wkid: 3857 },
+        exceededTransferLimit: true,
+        features: [{ attributes: { OBJECTID: 1 }, geometry: { x: 0, y: 0 } }],
+      },
+    });
+  });
+  await openApp(page, "?v=0,0,5&l=earthquakes");
+  const part = statusOf(page).getByText("showing the first 1 features here");
+  await expect(part).toBeVisible();
+  const zoomTo = (zoom: number) =>
+    page.evaluate((zoom) => {
+      type State = { view: object };
+      const mp = (window as unknown as { __mp: { store: { update(f: (s: State) => State): void } } }).__mp;
+      mp.store.update((s) => ({ ...s, view: { ...s.view, zoom } }));
+    }, zoom);
+  await zoomTo(2);
+  await expect(part).toHaveCount(0);
+  const before = asked;
+  await zoomTo(5);
+  await expect(part).toBeVisible();
+  expect(asked, "back where it was, nothing is asked again").toBe(before);
 });

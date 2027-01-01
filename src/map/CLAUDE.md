@@ -1,6 +1,7 @@
 # src/map: OpenLayers
 
-- The view is EPSG:3857. `createMap` wires view ⇄ store (`moveend` → `setView`; store → `view.animate`).
+- The view's projection comes from `viewProjection` (`projection.ts`); never write a code like EPSG:3857 where it
+  belongs. `createMap` wires view ⇄ store (`moveend` → `setView`; store → `view.animate`).
 - **Layer families are factories by `source.type`** (types in `registry.ts`). A built-in family is a
   `sources/<family>.ts` that exports its factory, listed in `src/features/standardSources.ts` with its
   traits, legend, availability check and identify provider. A portal's own family is a feature of that
@@ -14,6 +15,13 @@
   `drawnFeatures` in `featureHits.ts` asks it wherever nothing is drawn and waits; `none` is only said once the data for the
   place is there. The user's own service layers do the same (`userData.ts`). A handle without `dataAt` gives `unknown`
   there, and the popup leaves the layer out: nobody knows. So do pictures, also one that took over.
+- **Features that are asked for one area at a time come through `areaLoads.ts`**, never through a loader of their own: OpenLayers asks again
+  on every frame for what failed. It asks again after 1, 2, 4 and 8 s, then says that the layer failed, with "Try again". An answer that
+  cannot get better (HTTP 4xx but 408 and 429) is not asked for again. `ctx.turns` (`services/turns.ts`) is the portal's account per server:
+  repeats are at least 1 s apart, whichever layer they are for, and `Retry-After` holds for all of them. Only a map that draws the layer
+  asks, so a hidden layer asks for nothing. Where only a part came, it asks again closer in.
+- **A file or a list is read with `fetchWithin()`** (`services/request.ts`): it may take long while something keeps coming, and it failed when
+  nothing came for `fallback.timeoutMs`. "Loading…" would stay for ever otherwise. That a file is missing is only said when the server said so.
 - **A reader of what a service sends** throws when it cannot read it, so that only a true empty answer is empty: `readList()`,
   `checkGeoJson()` and `reportedError()` in `services/errorReport.ts`. A new reader gets a row in `features/badAnswers.test.ts`,
   with the good files that it has to take as well.
@@ -95,6 +103,8 @@ A layer with `fallbacks` in config moves on by itself to the next service that c
 - A handle sees a wrapped context: reports from a replaced handle are dropped, and its `noData` message
   reaches the user only when the whole chain has failed. Then the layer is drawn from its own source
   again, so it can recover.
+- When the whole chain fails, only the layer's own source can have said "no data", and only if none of its requests
+  failed and it was not silent. Otherwise the layer says that it could not load.
 - Each service gets the window that it can show itself. A new one starts at the layer's own source; a palette, range, crop or opacity change does
   not. The layer's own source comes first: it is skipped only for a window it already failed on (the same days and
   length), for windows that start after two it refused (files appear in date order), or altogether once it left two unanswered.

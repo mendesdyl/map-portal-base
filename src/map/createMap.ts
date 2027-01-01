@@ -1,8 +1,8 @@
-// Creates the OpenLayers map (EPSG:3857) and wires it to the store.
+// Creates the OpenLayers map, in the projection of app.json, and wires it to the store.
 import OlMap from "ol/Map";
 import View from "ol/View";
 import LayerGroup from "ol/layer/Group";
-import { defaults as defaultControls, ScaleLine } from "ol/control";
+import { defaults as defaultControls } from "ol/control";
 import DragPan from "ol/interaction/DragPan";
 import { defaults as defaultInteractions } from "ol/interaction/defaults";
 import Kinetic from "ol/Kinetic";
@@ -15,7 +15,9 @@ import { wrapLon } from "../core/format";
 import { createBasemapLayers } from "./basemap";
 import { syncLayers } from "./layerSync";
 import type { Scope } from "../services/scope";
+import { viewProjection } from "./projection";
 import type { LayerContext } from "./registry";
+import { FlatScaleLine } from "./scaleLine";
 
 export interface MapApi {
   map: OlMap;
@@ -57,8 +59,10 @@ export function createMap(
 ): MapApi {
   const { app } = config;
   const s = store.get();
+  const projection = viewProjection(app);
   const view = new View({
-    center: fromLonLat(s.view.center),
+    projection,
+    center: fromLonLat(s.view.center, projection),
     zoom: s.view.zoom,
     minZoom: app.view.minZoom,
     maxZoom: app.view.maxZoom,
@@ -88,8 +92,8 @@ export function createMap(
         zoomOutLabel: sign("M5 11h14v2H5z"),
       },
     }).extend([
-      new ScaleLine({ units: "metric", className: "mp-scale-metric" }),
-      new ScaleLine({ units: "imperial", className: "mp-scale-imperial" }),
+      new FlatScaleLine({ units: "metric", className: "mp-scale-metric" }),
+      new FlatScaleLine({ units: "imperial", className: "mp-scale-imperial" }),
     ]),
     // OL's Map defaults to onFocusOnly interactions, which (because the map has a tabindex for keyboard
     // users) makes the first mouse drag do nothing. Pointer gestures always work; keyboard pan/zoom
@@ -106,14 +110,14 @@ export function createMap(
     const c = view.getCenter();
     const z = view.getZoom();
     if (!c || z === undefined) return;
-    const [lon, lat] = toLonLat(c) as [number, number];
+    const [lon, lat] = toLonLat(c, projection) as [number, number];
     fromMap = true;
     store.update((st) => setView(st, { center: [round(wrapLon(lon), 5), round(lat, 5)], zoom: round(z, 2) }));
     fromMap = false;
   });
   const unsubView = store.subscribe((next, prev) => {
     if (fromMap || next.view === prev.view) return;
-    view.animate({ center: fromLonLat(next.view.center), zoom: next.view.zoom, duration: 250 });
+    view.animate({ center: fromLonLat(next.view.center, projection), zoom: next.view.zoom, duration: 250 });
   });
 
   const unsubLayers = syncLayers(dataGroup, store, config, ctx);
@@ -121,7 +125,7 @@ export function createMap(
   const cursorFns = new Set<(p: [number, number] | null) => void>();
   map.on("pointermove", (e) => {
     if (e.dragging) return;
-    const ll = toLonLat(e.coordinate) as [number, number];
+    const ll = toLonLat(e.coordinate, projection) as [number, number];
     for (const fn of cursorFns) fn(ll);
   });
   target.addEventListener("pointerleave", () => cursorFns.forEach((fn) => fn(null)));

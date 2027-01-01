@@ -11,6 +11,7 @@
 import { makeInstance } from "../core/actions";
 import { addDays, fromCompact, instantAt, isIsoDate, isIsoTime, latestDate } from "../core/dates";
 import { wrapLon } from "../core/format";
+import { projectionOf, worldOf } from "../core/projection";
 import type { AppState, Config, IsoDate, IsoTime, LayerInstance, When } from "../core/types";
 import { clampCrop } from "../core/crop";
 import { clampWindow, dayWindow, endDay, minuteWindow, sameWhen } from "../time/window";
@@ -212,7 +213,7 @@ export function decodeState(search: string, base: AppState, ctx: CodecContext): 
     }
   }
   if (legacyView && Number.isFinite(lon) && Number.isFinite(lat) && Number.isFinite(zoom)) {
-    s.view = { center: [wrapLon(lon), clampLat(lat)], zoom: clampZoom(zoom, ctx) };
+    s.view = { center: [wrapLon(lon), clampLat(lat, ctx)], zoom: clampZoom(zoom, ctx) };
   }
 
   for (const [k, raw] of pairs) {
@@ -221,7 +222,7 @@ export function decodeState(search: string, base: AppState, ctx: CodecContext): 
       case "v": {
         const [x, y, z] = v.split(",").map(Number);
         if (x !== undefined && y !== undefined && z !== undefined && [x, y, z].every(Number.isFinite)) {
-          s.view = { center: [wrapLon(x), clampLat(y)], zoom: clampZoom(z, ctx) };
+          s.view = { center: [wrapLon(x), clampLat(y, ctx)], zoom: clampZoom(z, ctx) };
           sawModernView = true;
         }
         break;
@@ -270,8 +271,10 @@ function round(n: number, d: number): number {
   const f = 10 ** d;
   return Math.round(n * f) / f;
 }
-function clampLat(lat: number): number {
-  return Math.max(-85, Math.min(85, lat));
+/** To the last whole degree that is on the map: 85 in Web Mercator. */
+function clampLat(lat: number, ctx: CodecContext): number {
+  const edge = Math.floor(worldOf(projectionOf(ctx.config.app)).maxLat);
+  return Math.max(-edge, Math.min(edge, lat));
 }
 function clampZoom(z: number, ctx: CodecContext): number {
   return Math.max(ctx.config.app.view.minZoom, Math.min(ctx.config.app.view.maxZoom, z));
@@ -280,8 +283,8 @@ function clampZoom(z: number, ctx: CodecContext): number {
 function viewFromBbox([w, s, e, n]: [number, number, number, number], ctx: CodecContext): AppState["view"] {
   const span = Math.max(1e-6, e >= w ? e - w : e + 360 - w);
   const zoom = clampZoom(Math.log2((360 * 1000) / 256 / span), ctx);
-  const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (clampLat(lat) * Math.PI) / 360));
-  const midY = (mercY(s) + mercY(n)) / 2;
-  const midLat = (Math.atan(Math.exp(midY)) * 360) / Math.PI - 90;
+  const { yOf, latOf } = worldOf(projectionOf(ctx.config.app));
+  // The middle of the map, which is not that of the latitudes in Web Mercator.
+  const midLat = latOf((yOf(clampLat(s, ctx)) + yOf(clampLat(n, ctx))) / 2);
   return { center: [wrapLon(w + span / 2), round(midLat, 5)], zoom: round(zoom, 2) };
 }

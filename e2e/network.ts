@@ -2,9 +2,8 @@
 // the suite runs without a network. Routed on the browser context: a test's own `page.route` wins over it.
 import type { Page, Route } from "@playwright/test";
 import { strToU8, zipSync } from "fflate";
+import { CORS, mockNetwork as mockOutside, type NetworkAnswer } from "../testing/network";
 import { makePng } from "./png";
-
-const CORS = { "access-control-allow-origin": "*" };
 
 /** Colour of value class `i` (0 to 199) in the tiles and colour maps below. */
 const classRgb = (i: number): [number, number, number] => [i, 255 - i, 100];
@@ -61,7 +60,7 @@ const text = (route: Route, contentType: string, body: string) =>
   route.fulfill({ contentType, headers: CORS, body });
 
 /** Answers by address, first match wins. */
-const ANSWERS: [RegExp, (route: Route, url: URL) => Promise<void>][] = [
+const ANSWERS: [RegExp, NetworkAnswer][] = [
   [/^gibs\.\S+\/colormaps\/\S*Sea_Level/, (r) => text(r, "text/xml", colormap(-1, 0.01))],
   [/^gibs\.\S+\/colormaps\//, (r) => text(r, "text/xml", colormap(0, 0.16))],
   [/^gibs\.\S+\/(GHRSST_|Test_)/, (r) => png(r, valueTile)],
@@ -97,21 +96,11 @@ const ANSWERS: [RegExp, (route: Route, url: URL) => Promise<void>][] = [
   ],
 ];
 
-const known = new WeakMap<Page, string[]>();
+const known = new WeakMap<Page, Promise<string[]>>();
 
 /** Answer every request that leaves this machine. Returns the addresses asked for (live array). Safe to call twice. */
-export async function mockNetwork(page: Page): Promise<string[]> {
-  const had = known.get(page);
-  if (had) return had;
-  const urls: string[] = [];
-  known.set(page, urls);
-  page.on("request", (r) => {
-    if (/^https?:\/\/(?!localhost[:/])/.test(r.url())) urls.push(r.url());
-  });
-  await page.context().route(/^https?:\/\/(?!localhost[:/])/, (route) => {
-    const url = new URL(route.request().url());
-    const answer = ANSWERS.find(([pattern]) => pattern.test(url.host + url.pathname));
-    return answer ? answer[1](route, url) : route.abort();
-  });
-  return urls;
+export function mockNetwork(page: Page): Promise<string[]> {
+  const asked = known.get(page) ?? mockOutside(page, ANSWERS).then((network) => network.asked);
+  known.set(page, asked);
+  return asked;
 }

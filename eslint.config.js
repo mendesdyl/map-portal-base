@@ -2,7 +2,7 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "playwright-report", "test-results", "public", ".claude"] },
+  { ignores: ["dist", "lib", "coverage", "playwright-report", "test-results", "public", ".claude"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
