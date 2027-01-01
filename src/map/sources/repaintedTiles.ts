@@ -230,9 +230,10 @@ export function repaintedLayer(
         else failed++;
       }
       if (pending.size > 0) return;
-      if (failed > 0 && loaded === 0 && broken !== undefined) {
+      if (broken !== undefined) {
         const why = broken instanceof Error ? broken.message : String(broken);
-        ctx.status({ level: "error", text: `${title}: could not load (${why})`, uid: inst.uid });
+        const what = loaded > 0 ? "parts of it could not load" : "could not load";
+        ctx.status({ level: "error", text: `${title}: ${what} (${why})`, uid: inst.uid });
       } else if (failed > 0 && loaded === 0) {
         ctx.status({
           level: "error",

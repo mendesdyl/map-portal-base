@@ -81,8 +81,12 @@ it("keeps a picture that was asked for with a key to the layer that has the key"
 });
 
 describe("a layer without a single tile", () => {
-  /** What the portal says when its only tile ends like this. */
-  async function told(load: () => Promise<Uint8ClampedArray<ArrayBuffer>>, tiling?: RepaintedSpec["tiling"]) {
+  /** What the portal says when its only tile, or the one beside `loaded` that came, ends like this. */
+  async function told(
+    load: () => Promise<Uint8ClampedArray<ArrayBuffer>>,
+    tiling?: RepaintedSpec["tiling"],
+    loaded = 0,
+  ) {
     const status = vi.fn();
     const ctx = {
       app: { hosts: { "open.test": { cors: true } } },
@@ -109,7 +113,9 @@ describe("a layer without a single tile", () => {
           ended();
         },
       } as unknown as ImageTile;
-      source.dispatchEvent(new TileSourceEvent("tileloadstart", tile));
+      const others = Array.from({ length: loaded }, () => ({}) as ImageTile);
+      for (const t of [tile, ...others]) source.dispatchEvent(new TileSourceEvent("tileloadstart", t));
+      for (const t of others) source.dispatchEvent(new TileSourceEvent("tileloadend", t));
       source.getTileLoadFunction()(tile, "https://open.test/#1/0/0");
     });
     return status.mock.lastCall?.[0] as { text: string; noData?: object };
@@ -125,6 +131,13 @@ describe("a layer without a single tile", () => {
     const broken = await told(() => Promise.reject(new HttpError(500, "")));
     expect(broken).toMatchObject({ text: "A: could not load (HTTP 500)" });
     expect(broken.noData).toBeUndefined();
+  });
+
+  it("says that parts failed when others came, but not for a tile that the service does not have", async () => {
+    const broken = await told(() => Promise.reject(new HttpError(500, "")), undefined, 2);
+    expect(broken).toMatchObject({ level: "error", text: "A: parts of it could not load (HTTP 500)" });
+    const gap = await told(() => Promise.reject(new HttpError(404, "")), undefined, 2);
+    expect(gap.text).toBe("Loading A…"); // and then it is cleared
   });
 
   it("has failed when the pictures are of another size than its tiles", async () => {
